@@ -83,7 +83,10 @@
   }
 
   /* ---------- text -> statement data ---------- */
-  var ROW_RE = /^(?:([A-Z]{1,4}\d{4,})\s+(.+?)\s+)?([ML])(\d{1,2})\s+(\d{1,2}-[A-Za-z]{3}-\d{4})\s+(Monthly Payment|LF)((?:\s+(?:FL|USD|\$)\s*-?[\d,]+\.\d{2})+)\s*$/i;
+  // Rows look like "M3 26-Aug-2025 Monthly Payment FL 138.72 FL 138.72 27-Aug-2025 FL 0.00".
+  // Newer statements have a Payment Date column (a date or N/A) between the
+  // amounts, so dates and N/A are allowed in the amount part of the row.
+  var ROW_RE = /^(?:([A-Z]{1,4}\d{4,})\s+(.+?)\s+)?([ML])(\d{1,3})\s+(\d{1,2}-[A-Za-z]{3}-\d{4})\s+(Monthly Payment|LF)((?:\s+(?:(?:FL|USD|\$)\s*-?[\d,]+\.\d{2}|\d{1,2}-[A-Za-z]{3}-\d{4}|N\/?A|-))+)\s*$/i;
 
   function parseStatement(lines) {
     var text = lines.join('\n');
@@ -106,11 +109,19 @@
     out.option = /Legal Fee/i.test(text) ? 'B' : 'A';
 
     var cur = null;
-    lines.forEach(function (line) {
+    lines.forEach(function (line, idx) {
       var m = ROW_RE.exec(line.trim());
       if (!m) return;
       if (m[1]) {
-        cur = { number: m[1], vendor: (m[2] || '').trim(), rows: [] };
+        var vendor = (m[2] || '').trim();
+        // A long vendor name can wrap, leaving its first word ("My" of
+        // "My Computer") on the line above the contract row.
+        var prev = idx > 0 ? String(lines[idx - 1]).trim() : '';
+        if (prev && prev.length <= 30 && /^[A-Za-z&.'\- ]+$/.test(prev) &&
+            !/invoice|contract|vendor|balance|amount|paid|date|type|statement|account/i.test(prev)) {
+          vendor = prev + ' ' + vendor;
+        }
+        cur = { number: m[1], vendor: vendor, rows: [] };
         out.contracts.push(cur);
       }
       if (!cur) return;
@@ -131,6 +142,19 @@
     var first = ms[0];
     var total = Math.max.apply(null, ms.map(function (r) { return r.n; }));
     var day = first.date.getDate();
+    // The first payment can fall on another day than the recurring billing
+    // day (M1 on the 23rd, later months on the 26th), so use the most common
+    // day among the paid months after M1.
+    var dayCount = {}, best = 0;
+    ms.forEach(function (r) {
+      if (r.n >= 2 && r.balance === 0 && r.date) {
+        var dd = r.date.getDate();
+        dayCount[dd] = (dayCount[dd] || 0) + 1;
+      }
+    });
+    Object.keys(dayCount).forEach(function (k) {
+      if (dayCount[k] > best) { best = dayCount[k]; day = +k; }
+    });
     var m1, completed;
 
     var hasM1 = ms.some(function (r) { return r.n === 1; });
