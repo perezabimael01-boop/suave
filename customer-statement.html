@@ -602,6 +602,22 @@ document.addEventListener('toggle', (e) => {
   }
 }, true);
 
+// ---- Document name: "<customer name> Customer Statement" ----
+function statementFileName(name){
+  const clean = String(name || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return (clean && clean !== '—' ? clean + ' ' : '') + 'Customer Statement';
+}
+// Print / "Save as PDF" uses the page title as the suggested file name.
+let __titleBeforePrint = null;
+window.addEventListener('beforeprint', () => {
+  __titleBeforePrint = document.title;
+  const nameField = document.getElementById('customerName');
+  document.title = statementFileName(nameField ? nameField.value : '');
+});
+window.addEventListener('afterprint', () => {
+  if(__titleBeforePrint !== null){ document.title = __titleBeforePrint; __titleBeforePrint = null; }
+});
+
 function removeContract(id){
   const el = document.getElementById('contract-' + id);
   if(el) el.remove();
@@ -1205,9 +1221,8 @@ function downloadPDF(){
       rowPageBreak: 'avoid'
     });
 
-    const customer = (data.customerName || 'statement').trim().replace(/[^a-z0-9]+/gi, '_');
-    const dateStr = fmtDate(data.statementDate).replace(/[^a-z0-9]+/gi, '_');
-    doc.save(`Statement_${iss.label}_${customer}_${dateStr}.pdf`);
+    // File name: "<customer name> Customer Statement.pdf"
+    doc.save(statementFileName(data.customerName) + '.pdf');
 
     btn.textContent = originalLabel;
     btn.disabled = false;
