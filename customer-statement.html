@@ -112,10 +112,10 @@
     color:#000;
     margin:0 0 12px;
   }
-  .stmt-info{display:grid;grid-template-columns:max-content auto;column-gap:12px;row-gap:4px;
+  .stmt-info{display:block;line-height:1.5;
     font-size:16px;color:#000;margin:0 0 24px;}
-  .stmt-info span{font-weight:400;}
-  .stmt-info b{font-weight:700;}
+  .stmt-info span{font-weight:400;margin-right:6px;}
+  .stmt-info b{font-weight:700;} .stmt-info b::after{content:"";display:block;}
 
   table{
     width:100%;
@@ -1088,9 +1088,12 @@ function downloadPDF(){
     const valueX = margin + Math.max.apply(null, labels.map(l => doc.getTextWidth(l))) + 10;
     doc.text(labels[0], margin, y);
     doc.text(labels[1], margin, y + 17);
+    // Each value sits right after its own label (no gap after "Account:").
+    const x0 = margin + doc.getTextWidth(labels[0]) + 4;
+    const x1 = margin + doc.getTextWidth(labels[1]) + 4;
     doc.setFont('times', 'bold');
-    doc.text(String(data.customerName), valueX, y);
-    doc.text(fmtMoney(data.total), valueX, y + 17);
+    doc.text(String(data.customerName), x0, y);
+    doc.text(fmtMoney(data.total), x1, y + 17);
     y += 17 + 22;
 
     // ---- Table rows ----
