@@ -190,6 +190,27 @@
     .doc-head .meta{text-align:left;margin-top:12px;}
     table{font-size:11px;}
   }
+
+  /* ---- Per-contract late fee adjustments ---- */
+  .lf-adjust{margin-top:14px;border:1px solid #d8dde3;border-radius:8px;background:#fafbfc;}
+  .lf-adjust > summary{cursor:pointer;padding:10px 14px;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;}
+  .lf-adjust > summary::-webkit-details-marker{display:none;}
+  .lf-adjust > summary::after{content:"\25BE";font-size:12px;transition:transform .15s;}
+  .lf-adjust[open] > summary::after{transform:rotate(180deg);}
+  .lf-adjust .lf-badge{font-weight:400;font-size:12px;color:#6b7280;margin-left:8px;}
+  .lf-list{padding:4px 14px 12px;}
+  .lf-empty{font-size:13px;color:#6b7280;margin:6px 0;}
+  .lf-row{display:grid;grid-template-columns:44px 1fr 130px 60px;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #eceff2;font-size:13px;}
+  .lf-row:first-child{border-top:none;}
+  .lf-row .lf-label{font-weight:600;}
+  .lf-row .lf-meta{color:#4b5563;}
+  .lf-row .lf-meta small{display:block;color:#6b7280;}
+  .lf-row input{width:100%;padding:6px 8px;font-size:13px;}
+  .lf-row.lf-changed input{border-color:#d97706;background:#fffbeb;}
+  .lf-row .lf-reset{font-size:12px;padding:5px 6px;cursor:pointer;background:none;border:1px solid #d1d5db;border-radius:6px;}
+  .lf-total{display:flex;justify-content:space-between;font-size:13px;font-weight:600;padding-top:8px;border-top:1px solid #d8dde3;margin-top:4px;}
+  .lf-tip{font-size:12px;color:#6b7280;margin:8px 0 0;}
+  @media (max-width:600px){.lf-row{grid-template-columns:40px 1fr;}}
 </style>
 </head>
 <body data-tool="statement">
@@ -452,10 +473,134 @@ function addContract(prefill){
         <input type="number" class="c-monthsCompleted" id="c-monthsCompleted-${id}" min="0" placeholder="e.g. 9">
       </div>
     </div>
+    <details class="lf-adjust">
+      <summary><span>Late fees (LF) &mdash; adjust if needed<span class="lf-badge"></span></span></summary>
+      <div class="lf-list"><p class="lf-empty">Fill in this contract and the statement date to see its late fees.</p></div>
+    </details>
   `;
   document.getElementById('contracts').appendChild(wrap);
   renumberContracts();
 }
+
+// ---- Per-contract late fee (LF) adjustments ----
+function readLfOverrides(block){
+  const out = {};
+  const store = block._lfOverrides || {};
+  Object.keys(store).forEach(k => {
+    const v = store[k];
+    if(v !== '' && v !== null && v !== undefined && !isNaN(Number(v))) out[k] = Number(v);
+  });
+  return out;
+}
+
+function refreshLateFees(block){
+  const list = block.querySelector('.lf-list');
+  const badge = block.querySelector('.lf-badge');
+  if(!list) return;
+  if(!block._lfOverrides) block._lfOverrides = {};
+  const store = block._lfOverrides;
+
+  const sdStr = (document.getElementById('statementDate') || {}).value;
+  const rawAmount = parseFloat(block.querySelector('.c-monthlyAmount').value);
+  const currency = block.querySelector('.c-currency').value;
+  const purchaseDateStr = block.querySelector('.c-purchaseDate').value;
+  const recurringDay = parseInt(block.querySelector('.c-recurringDay').value, 10);
+  const totalMonths = parseInt(block.querySelector('.c-totalMonths').value, 10);
+  const monthsCompleted = parseInt(block.querySelector('.c-monthsCompleted').value, 10);
+  const ready = sdStr && !isNaN(rawAmount) && rawAmount > 0 && purchaseDateStr &&
+    recurringDay >= 1 && recurringDay <= 31 && totalMonths >= 1 &&
+    !isNaN(monthsCompleted) && monthsCompleted >= 0 && monthsCompleted <= totalMonths;
+  if(!ready){
+    list.innerHTML = '<p class="lf-empty">Fill in this contract and the statement date to see its late fees.</p>';
+    if(badge) badge.textContent = '';
+    return;
+  }
+
+  const monthlyAmount = round2(currency === 'USD' ? rawAmount * 1.79 : rawAmount);
+  const contract = { monthlyAmount, purchaseDate: new Date(purchaseDateStr + 'T00:00:00'),
+    recurringDay, totalMonths, monthsCompleted, lfOverrides: {} };
+  const { rows } = buildContractSchedule(contract, new Date(sdStr + 'T00:00:00'));
+  const lfs = rows.filter(r => r.isLF);
+  if(lfs.length === 0){
+    list.innerHTML = '<p class="lf-empty">No late fees for this contract as of the statement date.</p>';
+    if(badge) badge.textContent = '';
+    return;
+  }
+
+  list.innerHTML = '';
+  lfs.forEach(lf => {
+    const m = lf.monthIndex;
+    const hasOv = store[m] !== undefined && store[m] !== '';
+    const row = document.createElement('div');
+    row.className = 'lf-row' + (hasOv ? ' lf-changed' : '');
+    row.dataset.calc = lf.calcAmount;
+    row.dataset.month = m;
+    row.innerHTML =
+      '<span class="lf-label">' + lf.label + '</span>' +
+      '<span class="lf-meta">For M' + (m + 1) + ' &middot; ' + lf.daysLate + ' days late' +
+        '<small>Calculated: FL ' + lf.calcAmount.toFixed(2) + '</small></span>' +
+      '<input type="number" step="0.01" min="0" placeholder="' + lf.calcAmount.toFixed(2) + '" title="Leave empty to use the calculated amount; 0 removes this late fee">' +
+      '<button type="button" class="lf-reset" title="Use the calculated amount">Reset</button>';
+    const input = row.querySelector('input');
+    if(hasOv) input.value = store[m];
+    input.addEventListener('input', () => {
+      store[m] = input.value;
+      row.classList.toggle('lf-changed', input.value !== '');
+      updateLfTotal(block);
+    });
+    row.querySelector('.lf-reset').addEventListener('click', () => {
+      delete store[m];
+      refreshLateFees(block);
+    });
+    list.appendChild(row);
+  });
+  const tot = document.createElement('div');
+  tot.className = 'lf-total';
+  tot.innerHTML = '<span>Late fees on this contract</span><span class="lf-total-amt"></span>';
+  list.appendChild(tot);
+  const tip = document.createElement('p');
+  tip.className = 'lf-tip';
+  tip.textContent = 'Type a new amount to adjust a late fee. Leave it empty to keep the calculated amount, or enter 0 to remove it from the statement.';
+  list.appendChild(tip);
+  updateLfTotal(block);
+}
+
+function updateLfTotal(block){
+  const store = block._lfOverrides || {};
+  let total = 0, changed = 0, count = 0;
+  block.querySelectorAll('.lf-row').forEach(row => {
+    const v = store[row.dataset.month];
+    const has = v !== undefined && v !== '' && !isNaN(Number(v));
+    if(has) changed++;
+    count++;
+    total = round2(total + (has ? Number(v) : Number(row.dataset.calc)));
+  });
+  const amt = block.querySelector('.lf-total-amt');
+  if(amt) amt.textContent = 'FL ' + total.toFixed(2);
+  const badge = block.querySelector('.lf-badge');
+  if(badge) badge.textContent = '(' + count + (changed ? ', ' + changed + ' adjusted' : '') + ')';
+}
+
+function refreshAllLateFees(){
+  document.querySelectorAll('.contract-block').forEach(refreshLateFees);
+}
+
+// Keep each contract's LF list in sync with its fields and the statement date.
+function onLfRelevantChange(e){
+  const t = e.target;
+  if(!t || !t.closest) return;
+  if(t.closest('.lf-list')) return;
+  if(t.id === 'statementDate'){ refreshAllLateFees(); return; }
+  const block = t.closest('.contract-block');
+  if(block) refreshLateFees(block);
+}
+document.addEventListener('input', onLfRelevantChange);
+document.addEventListener('change', onLfRelevantChange);
+document.addEventListener('toggle', (e) => {
+  if(e.target && e.target.classList && e.target.classList.contains('lf-adjust') && e.target.open){
+    refreshLateFees(e.target.closest('.contract-block'));
+  }
+}, true);
 
 function removeContract(id){
   const el = document.getElementById('contract-' + id);
@@ -504,6 +649,7 @@ function clearError(){
 
 function buildContractSchedule(contract, statementDate){
   const { monthlyAmount, purchaseDate, recurringDay, totalMonths, monthsCompleted } = contract;
+  const lfOverrides = contract.lfOverrides || {};
 
   const dueDates = [purchaseDate];
   // The first payment covers the purchase month, so the next invoice always
@@ -546,7 +692,13 @@ function buildContractSchedule(contract, statementDate){
       if(daysLate > 0){
         const rawAmount = daysLate * 25;
         const reachedCap = rawAmount >= monthlyAmount;
-        const lfAmount = round2(Math.min(rawAmount, monthlyAmount));
+        const calcAmount = round2(Math.min(rawAmount, monthlyAmount));
+        // A manual adjustment (from the contract's LF dropdown) replaces the
+        // calculated amount. An adjustment of 0 waives that late fee entirely.
+        const ov = lfOverrides[i];
+        const hasOv = ov !== undefined && ov !== null && ov !== '' && !isNaN(Number(ov));
+        const lfAmount = hasOv ? round2(Number(ov)) : calcAmount;
+        if(lfAmount <= 0) continue;
 
         // LF grows FL 25 per day (capped at the monthly amount) and is dated
         // today while it is still growing. Once capped, it is dated 1 day before
@@ -571,7 +723,10 @@ function buildContractSchedule(contract, statementDate){
           paymentDate: null,
           balance: lfAmount,
           isLF: true,
-          daysLate: daysLate
+          daysLate: daysLate,
+          monthIndex: i,
+          calcAmount: calcAmount,
+          adjusted: hasOv
         });
       }
     }
@@ -626,6 +781,7 @@ function generateStatement(){
       merchantName,
       monthlyAmount,
       purchaseDate: new Date(purchaseDateStr + "T00:00:00"),
+      lfOverrides: readLfOverrides(block),
       recurringDay,
       totalMonths,
       monthsCompleted
