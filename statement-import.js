@@ -136,6 +136,17 @@
     return out;
   }
 
+  // Late fees as printed in the PDF, keyed by the month they belong to
+  // (an LF row always follows the monthly payment it was charged on).
+  function lfsFromRows(rows) {
+    var lfs = {}, lastM = null;
+    rows.forEach(function (r) {
+      if (r.kind === 'M') lastM = r.n;
+      else if (r.kind === 'L' && lastM !== null && !isNaN(r.amount)) lfs[lastM - 1] = r.amount;
+    });
+    return lfs;
+  }
+
   function toFormContract(c) {
     var ms = c.rows.filter(function (r) { return r.kind === 'M'; });
     if (!ms.length) return null;
@@ -169,7 +180,8 @@
     }
     return {
       number: c.number, vendor: c.vendor, amount: first.amount,
-      purchaseDate: iso(m1), day: day, total: total, completed: completed
+      purchaseDate: iso(m1), day: day, total: total, completed: completed,
+      lfs: lfsFromRows(c.rows)
     };
   }
 
@@ -223,7 +235,34 @@
       setVal(document.getElementById('c-recurringDay-' + s), c.day);
       setVal(document.getElementById('c-totalMonths-' + s), c.total);
       setVal(document.getElementById('c-monthsCompleted-' + s), c.completed);
+      applyImportedLateFees(document.getElementById('c-monthlyAmount-' + s), c, data.date);
     });
+  }
+
+  /* Keep the late fees exactly as they are on the imported PDF: an amount that
+   * differs from the calculated one becomes an adjustment in the contract's
+   * LF dropdown, and a late fee the PDF does not have is left out (0). */
+  function applyImportedLateFees(field, c, dateStr) {
+    if (!field || !c.lfs || !dateStr || typeof buildContractSchedule !== 'function') return;
+    var block = field.closest('.contract-block');
+    if (!block) return;
+    var calc;
+    try {
+      calc = buildContractSchedule({
+        monthlyAmount: c.amount,
+        purchaseDate: new Date(c.purchaseDate + 'T00:00:00'),
+        recurringDay: +c.day, totalMonths: +c.total, monthsCompleted: +c.completed,
+        lfOverrides: {}
+      }, new Date(dateStr + 'T00:00:00')).rows.filter(function (r) { return r.isLF; });
+    } catch (e) { return; }
+    var ov = {};
+    calc.forEach(function (r) {
+      var pdfAmt = c.lfs[r.monthIndex];
+      if (pdfAmt === undefined) ov[r.monthIndex] = '0';
+      else if (Math.abs(pdfAmt - r.calcAmount) > 0.004) ov[r.monthIndex] = pdfAmt.toFixed(2);
+    });
+    block._lfOverrides = ov;
+    if (typeof refreshLateFees === 'function') refreshLateFees(block);
   }
 
   /* ---------- UI ---------- */
