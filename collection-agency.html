@@ -150,6 +150,10 @@
   .adv-search{ position:relative; } .adv-search svg{ position:absolute; left:9px; top:50%; transform:translateY(-50%); width:13px; height:13px; color:var(--ink-soft); pointer-events:none; }
   .adv-tools input.adv-q{ width:190px; min-height:0; height:28px; padding:0 10px 0 27px; font-size:13px; border-radius:99px; border:1px solid var(--line-strong); }
   .chip{ display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 10px 0 6px; border:1px dashed var(--line-strong); border-radius:99px; background:transparent; font:inherit; font-size:13px; font-weight:500; color:var(--ink-soft); cursor:pointer; white-space:nowrap; }
+  .sendcol{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:10px 0 4px; }
+  .btn-danger{ background:#B42318 !important; border-color:#B42318 !important; color:#fff !important; } .btn-danger:hover{ background:#912018 !important; }
+  .btn-danger:disabled{ opacity:.6; cursor:default; }
+  #sentList table td{ vertical-align:middle; }
   .chip:hover{ background:var(--surface-2); } .chip.on{ border-style:solid; background:var(--surface); color:var(--ink); }
   .chip .ci{ display:inline-grid; place-items:center; width:15px; height:15px; border-radius:50%; border:1px solid currentColor; font-size:11px; line-height:1; flex:none; }
   .chip.on .ci{ border-color:var(--line-strong); } .chip.on .ci:hover{ background:var(--line); }
@@ -309,11 +313,13 @@
           <select id="aDays" title="Days late"><option value="">All days late</option><option value="46-60">46–60 days</option><option value="61-69">61–69 days</option><option value="70-90">70–90 days</option><option value="91-99999">91+ days</option></select>
           <select id="aCty" title="Island"><option value="">All islands</option><option value="AW">Aruba</option><option value="CW">Curaçao</option><option value="SX">St. Maarten</option></select>
           <select id="aCard" title="Card"><option value="">All cards</option></select>
+          <select id="aHist" title="History"><option value="">All history</option><option value="Good">Good (75–100)</option><option value="Average">Average (50–74)</option><option value="Weak">Weak (30–49)</option><option value="Poor">Poor (0–29)</option></select>
           <select id="aSort" title="Sort"><option value="dpd">Sort: most days late</option><option value="tb">Sort: highest principal + interest balance</option><option value="op">Sort: highest principal balance</option><option value="interest">Sort: highest interest balance</option><option value="pd">Sort: highest past due</option><option value="ds">Sort: longest since last payment</option></select>
           <button type="button" class="chip-clear" id="aReset" hidden>Clear filters</button>
         </div>
         <div class="hint" id="advCount"></div>
         <div id="aiCases" style="margin-top:8px"></div>
+        <div class="acc" id="sentBox" hidden style="margin-top:14px"><button type="button" class="acc-h" id="sentHead"></button><div id="sentList" hidden></div></div>
         <ul class="insight" id="aiOut" style="margin-top:12px"></ul>
       </section>
     </div>
@@ -724,7 +730,7 @@ function chartB(k){
 
 // ---------- render ----------
 function render(){
- const k=K(); USERS.forEach(u=>evaluate(u,k)); const ISL=island(); const inIsl=u=>!ISL||u.cty===ISL; VIS=USERS.filter(u=>u.tb>=k.min&&inIsl(u)); HIDDEN=USERS.filter(u=>u.tb<k.min&&inIsl(u));
+ const k=K(); USERS.forEach(u=>evaluate(u,k)); const ISL=island(); const inIsl=u=>!ISL||u.cty===ISL; VIS=USERS.filter(u=>u.tb>=k.min&&inIsl(u)&&!SENT[u.id]); HIDDEN=USERS.filter(u=>u.tb<k.min&&inIsl(u)&&!SENT[u.id]); drawSent();
  const has=USERS.length>0; $('noData').hidden=has; $('overview').hidden=!has;
  const G={}; GROUPS.forEach(g=>G[g[0]]={n:0,p:0,pd:0}); VIS.forEach(u=>{G[u.grp].n++;G[u.grp].p+=u.tb;G[u.grp].pd+=u.pd});
  const send=VIS.filter(u=>u.act===ACT.send).sort(byPastDue);
@@ -806,7 +812,7 @@ $('csvSend').onclick=()=>csvDownload('send-to-collection-agency',['ID','Name','C
 const LSTORE='suave.agencyCheck.levers.v2', CONN_KEY='suave.fraude.conn';
 const WORKER='https://suave-fraude.perezabimael01.workers.dev';
 try{ localStorage.removeItem('suave.agencyCheck.v1'); }catch(e){}
-let META=null, STATS=[];
+let META=null, STATS=[], SENT={};
 const getConn=()=>{ try{ return JSON.parse(localStorage.getItem(CONN_KEY)||'{}'); }catch(e){ return {}; } };
 const setConn=c=>{ try{ localStorage.setItem(CONN_KEY, JSON.stringify(c)); }catch(e){} };
 let conn=getConn(); conn.url=WORKER;
@@ -832,7 +838,7 @@ function showUpdated(note){
 }
 function needLogin(note){ conn.key=''; setConn(conn); $('login').hidden=false; $('loginMsg').textContent=note||''; META=null; showUpdated('log in to see the saved list.'); }
 function applyServer(j){
- STATS=Array.isArray(j.stats)?j.stats:[];
+ STATS=Array.isArray(j.stats)?j.stats:[]; setSent(j.sent);
  if(j.empty||!j.users||!j.users.length){ META=null; USERS=[]; render(); showUpdated(); return; }
  META=j.meta; USERS=j.users.map(u=>Object.assign({},u)); render(); showUpdated();
 }
@@ -1026,6 +1032,7 @@ function caseBody(u){
  const facts=[`Principal balance ${fl(u.op)}`,`Interest balance ${u.interest!=null?fl(u.interest):'–'}`,lt.ia?`Interest amount ${fl(lt.ia)}`:'',lt.months?`Paid ${lt.paid}/${lt.months} installments${lt.n>1?` (${lt.n} loans)`:''}`:`Paid ${u.paid}/${u.tot} installments`,lt.done?`${lt.done} repaid`:'',lt.first?`Since ${lt.first.slice(0,7)}`:'',`Collected 30/90 d: ${fl(u.a30||0)} / ${fl(u.a90||0)}`,card(u).k?card(u).l:''].filter(Boolean);
  return `<div class="cb-h"><span class="decision d-${P.dec}">${DEC_NAME[P.dec]}${P.deadline?' · by '+dstr(P.deadline):' · now'}</span>${histTag(u)}<span class="cb-f">${facts.map(esc).join(' · ')}${lt.src==='tape'?' <span class="src2">loan tape</span>':lt.src==='missing'?' <span class="src2 no">not in loan tape</span>':''}</span></div>`
   +factTags(u)
+  +`<div class="sendcol"><button type="button" class="btn btn-danger" data-sendcol="${esc(u.id)}">Sent to collections – remove from list</button><span class="hint">Use this once the case is handed over to the agency. It disappears from every list and message group; undo under <b>Sent to collections</b>.</span></div>`
   +`<dl class="plan"><dt>Why</dt><dd>${esc(why)}</dd>`
   +(P.offers.length?`<dt>Offer</dt><dd>${P.offers.map((o,i)=>`<div>${P.offers.length>1?`<b>${i+1}.</b> `:''}${esc(o)}</div>`).join('')}</dd>`:'')
   +`<dt>Do</dt><dd>${P.steps.map(([w,t])=>`<div>${w==='Today'||w==='Now'?'':`<b>${esc(w)}:</b> `}${esc(t)}</div>`).join('')}</dd>`
@@ -1047,7 +1054,7 @@ function fmtAi(l,rows){ let h=esc(String(l).replace(/^#+\s*/,'')); h=h.replace(/
 function advFiltered(){
  const q=($('aQ').value||'').trim().toLowerCase(), d=$('aDec').value, days=$('aDays').value, c=$('aCty').value, so=$('aSort').value;
  const [lo,hi]=days?days.split('-').map(Number):[0,1e9];
- const L=advCases().filter(u=>(!d||advDecision(u)===d)&&u.dpd>=lo&&u.dpd<=hi&&(!c||u.cty===c)&&cardMatch(u,$('aCard').value)&&hit(u,q));
+ const L=advCases().filter(u=>(!d||advDecision(u)===d)&&u.dpd>=lo&&u.dpd<=hi&&(!c||u.cty===c)&&cardMatch(u,$('aCard').value)&&(!$('aHist').value||u.histTxt===$('aHist').value)&&hit(u,q));
  const cmp={dpd:(a,b)=>b.dpd-a.dpd||b.tb-a.tb, tb:(a,b)=>b.tb-a.tb, op:(a,b)=>num(b.op)-num(a.op), interest:(a,b)=>(b.interest||0)-(a.interest||0), pd:(a,b)=>b.pd-a.pd, ds:(a,b)=>b.ds-a.ds||b.dpd-a.dpd}[so]||byPastDue;
  return L.sort(cmp); }
 // Accordion like the Past due list in Suave admin: one line per decision group (count + total, ⌄ on the right), a compact table inside, one row opens the full advice.
@@ -1103,9 +1110,37 @@ $('aiExport').addEventListener('click',()=>{
  csvDownload('collection-advice',['Decision','Deadline','ID','Name','Island','E-mail','Phone','Days late','Principal + interest balance','Principal balance','Interest balance','Past due','Payment history','Card','Last payment','Offer','Settlement amount','Why','Today','Message to send','If no payment by deadline','Check'],
   L.map(u=>{ const P=policy(u), a=ADV[u.id]||{}; return [DEC_NAME[P.dec],dstr(P.deadline),u.id,u.name,u.cty,u.email||'',u.phone||'',u.dpd,u.tb.toFixed(2),num(u.op).toFixed(2),u.interest!=null?u.interest.toFixed(2):'',u.pd.toFixed(2),u.histTxt+' '+u.hist,card(u).l,u.lastShow||'',P.offer,P.settle||'',a.why||P.whyAuto,P.steps.map(x=>x[0]+': '+x[1]).join(' | '),a.say||P.sayAuto,P.ifNo,[a.watch].filter(Boolean).concat(P.checks).join(' | ')]; }));
 });
+// ---- Sent to collections: stored in Cloudflare (agency_sent), hidden from every list, can be undone ----
+var SENT_OPEN=false;
+function setSent(list){ SENT={}; (Array.isArray(list)?list:[]).forEach(x=>{ SENT[String(x.id)]=x; }); }
+function drawSent(){
+ const L=Object.values(SENT).sort((a,b)=>String(b.sent_at).localeCompare(String(a.sent_at)));
+ $('sentBox').hidden=!L.length; if(!L.length) return;
+ $('sentHead').innerHTML=`<span class="dot-d d-agency"></span>Sent to collections <span class="acc-n">(${L.length})</span> <span class="acc-t">(Balance when sent: ${fl(L.reduce((s,x)=>s+(+x.balance||0),0))} · Fee ${fl(250*L.length)})</span><span class="chev">${SENT_OPEN?'⌃':'⌄'}</span>`;
+ $('sentList').hidden=!SENT_OPEN;
+ if(SENT_OPEN) $('sentList').innerHTML=`<div class="tw"><table class="d acc-t2"><thead><tr><th>Name</th><th>Island</th><th>Days late when sent</th><th>Balance when sent</th><th>Sent on</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.name||('User '+x.id))}</b>${x.email?`<div class="sub2">${esc(x.email)}</div>`:''}</td><td>${esc(x.cty||'')}</td><td class="num">${x.dpd} days</td><td class="num">${fl(+x.balance||0)}</td><td>${esc(fmtDate(x.sent_at))}</td><td><button type="button" class="btn btn-secondary" data-unsend="${esc(x.id)}">Undo</button></td></tr>`).join('')}</tbody></table></div>`;
+}
+async function markSent(id,undo,btn){
+ const u=USERS.find(x=>String(x.id)===String(id))||SENT[id]||{id};
+ if(!undo&&!confirm(`Send ${u.name||'this customer'} to collections?\n\nThey will be removed from every list and message group on this page (Fl 250 agency fee). You can undo this under "Sent to collections".`)) return;
+ if(btn){ btn.disabled=true; btn.textContent=undo?'Undoing…':'Saving…'; }
+ try{
+  const j=await api('/agency/sent',{id:String(id),undo:!!undo,name:u.name||'',cty:u.cty||'',email:u.email||'',balance:u.tb!=null?u.tb:(u.balance||0),dpd:u.dpd||0});
+  setSent(j.sent); if(!undo&&ADV_ROW===String(id)) ADV_ROW=null; render();
+  status(undo?`${u.name||'Customer'} is back on the list.`:`${u.name||'Customer'} marked as sent to collections.`); setTimeout(()=>status(''),6000);
+ }catch(e){
+  if(btn){ btn.disabled=false; btn.textContent=undo?'Undo':'Sent to collections – remove from list'; }
+  status(e.message==='LOGIN'?'Log in first.':/not found/i.test(e.message)?'Not saved: the Cloudflare worker is out of date – paste the new fraude-worker.js into Cloudflare and deploy.':'Not saved: '+e.message,true);
+ }
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-sendcol]'); if(b){ e.stopPropagation(); markSent(b.dataset.sendcol,false,b); return; }
+ const un=e.target.closest('[data-unsend]'); if(un){ markSent(un.dataset.unsend,true,un); return; }
+ if(e.target.closest('#sentHead')){ SENT_OPEN=!SENT_OPEN; drawSent(); }
+},true);
 // ---- Stripe-style filter pills: dashed "+ Filter" pill when empty, solid "Filter | value ×" when set; the hidden selects hold the state ----
-const CHIPS=[['aDec','Decision'],['aDays','Days late'],['aCty','Island'],['aCard','Card']];
-const optLabel=o=>o.textContent.replace(/^(Claude: |Sort: )/,'').replace(/ \(\d+\)$/,'').replace(/^./,c=>c.toUpperCase());
+const CHIPS=[['aDec','Decision'],['aDays','Days late'],['aCty','Island'],['aCard','Card'],['aHist','History']];
+const optLabel=o=>o.textContent.replace(/^(Claude: |Sort: )/,'').replace(/ \(\d+–\d+\)$/,'').replace(/ \(\d+\)$/,'').replace(/^./,c=>c.toUpperCase());
 function drawChips(){
  $('advChips').innerHTML=CHIPS.map(([id,name])=>{ const el=$(id), v=el.value, o=el.selectedOptions[0];
   return v?`<button type="button" class="chip on" data-chip="${id}"><span class="ci" data-clear="${id}" title="Remove filter">×</span>${name}<span class="sep"></span><b>${esc(optLabel(o))}</b> ▾</button>`
