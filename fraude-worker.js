@@ -87,25 +87,12 @@ const AGENCY_STATS_SCHEMA = `CREATE TABLE IF NOT EXISTS agency_stats (
   data  TEXT NOT NULL
 )`;
 
-// Customers handed over to the collection agency ("Sent to collections" button). Kept apart from
-// agency_check so a new list upload does not bring them back; undo removes the row.
-const AGENCY_SENT_SCHEMA = `CREATE TABLE IF NOT EXISTS agency_sent (
-  id       TEXT PRIMARY KEY,
-  name     TEXT NOT NULL DEFAULT '',
-  cty      TEXT NOT NULL DEFAULT '',
-  email    TEXT NOT NULL DEFAULT '',
-  balance  REAL NOT NULL DEFAULT 0,
-  dpd      INTEGER NOT NULL DEFAULT 0,
-  sent_at  TEXT NOT NULL
-)`;
-
 let schemaReady = false;
 async function ensureSchema(env){
   if (schemaReady) return;
   await env.DB.prepare(SCHEMA).run();
   await env.DB.prepare(AGENCY_SCHEMA).run();
   await env.DB.prepare(AGENCY_STATS_SCHEMA).run();
-  await env.DB.prepare(AGENCY_SENT_SCHEMA).run();
   schemaReady = true;
 }
 
@@ -168,16 +155,11 @@ async function agencyStats(env){
   const { results } = await env.DB.prepare("SELECT at, data FROM agency_stats ORDER BY id DESC LIMIT 24").all();
   return (results || []).map(r => { try { return { at: r.at, ...JSON.parse(r.data) }; } catch(e){ return null; } }).filter(Boolean);
 }
-async function agencySent(env){
-  const { results } = await env.DB.prepare("SELECT id, name, cty, email, balance, dpd, sent_at FROM agency_sent ORDER BY sent_at DESC").all();
-  return results || [];
-}
 async function agencyGet(env){
-  const sent = await agencySent(env);
   const r = await env.DB.prepare("SELECT read_at, saved_at, source, users, data FROM agency_check WHERE id = 1").first();
-  if (!r) return { empty: true, sent };
+  if (!r) return { empty: true };
   let users = []; try { users = JSON.parse(r.data); } catch(e){}
-  return { meta: { at: r.read_at, savedAt: r.saved_at, source: r.source, n: r.users }, users, stats: await agencyStats(env), sent };
+  return { meta: { at: r.read_at, savedAt: r.saved_at, source: r.source, n: r.users }, users, stats: await agencyStats(env) };
 }
 
 async function list(env){
@@ -267,20 +249,6 @@ export default {
         if (!apiKey(env)) return json({ error: "No Claude API key yet: add the secret ANTHROPIC_API_KEY to this worker in Cloudflare." }, 400, h);
         try { return json({ ok: true, ...(await aiInsights(env, body.summary || {})), at: now }, 200, h); }
         catch (e){ return json({ error: String(e && e.message || e) }, 502, h); }
-      }
-      if (url.pathname === "/agency/sent"){
-        // Mark one customer as sent to collections (undo:true removes the mark again).
-        const id = String(body.id || "").trim().slice(0, 64);
-        if (!id) return json({ error: "No user id" }, 400, h);
-        if (body.undo){
-          await env.DB.prepare("DELETE FROM agency_sent WHERE id = ?1").bind(id).run();
-        } else {
-          await env.DB.prepare(`INSERT INTO agency_sent (id, name, cty, email, balance, dpd, sent_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-            ON CONFLICT(id) DO NOTHING`).bind(id, String(body.name || "").slice(0, 120), String(body.cty || "").slice(0, 4),
-            String(body.email || "").trim().toLowerCase().slice(0, 200), Math.round((Number(body.balance) || 0) * 100) / 100,
-            Math.round(Number(body.dpd) || 0), now).run();
-        }
-        return json({ ok: true, sent: await agencySent(env) }, 200, h);
       }
       if (url.pathname === "/agency/delete"){
         await env.DB.prepare("DELETE FROM agency_check").run();

@@ -1032,7 +1032,7 @@ function caseBody(u){
  const facts=[`Principal balance ${fl(u.op)}`,`Interest balance ${u.interest!=null?fl(u.interest):'–'}`,lt.ia?`Interest amount ${fl(lt.ia)}`:'',lt.months?`Paid ${lt.paid}/${lt.months} installments${lt.n>1?` (${lt.n} loans)`:''}`:`Paid ${u.paid}/${u.tot} installments`,lt.done?`${lt.done} repaid`:'',lt.first?`Since ${lt.first.slice(0,7)}`:'',`Collected 30/90 d: ${fl(u.a30||0)} / ${fl(u.a90||0)}`,card(u).k?card(u).l:''].filter(Boolean);
  return `<div class="cb-h"><span class="decision d-${P.dec}">${DEC_NAME[P.dec]}${P.deadline?' · by '+dstr(P.deadline):' · now'}</span>${histTag(u)}<span class="cb-f">${facts.map(esc).join(' · ')}${lt.src==='tape'?' <span class="src2">loan tape</span>':lt.src==='missing'?' <span class="src2 no">not in loan tape</span>':''}</span></div>`
   +factTags(u)
-  +`<div class="sendcol"><button type="button" class="btn btn-danger" data-sendcol="${esc(u.id)}">Sent to collections – remove from list</button><span class="hint">Use this once the case is handed over to the agency. It disappears from every list and message group; undo under <b>Sent to collections</b>.</span></div>`
+  +`<div class="sendcol"><button type="button" class="btn btn-danger" data-sendcol="${esc(u.id)}">Sent to collections – remove from list</button><span class="hint">Use this once the case is handed over to the agency. It disappears from every list and message group on this screen. Not saved – a refresh brings it back.</span></div>`
   +`<dl class="plan"><dt>Why</dt><dd>${esc(why)}</dd>`
   +(P.offers.length?`<dt>Offer</dt><dd>${P.offers.map((o,i)=>`<div>${P.offers.length>1?`<b>${i+1}.</b> `:''}${esc(o)}</div>`).join('')}</dd>`:'')
   +`<dt>Do</dt><dd>${P.steps.map(([w,t])=>`<div>${w==='Today'||w==='Now'?'':`<b>${esc(w)}:</b> `}${esc(t)}</div>`).join('')}</dd>`
@@ -1110,32 +1110,29 @@ $('aiExport').addEventListener('click',()=>{
  csvDownload('collection-advice',['Decision','Deadline','ID','Name','Island','E-mail','Phone','Days late','Principal + interest balance','Principal balance','Interest balance','Past due','Payment history','Card','Last payment','Offer','Settlement amount','Why','Today','Message to send','If no payment by deadline','Check'],
   L.map(u=>{ const P=policy(u), a=ADV[u.id]||{}; return [DEC_NAME[P.dec],dstr(P.deadline),u.id,u.name,u.cty,u.email||'',u.phone||'',u.dpd,u.tb.toFixed(2),num(u.op).toFixed(2),u.interest!=null?u.interest.toFixed(2):'',u.pd.toFixed(2),u.histTxt+' '+u.hist,card(u).l,u.lastShow||'',P.offer,P.settle||'',a.why||P.whyAuto,P.steps.map(x=>x[0]+': '+x[1]).join(' | '),a.say||P.sayAuto,P.ifNo,[a.watch].filter(Boolean).concat(P.checks).join(' | ')]; }));
 });
-// ---- Sent to collections: stored in Cloudflare (agency_sent), hidden from every list, can be undone ----
+// ---- Sent to collections: only hides the customer on this screen (nothing is saved); a refresh brings them back ----
 var SENT_OPEN=false;
-function setSent(list){ SENT={}; (Array.isArray(list)?list:[]).forEach(x=>{ SENT[String(x.id)]=x; }); }
+function setSent(){ /* not saved on the server */ }
 function drawSent(){
  const L=Object.values(SENT).sort((a,b)=>String(b.sent_at).localeCompare(String(a.sent_at)));
  $('sentBox').hidden=!L.length; if(!L.length) return;
- $('sentHead').innerHTML=`<span class="dot-d d-agency"></span>Sent to collections <span class="acc-n">(${L.length})</span> <span class="acc-t">(Balance when sent: ${fl(L.reduce((s,x)=>s+(+x.balance||0),0))} · Fee ${fl(250*L.length)})</span><span class="chev">${SENT_OPEN?'⌃':'⌄'}</span>`;
+ $('sentHead').innerHTML=`<span class="dot-d d-agency"></span>Sent to collections <span class="acc-n">(${L.length})</span> <span class="acc-t">(Balance: ${fl(L.reduce((s,x)=>s+(+x.balance||0),0))} · Fee ${fl(250*L.length)} · not saved, gone after refresh)</span><span class="chev">${SENT_OPEN?'⌃':'⌄'}</span>`;
  $('sentList').hidden=!SENT_OPEN;
- if(SENT_OPEN) $('sentList').innerHTML=`<div class="tw"><table class="d acc-t2"><thead><tr><th>Name</th><th>Island</th><th>Days late when sent</th><th>Balance when sent</th><th>Sent on</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.name||('User '+x.id))}</b>${x.email?`<div class="sub2">${esc(x.email)}</div>`:''}</td><td>${esc(x.cty||'')}</td><td class="num">${x.dpd} days</td><td class="num">${fl(+x.balance||0)}</td><td>${esc(fmtDate(x.sent_at))}</td><td><button type="button" class="btn btn-secondary" data-unsend="${esc(x.id)}">Undo</button></td></tr>`).join('')}</tbody></table></div>`;
+ if(SENT_OPEN) $('sentList').innerHTML=`<div class="tw"><table class="d acc-t2"><thead><tr><th>Name</th><th>Island</th><th>Days late</th><th>Balance</th><th>Removed at</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.name||('User '+x.id))}</b>${x.email?`<div class="sub2">${esc(x.email)}</div>`:''}</td><td>${esc(x.cty||'')}</td><td class="num">${x.dpd} days</td><td class="num">${fl(+x.balance||0)}</td><td>${esc(fmtDate(x.sent_at))}</td><td><button type="button" class="btn btn-secondary" data-unsend="${esc(x.id)}">Undo</button></td></tr>`).join('')}</tbody></table></div>`;
 }
-async function markSent(id,undo,btn){
- const u=USERS.find(x=>String(x.id)===String(id))||SENT[id]||{id};
- if(!undo&&!confirm(`Send ${u.name||'this customer'} to collections?\n\nThey will be removed from every list and message group on this page (Fl 250 agency fee). You can undo this under "Sent to collections".`)) return;
- if(btn){ btn.disabled=true; btn.textContent=undo?'Undoing…':'Saving…'; }
- try{
-  const j=await api('/agency/sent',{id:String(id),undo:!!undo,name:u.name||'',cty:u.cty||'',email:u.email||'',balance:u.tb!=null?u.tb:(u.balance||0),dpd:u.dpd||0});
-  setSent(j.sent); if(!undo&&ADV_ROW===String(id)) ADV_ROW=null; render();
-  status(undo?`${u.name||'Customer'} is back on the list.`:`${u.name||'Customer'} marked as sent to collections.`); setTimeout(()=>status(''),6000);
- }catch(e){
-  if(btn){ btn.disabled=false; btn.textContent=undo?'Undo':'Sent to collections – remove from list'; }
-  status(e.message==='LOGIN'?'Log in first.':/not found/i.test(e.message)?'Not saved: the Cloudflare worker is out of date – paste the new fraude-worker.js into Cloudflare and deploy.':'Not saved: '+e.message,true);
+function markSent(id,undo){
+ id=String(id); const u=USERS.find(x=>String(x.id)===id)||SENT[id]||{id};
+ if(undo){ delete SENT[id]; }
+ else {
+  if(!confirm(`Send ${u.name||'this customer'} to collections?\n\nThey will be removed from every list and message group on this screen. Nothing is saved – refreshing the page brings them back.`)) return;
+  SENT[id]={id,name:u.name||'',cty:u.cty||'',email:u.email||'',balance:u.tb||0,dpd:u.dpd||0,sent_at:new Date().toISOString()};
+  if(ADV_ROW===id) ADV_ROW=null;
  }
+ render(); status(undo?`${u.name||'Customer'} is back on the list.`:`${u.name||'Customer'} removed from the list (not saved).`); setTimeout(()=>status(''),6000);
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-sendcol]'); if(b){ e.stopPropagation(); markSent(b.dataset.sendcol,false,b); return; }
- const un=e.target.closest('[data-unsend]'); if(un){ markSent(un.dataset.unsend,true,un); return; }
+ const b=e.target.closest('[data-sendcol]'); if(b){ e.stopPropagation(); markSent(b.dataset.sendcol,false); return; }
+ const un=e.target.closest('[data-unsend]'); if(un){ markSent(un.dataset.unsend,true); return; }
  if(e.target.closest('#sentHead')){ SENT_OPEN=!SENT_OPEN; drawSent(); }
 },true);
 // ---- Stripe-style filter pills: dashed "+ Filter" pill when empty, solid "Filter | value ×" when set; the hidden selects hold the state ----
