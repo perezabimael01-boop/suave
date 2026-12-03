@@ -304,7 +304,7 @@
       </section>
       <section class="section">
         <h2 class="section-title">Advice per customer <span class="tag">46+ days late</span> <span class="qm" tabindex="0" aria-label="About AI insights">?<span class="qtip"><b>How the advice works</b>: the page applies Suave's collections policy to every customer more than 45 days late – decision, offer (payment plan or settlement), legal step and deadline. The rules are under Logic levers on the Setup &amp; logic tab. Each card shows why, the offer, what to do today, the WhatsApp message to send (Copy button), what to do if there is no payment by the deadline, and what to check. <b>Team summary</b>: Claude's key findings for the whole list (only numbers are sent – no names, e-mails or phone numbers).</span></span></h2>
-        <div class="row-btns"><button type="button" class="btn btn-primary" id="aiCasesBtn">Get advice per case</button><button type="button" class="btn btn-secondary" id="aiBtn">Team summary</button><button type="button" class="btn btn-secondary" id="aiStop" hidden>Stop</button><button type="button" class="btn btn-secondary" id="aiExport" hidden>Export advice (Excel/CSV)</button><span class="hint" id="aiState"></span></div>
+        <div class="row-btns"><button type="button" class="btn btn-primary" id="aiCasesBtn">Get advice per case</button><button type="button" class="btn btn-secondary" id="aiBtn">Team summary</button><button type="button" class="btn btn-secondary" id="aiStop" hidden>Stop</button><button type="button" class="btn btn-secondary" id="aiExport" hidden>Export advice (Excel/CSV)</button><button type="button" class="btn btn-primary" id="sdwOpenAdmin" style="background:#ea5455;border-color:#ea5455" title="Open admin with Send-to-agency users (Poor/Average, no payment in 60+ days)">Send to deurwaarder in admin</button><span class="hint" id="aiState"></span></div>
         <div class="prog-wrap" id="aiProgWrap" hidden><div class="prog-bar" id="aiProg"></div></div>
         <div class="adv-tools" id="advTools" hidden>
           <span class="adv-search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg><input id="aQ" class="adv-q" type="search" placeholder="Search name, e-mail or phone"></span>
@@ -1330,5 +1330,40 @@ loadSaved();
 
 </script>
 <script src="help-chat.js"></script>
+<script>
+/* Send to deurwaarder in admin: Send-to-agency users, history Poor/Average, no payment in 60+ days.
+   Opens admin.paywithsuave.com with the list; then click the "Suave → Deurwaarder" bookmark there. */
+(function () {
+  const MIN_DAYS = 60;
+  const btn = document.getElementById('sdwOpenAdmin');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    const seen = new Set(), list = [];
+    document.querySelectorAll('tr[data-row]').forEach(row => {
+      const id = row.dataset.row;
+      if (!/^\d+$/.test(id) || seen.has(id)) return;
+      const head = [...(row.closest('table')?.querySelectorAll('thead th') || [])].map(th => th.innerText.trim().toUpperCase());
+      const col = name => head.findIndex(h => h.startsWith(name));
+      const cells = [...row.children].map(td => td.innerText.trim());
+      const cell = (name, fallback) => cells[col(name) >= 0 ? col(name) : fallback] || '';
+      const offer = cell('OFFER', 8);
+      const history = cell('HISTORY', 7).split(/\s+/)[0];
+      const lastTxt = cell('LAST PAID', 6);
+      const lastPaid = /never|—|^-$|^$/i.test(lastTxt) ? 9999 : parseInt(lastTxt, 10);
+      if (!/hand over/i.test(offer)) return;
+      if (!/^(poor|average)$/i.test(history)) return;
+      if (!(lastPaid > MIN_DAYS)) return;
+      seen.add(id);
+      list.push({ id, name: cells[0].split('\n')[0].trim(), islandSite: cell('ISLAND', 1),
+        daysLate: parseInt(cell('DAYS LATE', 2), 10), lastPaid, history });
+    });
+    if (!list.length) { alert('No users match (Send to agency · Poor/Average · no payment in 60+ days). Run "Get advice per case" first.'); return; }
+    const json = JSON.stringify(list);
+    try { await navigator.clipboard.writeText(json); } catch (e) {}
+    window.open('https://admin.paywithsuave.com/admin/users?page=1#suave-dw=' + encodeURIComponent(json), '_blank');
+    alert(list.length + ' users sent to the admin.\n\nIn the admin tab, click the "Suave → Deurwaarder" bookmark.\n(If it asks for the list, paste: it is on your clipboard.)');
+  });
+})();
+</script>
 </body>
 </html>
