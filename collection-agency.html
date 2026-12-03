@@ -858,11 +858,12 @@ function outcomeStats(oldU,oldAt,newU,newAt){
 }
 const BUCKETS=[['1–15',1,15,'c1'],['16–30',16,30,'c2'],['31–60',31,60,'c3'],['61–90',61,90,'c4'],['91+',91,1e9,'c5']];
 let PENDING_STATS=null;
+function savePayload(L){ return L.map(u=>({id:u.id,name:u.name,cty:u.cty,email:u.email||'',phone:u.phone||'',dpd:u.dpd,pd:u.pd,op:u.op,rem:u.rem,paid:u.paid,tot:u.tot,last:u.last,lastAmt:u.lastAmt,a30:u.a30,a90:u.a90,notes:u.notes,stripe:u.stripe,blocked:u.blocked,sig:u.sig||null})); }
 async function save(){
  status('Saving…');
  try{
   const st=PENDING_STATS; PENDING_STATS=null;
-  const j=await api('/agency/save',{stats:st,meta:META,users:USERS.map(u=>({id:u.id,name:u.name,cty:u.cty,email:u.email||'',phone:u.phone||'',dpd:u.dpd,pd:u.pd,op:u.op,rem:u.rem,paid:u.paid,tot:u.tot,last:u.last,lastAmt:u.lastAmt,a30:u.a30,a90:u.a90,notes:u.notes,stripe:u.stripe,blocked:u.blocked,sig:u.sig||null}))});
+  const j=await api('/agency/save',{stats:st,meta:META,users:savePayload(USERS)});
   META=j.meta; if(Array.isArray(j.stats)) STATS=j.stats; showUpdated(); render(); status('List updated.');
   setTimeout(()=>status(''),8000);
  }catch(e){
@@ -1032,7 +1033,7 @@ function caseBody(u){
  const facts=[`Principal balance ${fl(u.op)}`,`Interest balance ${u.interest!=null?fl(u.interest):'–'}`,lt.ia?`Interest amount ${fl(lt.ia)}`:'',lt.months?`Paid ${lt.paid}/${lt.months} installments${lt.n>1?` (${lt.n} loans)`:''}`:`Paid ${u.paid}/${u.tot} installments`,lt.done?`${lt.done} repaid`:'',lt.first?`Since ${lt.first.slice(0,7)}`:'',`Collected 30/90 d: ${fl(u.a30||0)} / ${fl(u.a90||0)}`,card(u).k?card(u).l:''].filter(Boolean);
  return `<div class="cb-h"><span class="decision d-${P.dec}">${DEC_NAME[P.dec]}${P.deadline?' · by '+dstr(P.deadline):' · now'}</span>${histTag(u)}<span class="cb-f">${facts.map(esc).join(' · ')}${lt.src==='tape'?' <span class="src2">loan tape</span>':lt.src==='missing'?' <span class="src2 no">not in loan tape</span>':''}</span></div>`
   +factTags(u)
-  +`<div class="sendcol"><button type="button" class="btn btn-danger" data-sendcol="${esc(u.id)}">Sent to collections – remove from list</button><span class="hint">Use this once the case is handed over to the agency. It disappears from every list and message group on this screen. Not saved – a refresh brings it back.</span></div>`
+  +`<div class="sendcol"><button type="button" class="btn btn-danger" data-sendcol="${esc(u.id)}">Sent to collections – delete from list</button><span class="hint">Use this once the case is handed over to the agency. The customer is deleted from the saved list for everyone. A new list from Suave admin brings them back if they are still past due.</span></div>`
   +`<dl class="plan"><dt>Why</dt><dd>${esc(why)}</dd>`
   +(P.offers.length?`<dt>Offer</dt><dd>${P.offers.map((o,i)=>`<div>${P.offers.length>1?`<b>${i+1}.</b> `:''}${esc(o)}</div>`).join('')}</dd>`:'')
   +`<dt>Do</dt><dd>${P.steps.map(([w,t])=>`<div>${w==='Today'||w==='Now'?'':`<b>${esc(w)}:</b> `}${esc(t)}</div>`).join('')}</dd>`
@@ -1110,29 +1111,37 @@ $('aiExport').addEventListener('click',()=>{
  csvDownload('collection-advice',['Decision','Deadline','ID','Name','Island','E-mail','Phone','Days late','Principal + interest balance','Principal balance','Interest balance','Past due','Payment history','Card','Last payment','Offer','Settlement amount','Why','Today','Message to send','If no payment by deadline','Check'],
   L.map(u=>{ const P=policy(u), a=ADV[u.id]||{}; return [DEC_NAME[P.dec],dstr(P.deadline),u.id,u.name,u.cty,u.email||'',u.phone||'',u.dpd,u.tb.toFixed(2),num(u.op).toFixed(2),u.interest!=null?u.interest.toFixed(2):'',u.pd.toFixed(2),u.histTxt+' '+u.hist,card(u).l,u.lastShow||'',P.offer,P.settle||'',a.why||P.whyAuto,P.steps.map(x=>x[0]+': '+x[1]).join(' | '),a.say||P.sayAuto,P.ifNo,[a.watch].filter(Boolean).concat(P.checks).join(' | ')]; }));
 });
-// ---- Sent to collections: only hides the customer on this screen (nothing is saved); a refresh brings them back ----
+// ---- Sent to collections: deletes the customer from the saved list (Cloudflare), so it is gone on every computer.
+// A new list from Suave admin (Agency Check button) brings them back if they are still past due. Undo works until the page is refreshed.
 var SENT_OPEN=false;
-function setSent(){ /* not saved on the server */ }
+function setSent(){}
 function drawSent(){
  const L=Object.values(SENT).sort((a,b)=>String(b.sent_at).localeCompare(String(a.sent_at)));
  $('sentBox').hidden=!L.length; if(!L.length) return;
- $('sentHead').innerHTML=`<span class="dot-d d-agency"></span>Sent to collections <span class="acc-n">(${L.length})</span> <span class="acc-t">(Balance: ${fl(L.reduce((s,x)=>s+(+x.balance||0),0))} · Fee ${fl(250*L.length)} · not saved, gone after refresh)</span><span class="chev">${SENT_OPEN?'⌃':'⌄'}</span>`;
+ $('sentHead').innerHTML=`<span class="dot-d d-agency"></span>Sent to collections <span class="acc-n">(${L.length})</span> <span class="acc-t">(Balance: ${fl(L.reduce((s,x)=>s+(+x.balance||0),0))} · Fee ${fl(250*L.length)} · deleted from the saved list)</span><span class="chev">${SENT_OPEN?'⌃':'⌄'}</span>`;
  $('sentList').hidden=!SENT_OPEN;
- if(SENT_OPEN) $('sentList').innerHTML=`<div class="tw"><table class="d acc-t2"><thead><tr><th>Name</th><th>Island</th><th>Days late</th><th>Balance</th><th>Removed at</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.name||('User '+x.id))}</b>${x.email?`<div class="sub2">${esc(x.email)}</div>`:''}</td><td>${esc(x.cty||'')}</td><td class="num">${x.dpd} days</td><td class="num">${fl(+x.balance||0)}</td><td>${esc(fmtDate(x.sent_at))}</td><td><button type="button" class="btn btn-secondary" data-unsend="${esc(x.id)}">Undo</button></td></tr>`).join('')}</tbody></table></div>`;
+ if(SENT_OPEN) $('sentList').innerHTML=`<div class="tw"><table class="d acc-t2"><thead><tr><th>Name</th><th>Island</th><th>Days late</th><th>Balance</th><th>Deleted at</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.name||('User '+x.id))}</b>${x.email?`<div class="sub2">${esc(x.email)}</div>`:''}</td><td>${esc(x.cty||'')}</td><td class="num">${x.dpd} days</td><td class="num">${fl(+x.balance||0)}</td><td>${esc(fmtDate(x.sent_at))}</td><td><button type="button" class="btn btn-secondary" data-unsend="${esc(x.id)}">Undo</button></td></tr>`).join('')}</tbody></table></div>`;
 }
-function markSent(id,undo){
- id=String(id); const u=USERS.find(x=>String(x.id)===id)||SENT[id]||{id};
- if(undo){ delete SENT[id]; }
- else {
-  if(!confirm(`Send ${u.name||'this customer'} to collections?\n\nThey will be removed from every list and message group on this screen. Nothing is saved – refreshing the page brings them back.`)) return;
-  SENT[id]={id,name:u.name||'',cty:u.cty||'',email:u.email||'',balance:u.tb||0,dpd:u.dpd||0,sent_at:new Date().toISOString()};
-  if(ADV_ROW===id) ADV_ROW=null;
- }
- render(); status(undo?`${u.name||'Customer'} is back on the list.`:`${u.name||'Customer'} removed from the list (not saved).`); setTimeout(()=>status(''),6000);
+let SENT_BUSY=false;
+async function markSent(id,undo,btn){
+ if(SENT_BUSY) return; id=String(id);
+ const u=undo?(SENT[id]&&SENT[id].user):USERS.find(x=>String(x.id)===id); if(!u) return;
+ if(!undo&&!confirm(`Send ${u.name||'this customer'} to collections?\n\nThey will be deleted from the saved list for everyone (Fl 250 agency fee).`)) return;
+ const next=undo?USERS.concat([u]):USERS.filter(x=>String(x.id)!==id);
+ SENT_BUSY=true; if(btn){ btn.disabled=true; btn.textContent=undo?'Undoing…':'Deleting…'; } status(undo?'Putting back…':'Deleting from the saved list…');
+ try{
+  const j=await api('/agency/save',{stats:null,meta:META,users:savePayload(next)});
+  USERS=next; if(j.meta) META=j.meta;
+  if(undo) delete SENT[id]; else { SENT[id]={id,name:u.name||'',cty:u.cty||'',email:u.email||'',balance:u.tb||0,dpd:u.dpd||0,sent_at:new Date().toISOString(),user:u}; if(ADV_ROW===id) ADV_ROW=null; }
+  render(); showUpdated(); status(undo?`${u.name||'Customer'} is back on the saved list.`:`${u.name||'Customer'} deleted from the saved list.`); setTimeout(()=>status(''),6000);
+ }catch(e){
+  if(btn){ btn.disabled=false; btn.textContent=undo?'Undo':'Sent to collections – delete from list'; }
+  status(e.message==='LOGIN'?'Not deleted – log in first.':'Not deleted: '+e.message,true);
+ }finally{ SENT_BUSY=false; }
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-sendcol]'); if(b){ e.stopPropagation(); markSent(b.dataset.sendcol,false); return; }
- const un=e.target.closest('[data-unsend]'); if(un){ markSent(un.dataset.unsend,true); return; }
+ const b=e.target.closest('[data-sendcol]'); if(b){ e.stopPropagation(); markSent(b.dataset.sendcol,false,b); return; }
+ const un=e.target.closest('[data-unsend]'); if(un){ markSent(un.dataset.unsend,true,un); return; }
  if(e.target.closest('#sentHead')){ SENT_OPEN=!SENT_OPEN; drawSent(); }
 },true);
 // ---- Stripe-style filter pills: dashed "+ Filter" pill when empty, solid "Filter | value ×" when set; the hidden selects hold the state ----
