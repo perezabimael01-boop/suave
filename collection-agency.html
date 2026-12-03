@@ -314,7 +314,7 @@
           <select id="aCty" title="Island"><option value="">All islands</option><option value="AW">Aruba</option><option value="CW">Curaçao</option><option value="SX">St. Maarten</option></select>
           <select id="aCard" title="Card"><option value="">All cards</option></select>
           <select id="aHist" title="History"><option value="">All history</option><option value="Good">Good (75–100)</option><option value="Average">Average (50–74)</option><option value="Weak">Weak (30–49)</option><option value="Poor">Poor (0–29)</option></select>
-          <select id="aSort" title="Sort"><option value="dpd">Sort: most days late</option><option value="tb">Sort: highest principal + interest balance</option><option value="op">Sort: highest principal balance</option><option value="interest">Sort: highest interest balance</option><option value="pd">Sort: highest past due</option><option value="ds">Sort: longest since last payment</option></select>
+          <select id="aSort" title="Sort"><option value="score">Sort: most ready for agency</option><option value="dpd">Sort: most days late</option><option value="tb">Sort: highest principal + interest balance</option><option value="op">Sort: highest principal balance</option><option value="interest">Sort: highest interest balance</option><option value="pd">Sort: highest past due</option><option value="ds">Sort: longest since last payment</option></select>
           <button type="button" class="chip-clear" id="aReset" hidden>Clear filters</button>
         </div>
         <div class="hint" id="advCount"></div>
@@ -392,11 +392,14 @@
       <p><b>Expected recovery internally</b> = (principal balance + interest balance) × chance the user pays on their own (by days late; ×0.5 if they paid &lt;10% of installments; ×0.75 with 2+ collection notes; ×1.5 if they paid in the last 30 days; ×0.5 if no payment in 90+ days).<br>
       <b>Extra signals</b> change the chance they pay if we keep chasing: ▲ paid off loans before, pays on time, employer known, customer for 2+ years, paying more lately, paid recently · ▲ installments a small part of salary · ▼ installments 50%+ of salary, payslip older than 4 months, no phone, no or expired card, card declined, new customer (&lt;6 months), pays late most of the time, paid &lt;10% of installments, contacted 2+ times without payment, token payment, no payment in a long time.<br>
       <b>More factors</b>: ▼ never paid the first installment of the open loan (possible fraud, strong) · ▼ 3+ installments behind · ▼ 3+ failed card charges in 90 days · ▼ paid 30+ days late 3+ times before · ▼ 2+ loans open at once · ▼ card subscription stopped / account blocked · ▼ 80%+ of the balance already past due · ▲ only ~1 installment behind · ▲ only 1–2 installments left on the loan · ▲ paid in 4+ of the last 6 months · ▲ recent payslip + employer known · ▲ paid off earlier loans (loan tape) · info: 40%+ of the balance is interest (room for a settlement). New factors need a list read with the new Agency Check button.<br>
+      <b>Payment momentum</b>: what the customer paid in the last 30 and 90 days is compared with their monthly installment – the more they paid lately, the higher the chance they pay if we keep chasing (up to ×1.3).<br>
+      <b>Agency score</b> (0–100, ranks who to send first): days late (25) · time since last payment (20) · little paid in 90 days vs installments (20) · weak payment history (10) · contacted without payment (8) · card/account problems (9) · never paid the first installment (10) · how much more the agency brings (8) · −4 when employer and phone are known.<br>
       <b>Expected recovery via the agency</b> = (principal balance + interest balance) × 45% (what the agency is expected to collect), worth a bit less because it arrives ~13 months later, − Fl 250 agency fee. If the internal number is higher, we keep it internally.</p>
       <ol class="steps">
         <li><span class="pill internal">Keep internal – reminders</span> 0–30 days late.</li>
         <li><span class="pill internal">Small balance</span> less than Fl 300 principal balance + interest balance: hidden from the lists – not worth the agency. Keep reminding; write off from day 120.</li>
-        <li><span class="pill internal">Keep internal – still paying</span> late, but paid at least 20% of their past due amount in the last 30 days (a smaller token payment doesn't count).</li>
+        <li><span class="pill internal">Keep internal – still paying</span> late, but in the last 30 days paid at least 50% of one monthly installment, or a last payment of at least 20% of the past due (a smaller token payment doesn't count).</li>
+        <li><span class="pill final">Final notice – paid lately</span> 70+ days late but paid at least a quarter of 3 installments in the last 90 days, with the last payment within 45 days: one last chance with a short deadline instead of going straight to the agency.</li>
         <li><span class="pill internal">Keep internal – better internally</span> when we expect to collect more by handling it ourselves than via the agency after its Fl 250 fee.</li>
         <li><span class="pill send">Send to agency NOW</span> 70+ days late and all criteria met.</li>
         <li><span class="pill final">Final notice – agency at day 70</span> 31–69 days late and the agency would come out ahead.</li>
@@ -566,7 +569,9 @@ const L=[
  ['fpd','“Barely paid” threshold (%)',10],['send','Send to agency from day',70],
  ['wo','Write-off day (small balances)',120],
  ['btb','Send Bevel tot betaling from day',60],['pmax','Payment plan: at most (months)',6],['pfirst','Payment plan: first payment at least (% of past due)',25],['setl','Settlement: interest we may waive (%)',50],
- ['recent','“Still paying” = last payment within (days)',30],['minpct','…and that payment ≥ (% of the past due amount)',20],['stale','“Stopped paying” = no payment for (days)',90]];
+ ['recent','“Still paying” = last payment within (days)',30],['minpct','…and that payment ≥ (% of the past due amount)',20],['pay30','…or paid in the last 30 days ≥ (% of 1 monthly installment)',50],
+ ['grace','“Paid lately” = last payment within (days)',45],['pay90','…and paid in the last 90 days ≥ (% of 3 installments) → final notice instead of agency',25],
+ ['stale','“Stopped paying” = no payment for (days)',90]];
 $('levers').innerHTML=L.map(([k,l,v])=>`<div><label for="k_${k}">${l}</label><input type="number" id="k_${k}" value="${v}"></div>`).join('');
 const K=()=>Object.fromEntries(L.map(([k])=>[k,+$('k_'+k).value||0]));
 
@@ -611,11 +616,18 @@ function evaluate(u,k){
  const LT=u.lt&&u.lt.src, ltMissing=LT==='missing';
  const hasRem=LT==='tape'?true:ltMissing?false:num(u.rem)>num(u.op)+0.01, tb=LT==='tape'?num(u.op)+num(u.lt.ib):ltMissing?num(u.pd):Math.max(num(u.rem),num(u.op)), interest=LT==='tape'?num(u.lt.ib):hasRem?tb-num(u.op):null, d=u.dpd,p=tb,ratio=u.tot?u.paid/u.tot:0,ds=daysSince(u.last);
  const pctLast=(u.lastAmt!=null&&u.lastAmt!==''&&u.pd>0)?num(u.lastAmt)/u.pd:null;
- const recentAny=ds!==null&&ds<=k.recent, token=recentAny&&pctLast!==null&&pctLast<k.minpct/100;
- const recent=recentAny&&!token, stopped=ds===null||ds>=k.stale;
+ // payment momentum: what they paid in the last 30 / 90 days compared with their monthly installment (not only the last payment)
+ const g0=u.sig||{}, left0=num(u.tot)-num(u.paid);
+ const instM=num(g0.inst)>0?num(g0.inst):left0>0&&tb>0?Math.max(50,tb/left0):Math.max(50,num(u.pd)/Math.max(1,Math.ceil(d/30)));
+ const a30=num(u.a30), a90=num(u.a90), cov30=a30/instM, cov90=a90/(3*instM);
+ const recentAny=ds!==null&&ds<=k.recent;
+ const recent=recentAny&&((pctLast!==null&&pctLast>=k.minpct/100)||cov30>=k.pay30/100);
+ const lately=!recent&&ds!==null&&ds<=k.grace&&cov90>=k.pay90/100;   // paid a real amount lately, but not enough to count as still paying
+ const token=recentAny&&!recent&&!lately, stopped=ds===null||ds>=k.stale;
  let cure=(d<=15?k.c1:d<=30?k.c2:d<=60?k.c3:d<=90?k.c4:k.c5)/100;
  if(ratio<k.fpd/100)cure*=.5; if(u.notes>=2)cure*=.75;
- if(recent)cure=Math.min(.95,cure*1.5); else if(stopped)cure*=.5;
+ if(recent)cure=Math.min(.95,cure*1.5); else if(lately)cure*=1.25; else if(stopped)cure*=.5;
+ if(a90>0&&!recent) cure*=1+Math.min(.3,cov90*.3);   // the more they paid in 90 days, the better the chance
  // extra signals – each one makes handling it ourselves more (+) or less (–) likely to work
  const S=[], g=u.sig||{}; let m=1; const add=(t,txt,f)=>{S.push([t,txt]);m*=f;};
  if(g.done>=1) add('+',`Paid off ${g.done} loan${g.done===1?'':'s'} before`,1.2);
@@ -649,26 +661,40 @@ function evaluate(u,k){
  if(ratio<k.fpd/100) S.push(['–',`Paid only ${Math.round(ratio*100)}% of installments`]);
  if(u.notes>=2) S.push(['–',`Contacted ${u.notes} times without payment`]);
  if(token) S.push(['–','Only a token payment recently']);
- if(recent) S.push(['+','Paid recently']); else if(stopped) S.push(['–',ds===null?'Never paid':`No payment in ${ds} days`]);
+ if(a90>0) S.push([cov90>=k.pay90/100?'+':'–',`Paid ${fl(a90)} in the last 90 days${a30>0?` (${fl(a30)} in the last 30)`:''} = ${Math.round(cov90*3*10)/10} of 3 installments`]);
+ if(recent) S.push(['+','Still paying']); else if(lately) S.push(['+',`Paid lately (${ds} days ago)`]); else if(stopped) S.push(['–',ds===null?'Never paid':`No payment in ${ds} days`]);
  cure=Math.min(.95,cure*m);
  const amtTxt=u.lastAmt>0?` (${fl(u.lastAmt)}${pctLast!==null?`, ${Math.round(pctLast*100)}% of the past due`:''})`:'';
  const lastTxt=ds===null?'never paid':`last paid ${ds} day${ds===1?'':'s'} ago${amtTxt}`;
  const rec=k.aw/100, tdisc=Math.pow(1+k.disc/100,k.wait/12), evI=p*cure, evA=p*rec/tdisc-k.cost, adv=evA-evI;
  // the four agency criteria
- const cr={days:d>=k.send, bal:p>=k.min, nopay:!recent, wins:adv>0}; // wins = NOT better to keep internally
+ const cr={days:d>=k.send, bal:p>=k.min, nopay:!recent&&!lately, wins:adv>0}; // wins = NOT better to keep internally
  let act,why;
  if(d<=30){act=ACT.rem;why=`Only ${d} days late – most users pay on their own at this stage.`}
  else if(p<k.min){act=d>=k.wo?ACT.wo:ACT.small;why=`Only ${fl(p)} left to collect – below ${fl(k.min)}, not worth the agency.`}
  else if(recent&&d<k.wo){act=ACT.still;why=`${d} days late but ${lastTxt} – still engaged, push a catch-up plan.`}
  else if(adv<=0){act=ACT.plan;why=`Better to handle internally: we expect ${fl(evI)} ourselves vs ${fl(evA)} via the agency after its ${fl(k.cost)} fee. Offer a payment plan.`}
+ else if(lately&&d>=k.send){act=ACT.final;why=`${d} days late, but paid ${fl(a90)} in the last 90 days (${lastTxt}) – one last chance: final notice with a short deadline, then the agency.`}
  else if(d>=k.send){act=ACT.send;why=`${d} days late, ${lastTxt}${token?' (token)':''}${u.notes?`, informed ${u.notes}×`:''}. Agency ${fl(evA)} vs internal ${fl(evI)}.`}
  else{act=ACT.final;why=`${lastTxt[0].toUpperCase()+lastTxt.slice(1)}. Agency is better than internal (${fl(evA)} vs ${fl(evI)}). Send final notice; if still unpaid at day ${k.send} → agency.`}
  // payment history grade (0–100): on time, share of installments paid (loan tape), loans repaid, recent payments, contacts without payment
  const ot=g.ontime!=null&&g.ontime!==''?+g.ontime:null, pr=ltr!==null?ltr:ratio;
  let hist=50+(ot!==null?(ot-.5)*40:0)+(pr-.5)*40+Math.min(20,10*Math.max(g.done||0,lt.done||0))+(recent?10:0)-(stopped?15:0)-(token?5:0)-(u.notes>=2?10:0)-(g.firstMissed?25:0)-(g.late30>=3?10:0)+(g.m6>=4?10:0)-(g.fails90>=3?5:0);
  hist=Math.max(0,Math.min(100,Math.round(hist))); const histTxt=hist>=75?'Good':hist>=50?'Average':hist>=30?'Weak':'Poor';
- const score=(d<=15?0:d<=30?10:d<=60?25:d<=90?35:45)+(p>=5000?20:p>=3000?15:p>=1500?10:p>=500?5:0)+(ratio<k.fpd/100?15:ratio<.25?10:ratio<.5?5:0)+(u.notes>=2?10:0)+(u.stripe?5:0)+(u.blocked?5:0)+(stopped?10:0);
- return Object.assign(u,{ltMissing,hist,histTxt,hasRem,sigs:S,sigUp:S.filter(x=>x[0]==='+').length,sigDown:S.filter(x=>x[0]==='–').length,tb,interest,ratio,cure,rec,evI,evA,adv,act,why,cr,pctLast:pctLast===null?-1:pctLast,token,grp:GROUP_OF[act],score:Math.min(100,score),ds:ds===null?99999:ds,lastShow:u.last?String(u.last).slice(0,10):'never'});
+  // Agency score 0–100: how ready this customer is for the agency (higher = send first). Used to rank the lists.
+ const dc=String(g.decl||'').toLowerCase(), badCard=g.noCard||/stolen|lost|pickup|fraud|incorrect_number|invalid_account|restricted/.test(dc);
+ const SC=[
+  ['Days late',Math.round(Math.max(0,Math.min(25,(d-30)/90*25)))],
+  ['Time since last payment',ds===null?20:ds>=90?20:ds>=60?15:ds>=31?8:ds>=15?3:0],
+  ['Paid little in 90 days',Math.round(Math.max(0,1-Math.min(1,cov90))*20)],
+  ['Weak payment history',Math.round((100-hist)/100*10)],
+  ['Contacted without payment',Math.min(8,num(u.notes)*3)],
+  ['Card / account problems',(badCard?5:g.cardExp?3:dc?2:0)+(u.stripe||u.blocked?2:0)+(g.fails90>=3?2:0)],
+  ['Never paid first installment',g.firstMissed?10:0],
+  ['Agency gain vs internal',adv>0?Math.min(8,Math.round(adv/400)):0],
+  ['Reachable (employer + phone)',g.emp&&g.phone!==0?-4:0]];
+ const score=Math.max(0,Math.min(100,SC.reduce((s,x)=>s+x[1],0)));
+ return Object.assign(u,{ltMissing,hist,histTxt,hasRem,sigs:S,sigUp:S.filter(x=>x[0]==='+').length,sigDown:S.filter(x=>x[0]==='–').length,tb,interest,ratio,cure,rec,evI,evA,adv,act,why,cr,pctLast:pctLast===null?-1:pctLast,token,grp:GROUP_OF[act],score:Math.min(100,score),ds:ds===null?99999:ds,lately,cov90,scoreParts:SC.filter(x=>x[1]),lastShow:u.last?String(u.last).slice(0,10):'never'});
 }
 
 // ---------- charts (plain SVG) ----------
@@ -733,7 +759,7 @@ function render(){
  const k=K(); USERS.forEach(u=>evaluate(u,k)); const ISL=island(); const inIsl=u=>!ISL||u.cty===ISL; VIS=USERS.filter(u=>u.tb>=k.min&&inIsl(u)&&!SENT[u.id]); HIDDEN=USERS.filter(u=>u.tb<k.min&&inIsl(u)&&!SENT[u.id]); drawSent();
  const has=USERS.length>0; $('noData').hidden=has; $('overview').hidden=!has;
  const G={}; GROUPS.forEach(g=>G[g[0]]={n:0,p:0,pd:0}); VIS.forEach(u=>{G[u.grp].n++;G[u.grp].p+=u.tb;G[u.grp].pd+=u.pd});
- const send=VIS.filter(u=>u.act===ACT.send).sort(byPastDue);
+ const send=VIS.filter(u=>u.act===ACT.send).sort((a,b)=>b.score-a.score||byPastDue(a,b));
  $('sendCnt').textContent=send.length; $('allCnt').textContent=VIS.length;
  const kpiOrder=['send','final','internal'], kpiTab={send:'send',final:'all',internal:'all'}, kpiSub={send:`70+ days late, all criteria met`,final:`31–${k.send-1} days, agency better than internal`,internal:'reminders, still paying, better internally'};
  $('kpis').innerHTML=kpiOrder.map(g=>`<button class="kpi" style="--c:${GCOL[g]}" data-g="${g}"><div class="ic"><i></i></div><span class="l">${GNAME[g]}</span><div class="v">${G[g].n}</div><div class="s">${fl(G[g].p)} principal + interest balance · ${kpiSub[g]}</div></button>`).join('');
@@ -750,7 +776,7 @@ function render(){
  const ltMiss=VIS.filter(u=>u.ltMissing);
  $('insights').innerHTML=ltMiss.length?`<li><b class="no">${n(ltMiss.length,'user')} not found in the loan tape</b> (no active/collection loan for their e-mail) – balance shown = past due amount. Check: ${ltMiss.slice(0,5).map(u=>esc(u.name)).join(', ')}${ltMiss.length>5?'…':''}</li>`:VIS.some(u=>!u.hasRem)?`<li><b class="no">Interest balance missing for ${n(VIS.filter(u=>!u.hasRem).length,'user')}</b> – this list was read with the old button. Drag the <b>Agency Check</b> button again (Setup &amp; logic) and run it once; until then only the principal is counted.</li>`:'';
  // criteria cards
- $('crit').innerHTML=[[`${k.send}+ days late`,'on the past due list'],[`≥ ${fl(k.min)} principal + interest balance`,'loan tape'],[`Stopped paying`,`no payment of ≥ ${k.minpct}% of the past due in the last ${k.recent} days`],['Not better internally',`we expect to collect more via the agency (after its ${fl(k.cost)} fee) than by handling it ourselves`]].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
+ $('crit').innerHTML=[[`${k.send}+ days late`,'on the past due list'],[`≥ ${fl(k.min)} principal + interest balance`,'loan tape'],[`Stopped paying`,`in the last ${k.recent} days less than ${k.pay30}% of an installment paid, and in the last ${k.grace} days less than ${k.pay90}% of 3 installments`],['Not better internally',`we expect to collect more via the agency (after its ${fl(k.cost)} fee) than by handling it ourselves`]].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
  $('sendTag').textContent=`${n(send.length,'user')} · ${fl(G.send.p)}`; $('nearTag').textContent=n(near.length,'user');
  $('islTag').textContent={'':'All islands',AW:'Aruba',CW:'Curaçao',SX:'St. Maarten'}[island()]||'All islands';
  drawIc(); drawAccuracy(k); loadAiStore(); showAi(); drawCases(); showKf(); autoKf();
@@ -772,7 +798,7 @@ function detailRow(u,span){
  const f=(l,v)=>`<div><span>${l}</span><b>${v}</b></div>`;
  return `<tr class="det" hidden><td colspan="${span}"><div class="why">${histTag(u)} ${esc(u.why)}</div>${factTags(u)}<div class="aiu"><button type="button" class="btn btn-secondary" data-aiu="${esc(u.id)}" style="min-height:32px;padding:4px 12px;font-size:13px">Advice for this customer</button><div data-aiout="${esc(u.id)}" style="margin-top:8px"></div></div><div class="facts">${
   f('Principal balance',fl(u.op))+f('Interest balance',u.interest!=null?fl(u.interest):'not loaded – run Agency Check again')+f('Payment history',u.hist+' / 100 ('+u.histTxt+')')+f('Paid installments',`${u.paid} of ${u.tot} (${Math.round(u.ratio*100)}%)`)+(u.lt&&u.lt.months?f('Loan tape: installments paid (all loans)',`${u.lt.paid} of ${u.lt.months} · ${u.lt.n} loan${u.lt.n===1?'':'s'}, ${u.lt.done} repaid`)+f('Loan tape: interest amount',fl(u.lt.ia)):'')+f('Collected last 30 / 90 days',`${fl(u.a30||0)} / ${fl(u.a90||0)}`)+
-  f('Chance they pay if we keep chasing',Math.round(u.cure*100)+'%')+f('Expected if we handle it',fl(u.evI))+f('Expected via agency (after fee, ~'+K().wait+' months wait)',fl(u.evA))+f('Risk score',u.score+' / 100')+f('Collection notes',u.notes)}</div></td></tr>`;
+  f('Chance they pay if we keep chasing',Math.round(u.cure*100)+'%')+f('Expected if we handle it',fl(u.evI))+f('Expected via agency (after fee, ~'+K().wait+' months wait)',fl(u.evA))+f('Agency score (higher = send first)',u.score+' / 100 – '+(u.scoreParts||[]).map(x=>x[0]+(x[1]>0?' +':' ')+x[1]).join(', '))+f('Collection notes',u.notes)}</div></td></tr>`;
 }
 function bindRows(tb){ tb.querySelectorAll('[data-aiu]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); askCustomer(b.dataset.aiu,b); }); tb.querySelectorAll('tr.main').forEach(tr=>tr.onclick=()=>{ const d=tr.nextElementSibling; if(d&&d.classList.contains('det')){ d.hidden=!d.hidden; tr.classList.toggle('open',!d.hidden); } }); }
 function drawCrit(id,list){
@@ -781,7 +807,7 @@ function drawCrit(id,list){
  $(id).tBodies[0].innerHTML=list.length?list.map(u=>`<tr class="main"><td data-l="Customer">${nameCell(u)}</td><td class="n" data-l="Days late"><b>${u.dpd}</b></td><td class="n" data-l="Principal + interest balance">${moneyCell(u)}</td><td data-l="Last payment">${lastCell(u)}</td><td data-l="Criteria"><div class="chips">${chip(u.cr.days,K().send+'+ days')}${chip(u.cr.bal,'≥ '+flk(K().min)+' balance')}${chip(u.cr.nopay,'Stopped paying')}${chip(u.cr.wins,'Not better internally')}</div></td><td data-l="Action"><span class="pill ${u.grp}">${esc(u.act)}</span>${sigMini(u)}<div class="more">Details ▾</div></td></tr>${detailRow(u,6)}`).join(''):'<tr><td colspan="6" class="empty">Nobody here right now.</td></tr>';
  bindRows($(id).tBodies[0]);
 }
-const SORTS=[['dpd','Most past due first'],['adv','Agency advantage'],['tb','Principal + interest balance'],['op','Principal balance'],['interest','Interest balance'],['ds','Days since last payment'],['pd','Past due'],['score','Risk score'],['name','Name']];
+const SORTS=[['score','Agency score'],['dpd','Most past due first'],['adv','Agency advantage'],['tb','Principal + interest balance'],['op','Principal balance'],['interest','Interest balance'],['ds','Days since last payment'],['pd','Past due'],['score','Risk score'],['name','Name']];
 function rows(){
  const q=$('q').value.toLowerCase(),fa=$('fAct').value,fc=$('fCty').value,g=window.__grp||'';
  const key=$('sortBy')?$('sortBy').value:sortKey, dir=key==='name'?1:-1;
@@ -1056,14 +1082,14 @@ function advFiltered(){
  const q=($('aQ').value||'').trim().toLowerCase(), d=$('aDec').value, days=$('aDays').value, c=$('aCty').value, so=$('aSort').value;
  const [lo,hi]=days?days.split('-').map(Number):[0,1e9];
  const L=advCases().filter(u=>(!d||advDecision(u)===d)&&u.dpd>=lo&&u.dpd<=hi&&(!c||u.cty===c)&&cardMatch(u,$('aCard').value)&&(!$('aHist').value||u.histTxt===$('aHist').value)&&hit(u,q));
- const cmp={dpd:(a,b)=>b.dpd-a.dpd||b.tb-a.tb, tb:(a,b)=>b.tb-a.tb, op:(a,b)=>num(b.op)-num(a.op), interest:(a,b)=>(b.interest||0)-(a.interest||0), pd:(a,b)=>b.pd-a.pd, ds:(a,b)=>b.ds-a.ds||b.dpd-a.dpd}[so]||byPastDue;
+ const cmp={score:(a,b)=>b.score-a.score||b.dpd-a.dpd, dpd:(a,b)=>b.dpd-a.dpd||b.tb-a.tb, tb:(a,b)=>b.tb-a.tb, op:(a,b)=>num(b.op)-num(a.op), interest:(a,b)=>(b.interest||0)-(a.interest||0), pd:(a,b)=>b.pd-a.pd, ds:(a,b)=>b.ds-a.ds||b.dpd-a.dpd}[so]||byPastDue;
  return L.sort(cmp); }
 // Accordion like the Past due list in Suave admin: one line per decision group (count + total, ⌄ on the right), a compact table inside, one row opens the full advice.
 var ADV_OPEN={}, ADV_ROW=null;
 function offerShort(P){ return P.dec==='settle'||P.settle?`Settle ${fl(P.settle)}`+(P.plan.months?` or plan`:''):(P.plan.months?`${fl(P.plan.first)} now + ${P.plan.months} mo.`:'Full past due'); }
 function rowHtml(u){ const P=policy(u), open=ADV_ROW===String(u.id);
- return `<tr class="arow${open?' open':''}" data-row="${esc(u.id)}"><td><b>${esc(u.name||('User '+u.id))}</b>${(()=>{ const c=card(u); return c.k&&c.k!=='ok'?`<div class="sub2 no">💳 ${esc(c.l)}</div>`:''; })()}${$('aQ').value.trim()&&(u.email||u.phone)?`<div class="sub2">${esc([u.email,u.phone].filter(Boolean).join(' · '))}</div>`:''}</td><td>${esc(u.cty||'')}</td><td class="num">${u.dpd} days</td><td class="num">${fl(u.op)}</td><td class="num">${u.interest!=null?fl(u.interest):'–'}</td><td class="num">${fl(u.pd)}</td><td>${u.ds===99999?'never':u.ds+' days ago'}</td><td>${histTag(u)}</td><td>${P.dec==='agency'?'Hand over':esc(offerShort(P))}</td><td>${P.deadline?dstr(P.deadline):'<b>Now</b>'}</td><td class="chev">${open?'⌃':'⌄'}</td></tr>`
-  +(open?`<tr class="adet"><td colspan="11">${caseBody(u)}</td></tr>`:''); }
+ return `<tr class="arow${open?' open':''}" data-row="${esc(u.id)}"><td><b>${esc(u.name||('User '+u.id))}</b>${(()=>{ const c=card(u); return c.k&&c.k!=='ok'?`<div class="sub2 no">💳 ${esc(c.l)}</div>`:''; })()}${$('aQ').value.trim()&&(u.email||u.phone)?`<div class="sub2">${esc([u.email,u.phone].filter(Boolean).join(' · '))}</div>`:''}</td><td>${esc(u.cty||'')}</td><td class="num">${u.dpd} days</td><td class="num">${fl(u.op)}</td><td class="num">${u.interest!=null?fl(u.interest):'–'}</td><td class="num">${fl(u.pd)}</td><td>${u.ds===99999?'never':u.ds+' days ago'}</td><td>${histTag(u)}</td><td class="num" title="${esc((u.scoreParts||[]).map(x=>x[0]+': '+x[1]).join(' · '))}"><b>${u.score}</b></td><td>${P.dec==='agency'?'Hand over':esc(offerShort(P))}</td><td>${P.deadline?dstr(P.deadline):'<b>Now</b>'}</td><td class="chev">${open?'⌃':'⌄'}</td></tr>`
+  +(open?`<tr class="adet"><td colspan="12">${caseBody(u)}</td></tr>`:''); }
 function drawCases(){
  $('aiExport').hidden=!advCases().length;
  const all=advCases(); $('advTools').hidden=!all.length; if(!all.length){ $('aiCases').innerHTML=''; $('advCount').textContent=''; return; }
@@ -1072,7 +1098,7 @@ function drawCases(){
  const by={}; L.forEach(u=>{ (by[advDecision(u)]=by[advDecision(u)]||[]).push(u); });
  $('aiCases').innerHTML=L.length?DEC_ORDER.filter(d=>by[d]).map(d=>{ const open=ADV_OPEN[d]||(filtered&&$('aQ').value.trim()!=='');
   return `<div class="acc${open?' open':''}"><button type="button" class="acc-h" data-acc="${d}"><span class="dot-d d-${d}"></span>${DEC_NAME[d]} <span class="acc-n">(${by[d].length})</span> <span class="acc-t">(Principal + interest balance: ${fl(by[d].reduce((s,u)=>s+u.tb,0))})</span><span class="chev">${open?'⌃':'⌄'}</span></button>`
-   +(open?`<div class="tw"><table class="d acc-t2"><thead><tr><th>Name</th><th>Island</th><th>Days late</th><th>Principal balance</th><th>Interest balance</th><th>Past due</th><th>Last paid</th><th>History</th><th>Offer</th><th>Deadline</th><th></th></tr></thead><tbody>${by[d].map(rowHtml).join('')}</tbody></table></div>`:'')+'</div>'; }).join('')
+   +(open?`<div class="tw"><table class="d acc-t2"><thead><tr><th>Name</th><th>Island</th><th>Days late</th><th>Principal balance</th><th>Interest balance</th><th>Past due</th><th>Last paid</th><th>History</th><th>Score</th><th>Offer</th><th>Deadline</th><th></th></tr></thead><tbody>${by[d].map(rowHtml).join('')}</tbody></table></div>`:'')+'</div>'; }).join('')
   :'<p class="hint">No customers match these filters.</p>';
 }
 $('aiCases').addEventListener('click',e=>{
