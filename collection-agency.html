@@ -1368,7 +1368,11 @@ loadSaved();
     const json = JSON.stringify(list);
     try { await navigator.clipboard.writeText(json); } catch (e) {}
     window.open('https://admin.paywithsuave.com/admin/users?page=1#suave-dw=' + encodeURIComponent(json), '_blank');
-    alert(list.length + ' users sent to the admin.\n\nIn the admin tab, click the "Suave → Deurwaarder" bookmark.\n(If it asks for the list, paste: it is on your clipboard.)');
+    // No alert(): it would block this page from giving the admin tab the password.
+    let t = document.getElementById('sdwToast');
+    if (!t) { t = document.createElement('div'); t.id = 'sdwToast'; t.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:99999;max-width:360px;background:#1f2937;color:#fff;padding:14px 16px;border-radius:10px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.3)'; document.body.appendChild(t); }
+    t.innerHTML = '<b>' + list.length + ' users sent to the admin.</b><br>Go to the admin tab and click the <b>Suave → Deurwaarder</b> bookmark. Keep this tab open.';
+    clearTimeout(t._h); t._h = setTimeout(() => t.remove(), 15000);
   });
 })();
 </script>
