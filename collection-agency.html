@@ -1132,6 +1132,7 @@ async function markSent(id,undo,btn){
  try{
   const j=await api('/agency/save',{stats:null,meta:META,users:savePayload(next)});
   USERS=next; if(j.meta) META=j.meta;
+  if(!undo){ delete ADV[id]; try{ saveAiStore(); }catch(e){} }
   if(undo) delete SENT[id]; else { SENT[id]={id,name:u.name||'',cty:u.cty||'',email:u.email||'',balance:u.tb||0,dpd:u.dpd||0,sent_at:new Date().toISOString(),user:u}; if(ADV_ROW===id) ADV_ROW=null; }
   render(); showUpdated(); status(undo?`${u.name||'Customer'} is back on the saved list.`:`${u.name||'Customer'} deleted from the saved list.`); setTimeout(()=>status(''),6000);
  }catch(e){
