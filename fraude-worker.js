@@ -27,8 +27,10 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS fraud (
   last_sent  TEXT NOT NULL DEFAULT ''
 )`;
 
+// The Suave admin may call /payslip/read (from the "Suave → Deurwaarder" bookmark).
+const ALWAYS_ALLOWED = ["https://admin.paywithsuave.com"];
 function cors(origin, env){
-  const allowed = (env.ALLOWED_ORIGINS || "https://perezabimael01-boop.github.io").split(",").map(s => s.trim()).filter(Boolean);
+  const allowed = (env.ALLOWED_ORIGINS || "https://perezabimael01-boop.github.io").split(",").map(s => s.trim()).filter(Boolean).concat(ALWAYS_ALLOWED);
   return {
     "Access-Control-Allow-Origin": allowed.includes(origin) ? origin : "null",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -119,7 +121,8 @@ function cleanAgencyUser(u){
   };
 }
 // ---------- Claude (AI insights) ----------
-// Only anonymous totals are sent to Claude (no names, e-mails or phone numbers).
+// AI insights send only anonymous totals to Claude (no names, e-mails or phone numbers).
+// The payslip reader below does send the payslip file itself to Claude.
 let cachedModel = "";
 const apiKey = env => String(env.ANTHROPIC_API_KEY || "").trim();
 async function pickModel(env){
@@ -149,6 +152,54 @@ async function aiInsights(env, summary){
   const text = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim();
   if (!text) throw new Error("Claude returned no text (stop reason: " + (j.stop_reason || "unknown") + ")");
   return { text, model, stop: j.stop_reason };
+}
+
+// ---------- Payslip reader (Deurwaarder bookmark) ----------
+// Downloads the user's latest payslip from Suave's S3 bucket and asks Claude to read
+// the employee name, ID number, workplace and home address from it.
+// Only links to the suave-payslip bucket are accepted.
+function toB64(bytes){
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function readPayslip(env, link){
+  let u;
+  try { u = new URL(link); } catch(e){ throw new Error("Bad payslip link"); }
+  if (u.protocol !== "https:" || u.hostname !== "suave-payslip.s3.amazonaws.com") throw new Error("Only Suave payslip links are allowed");
+  const r = await fetch(u.toString());
+  if (!r.ok) throw new Error("Could not download the payslip (" + r.status + ")");
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  if (bytes.length > 25e6) throw new Error("Payslip file is too large");
+  const head = String.fromCharCode(...bytes.slice(0, 4));
+  const b64 = toB64(bytes);
+  let block;
+  if (head === "%PDF") block = { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } };
+  else if (bytes[0] === 0xFF && bytes[1] === 0xD8) block = { type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } };
+  else if (bytes[0] === 0x89 && head.slice(1) === "PNG") block = { type: "image", source: { type: "base64", media_type: "image/png", data: b64 } };
+  else if (head === "RIFF") block = { type: "image", source: { type: "base64", media_type: "image/webp", data: b64 } };
+  else throw new Error("The payslip is not a PDF or an image");
+  const model = await pickModel(env);
+  const system = "You read payslips (Aruba, Curaçao, Sint Maarten, Bonaire) for Suave's collections team. " +
+    "Return ONLY a JSON object, no other text, with these string keys: " +
+    "name (the employee's full name exactly as printed), " +
+    "id_number (the employee's ID / cedula / persoonsnummer / ID number as printed; not the employee number unless that is the only ID), " +
+    "workplace (the employer / company name), " +
+    "address (the EMPLOYEE's home address as printed, on one line; never the employer's address; empty string if the employee's address is not on the payslip). " +
+    "Use an empty string for anything that is not clearly visible. Never guess.";
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": apiKey(env), "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model, max_tokens: 1000, system, messages: [{ role: "user", content: [block, { type: "text", text: "Read this payslip and return the JSON." }] }] })
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((j.error && j.error.message) || ("Claude error " + res.status));
+  const text = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n");
+  const m = text.match(/\{[\s\S]*\}/);
+  let p = {};
+  try { p = JSON.parse(m ? m[0] : "{}"); } catch(e){ throw new Error("Could not understand Claude's answer"); }
+  const s = v => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, 300);
+  return { payslip: { name: s(p.name), id_number: s(p.id_number), workplace: s(p.workplace), address: s(p.address) }, model };
 }
 
 async function agencyStats(env){
@@ -248,6 +299,11 @@ export default {
       if (url.pathname === "/agency/ai"){
         if (!apiKey(env)) return json({ error: "No Claude API key yet: add the secret ANTHROPIC_API_KEY to this worker in Cloudflare." }, 400, h);
         try { return json({ ok: true, ...(await aiInsights(env, body.summary || {})), at: now }, 200, h); }
+        catch (e){ return json({ error: String(e && e.message || e) }, 502, h); }
+      }
+      if (url.pathname === "/payslip/read"){
+        if (!apiKey(env)) return json({ error: "No Claude API key yet: add the secret ANTHROPIC_API_KEY to this worker in Cloudflare." }, 400, h);
+        try { return json({ ok: true, ...(await readPayslip(env, String(body.url || ""))) }, 200, h); }
         catch (e){ return json({ error: String(e && e.message || e) }, 502, h); }
       }
       if (url.pathname === "/agency/delete"){
