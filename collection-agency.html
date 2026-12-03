@@ -1339,23 +1339,18 @@ loadSaved();
   if (!btn) return;
   btn.addEventListener('click', async () => {
     const seen = new Set(), list = [];
-    document.querySelectorAll('tr[data-row]').forEach(row => {
-      const id = row.dataset.row;
+    // Uses the page's own case data, so it works with the groups collapsed.
+    const all = (typeof advCases === 'function') ? advCases() : [];
+    all.forEach(u => {
+      const id = String(u.id || '');
       if (!/^\d+$/.test(id) || seen.has(id)) return;
-      const head = [...(row.closest('table')?.querySelectorAll('thead th') || [])].map(th => th.innerText.trim().toUpperCase());
-      const col = name => head.findIndex(h => h.startsWith(name));
-      const cells = [...row.children].map(td => td.innerText.trim());
-      const cell = (name, fallback) => cells[col(name) >= 0 ? col(name) : fallback] || '';
-      const offer = cell('OFFER', 8);
-      const history = cell('HISTORY', 7).split(/\s+/)[0];
-      const lastTxt = cell('LAST PAID', 6);
-      const lastPaid = /never|—|^-$|^$/i.test(lastTxt) ? 9999 : parseInt(lastTxt, 10);
-      if (!/hand over/i.test(offer)) return;
+      if (advDecision(u) !== 'agency') return;               // "Send to agency" group
+      const history = String(u.histTxt || '');
       if (!/^(poor|average)$/i.test(history)) return;
+      const lastPaid = u.ds == null || u.ds >= 99999 ? 9999 : Number(u.ds);
       if (!(lastPaid > MIN_DAYS)) return;
       seen.add(id);
-      list.push({ id, name: cells[0].split('\n')[0].trim(), islandSite: cell('ISLAND', 1),
-        daysLate: parseInt(cell('DAYS LATE', 2), 10), lastPaid, history });
+      list.push({ id, name: u.name || '', islandSite: u.cty || '', daysLate: u.dpd, lastPaid, history });
     });
     if (!list.length) { alert('No users match (Send to agency · Poor/Average · no payment in 60+ days). Run "Get advice per case" first.'); return; }
     const json = JSON.stringify(list);
