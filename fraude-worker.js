@@ -206,6 +206,7 @@ async function readPayslip(env, link){
     body: JSON.stringify({ model, max_tokens: 1000, system, messages: [{ role: "user", content: [block, { type: "text", text: "Read this payslip and return the JSON." }] }] })
   });
   const j = await res.json().catch(() => ({}));
+  if (res.status === 429 || res.status === 529){ const e = new Error("busy"); e.busy = true; throw e; }
   if (!res.ok) throw new Error((j.error && j.error.message) || ("Claude error " + res.status));
   const text = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n");
   const m = text.match(/\{[\s\S]*\}/);
@@ -218,14 +219,25 @@ async function readPayslip(env, link){
 // ---------- ID reader (Deurwaarder bookmark) ----------
 // The bookmark sends the user's "Account overview" PDF from the admin (it ends with a photo
 // of the customer's ID document). Claude reads the name and ID number on that ID document.
-async function readIdDoc(env, b64){
-  b64 = String(b64 || "").replace(/^data:[^,]*,/, "");
-  if (!b64) throw new Error("No document sent");
-  const head = atob(b64.slice(0, 8));
-  if (!head.startsWith("%PDF")) throw new Error("The account overview is not a PDF");
+async function readIdDoc(env, b64, images){
+  const blocks = [];
+  if (Array.isArray(images) && images.length){
+    // Fast path: the bookmark sends only the ID photo(s), cut out of the PDF and made smaller.
+    for (const im of images.slice(0, 4)){
+      const m = String(im || "").match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+      if (m) blocks.push({ type: "image", source: { type: "base64", media_type: m[1], data: m[2] } });
+    }
+  }
+  if (!blocks.length){
+    b64 = String(b64 || "").replace(/^data:[^,]*,/, "");
+    if (!b64) throw new Error("No document sent");
+    const head = atob(b64.slice(0, 8));
+    if (!head.startsWith("%PDF")) throw new Error("The account overview is not a PDF");
+    blocks.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } });
+  }
   const model = await pickReadModel(env);
   const system = "You check customer identity documents for Suave's collections team. " +
-    "You get a customer's account overview PDF; near the end it contains a photo or scan of the customer's ID document " +
+    "You get a customer's account overview PDF (near the end it contains a photo or scan of the customer's ID document) or just the photo(s) of that ID document " +
     "(cedula / ID card, passport or driver's license from Aruba, Curaçao, Sint Maarten, Bonaire or elsewhere). " +
     "Return ONLY a JSON object, no other text, with these string keys: " +
     "id_name (the full name exactly as printed ON THE ID DOCUMENT itself, given names and surnames; not from the statement pages), " +
@@ -236,11 +248,12 @@ async function readIdDoc(env, b64){
     method: "POST",
     headers: { "x-api-key": apiKey(env), "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model, max_tokens: 600, system, messages: [{ role: "user", content: [
-      { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } },
-      { type: "text", text: "Read the ID document in this PDF and return the JSON." }
+      ...blocks,
+      { type: "text", text: "Read the ID document and return the JSON." }
     ] }] })
   });
   const j = await res.json().catch(() => ({}));
+  if (res.status === 429 || res.status === 529){ const e = new Error("busy"); e.busy = true; throw e; }
   if (!res.ok) throw new Error((j.error && j.error.message) || ("Claude error " + res.status));
   const text = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n");
   const m = text.match(/\{[\s\S]*\}/);
@@ -352,12 +365,12 @@ export default {
       if (url.pathname === "/payslip/read"){
         if (!apiKey(env)) return json({ error: "No Claude API key yet: add the secret ANTHROPIC_API_KEY to this worker in Cloudflare." }, 400, h);
         try { return json({ ok: true, ...(await readPayslip(env, String(body.url || ""))) }, 200, h); }
-        catch (e){ return json({ error: String(e && e.message || e) }, 502, h); }
+        catch (e){ return json({ error: String(e && e.message || e) }, e && e.busy ? 429 : 502, h); }
       }
       if (url.pathname === "/id/read"){
         if (!apiKey(env)) return json({ error: "No Claude API key yet: add the secret ANTHROPIC_API_KEY to this worker in Cloudflare." }, 400, h);
-        try { return json({ ok: true, ...(await readIdDoc(env, body.pdf)) }, 200, h); }
-        catch (e){ return json({ error: String(e && e.message || e) }, 502, h); }
+        try { return json({ ok: true, ...(await readIdDoc(env, body.pdf, body.images)) }, 200, h); }
+        catch (e){ return json({ error: String(e && e.message || e) }, e && e.busy ? 429 : 502, h); }
       }
       if (url.pathname === "/agency/delete"){
         await env.DB.prepare("DELETE FROM agency_check").run();
