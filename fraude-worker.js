@@ -202,6 +202,41 @@ async function readPayslip(env, link){
   return { payslip: { name: s(p.name), id_number: s(p.id_number), workplace: s(p.workplace), address: s(p.address) }, model };
 }
 
+// ---------- ID reader (Deurwaarder bookmark) ----------
+// The bookmark sends the user's "Account overview" PDF from the admin (it ends with a photo
+// of the customer's ID document). Claude reads the name and ID number on that ID document.
+async function readIdDoc(env, b64){
+  b64 = String(b64 || "").replace(/^data:[^,]*,/, "");
+  if (!b64) throw new Error("No document sent");
+  const head = atob(b64.slice(0, 8));
+  if (!head.startsWith("%PDF")) throw new Error("The account overview is not a PDF");
+  const model = await pickModel(env);
+  const system = "You check customer identity documents for Suave's collections team. " +
+    "You get a customer's account overview PDF; near the end it contains a photo or scan of the customer's ID document " +
+    "(cedula / ID card, passport or driver's license from Aruba, Curaçao, Sint Maarten, Bonaire or elsewhere). " +
+    "Return ONLY a JSON object, no other text, with these string keys: " +
+    "id_name (the full name exactly as printed ON THE ID DOCUMENT itself, given names and surnames; not from the statement pages), " +
+    "id_number (the ID / document / persoonsnummer as printed on the ID document), " +
+    "document_type (e.g. ID card, passport, driver's license). " +
+    "Use empty strings if there is no ID document in the PDF or it is not readable. Never guess.";
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": apiKey(env), "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model, max_tokens: 600, system, messages: [{ role: "user", content: [
+      { type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } },
+      { type: "text", text: "Read the ID document in this PDF and return the JSON." }
+    ] }] })
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((j.error && j.error.message) || ("Claude error " + res.status));
+  const text = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n");
+  const m = text.match(/\{[\s\S]*\}/);
+  let p = {};
+  try { p = JSON.parse(m ? m[0] : "{}"); } catch(e){ throw new Error("Could not understand Claude's answer"); }
+  const s = v => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, 200);
+  return { id: { name: s(p.id_name), number: s(p.id_number), type: s(p.document_type) }, model };
+}
+
 async function agencyStats(env){
   const { results } = await env.DB.prepare("SELECT at, data FROM agency_stats ORDER BY id DESC LIMIT 24").all();
   return (results || []).map(r => { try { return { at: r.at, ...JSON.parse(r.data) }; } catch(e){ return null; } }).filter(Boolean);
@@ -258,7 +293,7 @@ export default {
         return json(await agencyGet(env), 200, h);
       }
       if (request.method !== "POST") return json({ error: "Not found" }, 404, h);
-      const maxLen = url.pathname === "/agency/save" ? 3000000 : 500000;
+      const maxLen = url.pathname === "/id/read" ? 30000000 : url.pathname === "/agency/save" ? 3000000 : 500000;
       if (Number(request.headers.get("Content-Length") || 0) > maxLen) return json({ error: "Te groot" }, 413, h);
       const body = await request.json().catch(() => null);
       if (!body || typeof body !== "object") return json({ error: "Bad request" }, 400, h);
@@ -304,6 +339,11 @@ export default {
       if (url.pathname === "/payslip/read"){
         if (!apiKey(env)) return json({ error: "No Claude API key yet: add the secret ANTHROPIC_API_KEY to this worker in Cloudflare." }, 400, h);
         try { return json({ ok: true, ...(await readPayslip(env, String(body.url || ""))) }, 200, h); }
+        catch (e){ return json({ error: String(e && e.message || e) }, 502, h); }
+      }
+      if (url.pathname === "/id/read"){
+        if (!apiKey(env)) return json({ error: "No Claude API key yet: add the secret ANTHROPIC_API_KEY to this worker in Cloudflare." }, 400, h);
+        try { return json({ ok: true, ...(await readIdDoc(env, body.pdf)) }, 200, h); }
         catch (e){ return json({ error: String(e && e.message || e) }, 502, h); }
       }
       if (url.pathname === "/agency/delete"){
