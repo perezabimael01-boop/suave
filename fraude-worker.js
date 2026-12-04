@@ -11,6 +11,7 @@
 //      ALLOWED_ORIGINS  (Text)   https://perezabimael01-boop.github.io
 //      ANTHROPIC_API_KEY (Secret, optional) Claude API key for "AI insights" on the Agency Check page
 //      ANTHROPIC_MODEL  (Text, optional) e.g. a Claude Sonnet model id; if empty the newest Sonnet is picked
+//      READ_MODEL       (Text, optional) model for reading payslips/IDs; if empty the newest Haiku is picked (fast)
 // The table is created automatically on the first request.
 //
 // Also stores the latest "Collection Agency Check" list (collection-agency.html) in
@@ -136,6 +137,18 @@ async function pickModel(env){
   if (!cachedModel) throw new Error("No Claude model available for this API key");
   return cachedModel;
 }
+// Reading payslips and IDs uses a fast model (Haiku) by default; set READ_MODEL to override.
+let cachedReadModel = "";
+async function pickReadModel(env){
+  if (env.READ_MODEL) return String(env.READ_MODEL).trim();
+  if (cachedReadModel) return cachedReadModel;
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/models?limit=100", { headers: { "x-api-key": apiKey(env), "anthropic-version": "2023-06-01" } });
+    const j = await r.json().catch(() => ({}));
+    cachedReadModel = ((j.data || []).map(m => m.id).find(id => /haiku/i.test(id))) || "";
+  } catch(e){}
+  return cachedReadModel || pickModel(env);
+}
 async function aiInsights(env, summary){
   const model = await pickModel(env);
   const system = "You are a senior credit-collections analyst for Suave, a buy-now-pay-later lender in Aruba, Curaçao and Sint Maarten (amounts in Fl). " +
@@ -179,7 +192,7 @@ async function readPayslip(env, link){
   else if (bytes[0] === 0x89 && head.slice(1) === "PNG") block = { type: "image", source: { type: "base64", media_type: "image/png", data: b64 } };
   else if (head === "RIFF") block = { type: "image", source: { type: "base64", media_type: "image/webp", data: b64 } };
   else throw new Error("The payslip is not a PDF or an image");
-  const model = await pickModel(env);
+  const model = await pickReadModel(env);
   const system = "You read payslips (Aruba, Curaçao, Sint Maarten, Bonaire) for Suave's collections team. " +
     "Return ONLY a JSON object, no other text, with these string keys: " +
     "name (the employee's full name exactly as printed), " +
@@ -210,7 +223,7 @@ async function readIdDoc(env, b64){
   if (!b64) throw new Error("No document sent");
   const head = atob(b64.slice(0, 8));
   if (!head.startsWith("%PDF")) throw new Error("The account overview is not a PDF");
-  const model = await pickModel(env);
+  const model = await pickReadModel(env);
   const system = "You check customer identity documents for Suave's collections team. " +
     "You get a customer's account overview PDF; near the end it contains a photo or scan of the customer's ID document " +
     "(cedula / ID card, passport or driver's license from Aruba, Curaçao, Sint Maarten, Bonaire or elsewhere). " +
