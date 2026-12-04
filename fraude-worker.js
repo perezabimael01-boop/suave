@@ -235,32 +235,41 @@ async function readIdDoc(env, b64, images){
     if (!head.startsWith("%PDF")) throw new Error("The account overview is not a PDF");
     blocks.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: b64 } });
   }
-  const model = await pickReadModel(env);
-  const system = "You check customer identity documents for Suave's collections team. " +
-    "You get a customer's account overview PDF (near the end it contains a photo or scan of the customer's ID document) or just the photo(s) of that ID document " +
-    "(cedula / ID card, passport or driver's license from Aruba, Curaçao, Sint Maarten, Bonaire or elsewhere). " +
+  const system = "You help Suave's collections team (a licensed lender) verify that a customer's ID document matches their account. " +
+    "You get photos of the customer's own ID document (front/back) or their account overview PDF that contains those photos. " +
+    "The ID can be a cedula / ID card (identiteitskaart), passport or driver's license from Aruba, Curaçao, Sint Maarten, Bonaire or elsewhere. " +
     "Return ONLY a JSON object, no other text, with these string keys: " +
-    "id_name (the full name exactly as printed ON THE ID DOCUMENT itself, given names and surnames; not from the statement pages), " +
-    "id_number (the ID / document / persoonsnummer as printed on the ID document), " +
+    "id_name (the holder's full name exactly as printed ON THE ID DOCUMENT: given names and surname(s); on Dutch-Caribbean ID cards combine the given-names field and the surname field; the machine-readable zone at the bottom also contains SURNAME<<GIVEN<NAMES), " +
+    "id_number (the personal number / persoonsnummer / ID number as printed), " +
     "document_type (e.g. ID card, passport, driver's license). " +
-    "Use empty strings if there is no ID document in the PDF or it is not readable. Never guess.";
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "x-api-key": apiKey(env), "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model, max_tokens: 600, system, messages: [{ role: "user", content: [
-      ...blocks,
-      { type: "text", text: "Read the ID document and return the JSON." }
-    ] }] })
-  });
-  const j = await res.json().catch(() => ({}));
-  if (res.status === 429 || res.status === 529){ const e = new Error("busy"); e.busy = true; throw e; }
-  if (!res.ok) throw new Error((j.error && j.error.message) || ("Claude error " + res.status));
-  const text = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n");
-  const m = text.match(/\{[\s\S]*\}/);
-  let p = {};
-  try { p = JSON.parse(m ? m[0] : "{}"); } catch(e){ throw new Error("Could not understand Claude's answer"); }
+    "Use empty strings only if there is really no ID document or it is unreadable. Never guess.";
+  // Fast model first; if it returns no name, try the stronger model once.
+  const models = [await pickReadModel(env)];
+  const strong = await pickModel(env).catch(() => "");
+  if (strong && strong !== models[0]) models.push(strong);
   const s = v => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, 200);
-  return { id: { name: s(p.id_name), number: s(p.id_number), type: s(p.document_type) }, model };
+  let last = { name: "", number: "", type: "" }, used = models[0];
+  for (const model of models){
+    used = model;
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": apiKey(env), "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model, max_tokens: 600, system, messages: [{ role: "user", content: [
+        ...blocks,
+        { type: "text", text: "Read the holder's name, number and document type from this ID document and return the JSON." }
+      ] }] })
+    });
+    const j = await res.json().catch(() => ({}));
+    if (res.status === 429 || res.status === 529){ const e = new Error("busy"); e.busy = true; throw e; }
+    if (!res.ok) throw new Error((j.error && j.error.message) || ("Claude error " + res.status));
+    const text = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n");
+    const m = text.match(/\{[\s\S]*\}/);
+    let p = {};
+    try { p = JSON.parse(m ? m[0] : "{}"); } catch(e){ p = {}; }
+    last = { name: s(p.id_name), number: s(p.id_number), type: s(p.document_type) };
+    if (last.name) break;
+  }
+  return { id: last, model: used };
 }
 
 async function agencyStats(env){
