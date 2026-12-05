@@ -17,6 +17,7 @@
 // Also stores the latest "Collection Agency Check" list (collection-agency.html) in
 // the same database: table agency_check holds exactly ONE row. Every new upload
 // deletes the old list first, so only the latest list (with its date) is kept.
+// Table id_check keeps the "ID nr check" results (ID nr on the payslip; ends in 0 = suspicious).
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS fraud (
   email      TEXT PRIMARY KEY,
@@ -90,12 +91,30 @@ const AGENCY_STATS_SCHEMA = `CREATE TABLE IF NOT EXISTS agency_stats (
   data  TEXT NOT NULL
 )`;
 
+// "ID nr check" results from the Suave → Deurwaarder bookmark: the ID nr on each user's payslip.
+// A real ID nr never ends in 0, so flag = 1 marks a suspicious user. One row per user, kept until checked again.
+const IDCHECK_SCHEMA = `CREATE TABLE IF NOT EXISTS id_check (
+  user_id    TEXT PRIMARY KEY,
+  id_nr      TEXT NOT NULL DEFAULT '',
+  flag       INTEGER NOT NULL DEFAULT 0,
+  reason     TEXT NOT NULL DEFAULT '',
+  src        TEXT NOT NULL DEFAULT '',
+  slip_date  TEXT NOT NULL DEFAULT '',
+  slip_url   TEXT NOT NULL DEFAULT '',
+  checked_at TEXT NOT NULL
+)`;
+async function idcheckGet(env){
+  const { results } = await env.DB.prepare("SELECT user_id, id_nr, flag, reason, src, slip_date, slip_url, checked_at FROM id_check").all();
+  return { rows: (results || []).map(r => ({ id: r.user_id, idNr: r.id_nr, flag: !!r.flag, reason: r.reason, src: r.src, slipDate: r.slip_date, slipUrl: r.slip_url, at: r.checked_at })) };
+}
+
 let schemaReady = false;
 async function ensureSchema(env){
   if (schemaReady) return;
   await env.DB.prepare(SCHEMA).run();
   await env.DB.prepare(AGENCY_SCHEMA).run();
   await env.DB.prepare(AGENCY_STATS_SCHEMA).run();
+  await env.DB.prepare(IDCHECK_SCHEMA).run();
   schemaReady = true;
 }
 
@@ -327,6 +346,9 @@ export default {
       if (request.method === "GET" && url.pathname === "/agency"){
         return json(await agencyGet(env), 200, h);
       }
+      if (request.method === "GET" && url.pathname === "/idcheck"){
+        return json(await idcheckGet(env), 200, h);
+      }
       if (request.method !== "POST") return json({ error: "Not found" }, 404, h);
       const maxLen = url.pathname === "/id/read" ? 30000000 : url.pathname === "/agency/save" ? 3000000 : 500000;
       if (Number(request.headers.get("Content-Length") || 0) > maxLen) return json({ error: "Te groot" }, 413, h);
@@ -365,6 +387,22 @@ export default {
             .bind(readAt, now, String(m.source || "").slice(0, 200), users.length, JSON.stringify(users))
         ]);
         return json({ ok: true, ...(await agencyGet(env)) }, 200, h);
+      }
+      if (url.pathname === "/idcheck/save"){
+        // Add/replace ID nr check results (one row per user).
+        const rows = (Array.isArray(body.rows) ? body.rows : []).slice(0, 2000)
+          .map(r => ({ id: String(r.id == null ? "" : r.id).replace(/\D/g, "").slice(0, 20), idNr: String(r.idNr || "").slice(0, 20), flag: r.flag ? 1 : 0,
+            reason: String(r.reason || "").slice(0, 120), src: String(r.src || "").slice(0, 60), slipDate: String(r.slipDate || "").slice(0, 10),
+            slipUrl: /^https:\/\/suave-payslip\.s3\.amazonaws\.com\//.test(String(r.slipUrl || "")) ? String(r.slipUrl).slice(0, 500) : "" }))
+          .filter(r => r.id);
+        if (rows.length){
+          const st = env.DB.prepare(`INSERT INTO id_check (user_id, id_nr, flag, reason, src, slip_date, slip_url, checked_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+            ON CONFLICT(user_id) DO UPDATE SET id_nr = excluded.id_nr, flag = excluded.flag, reason = excluded.reason, src = excluded.src,
+              slip_date = excluded.slip_date, slip_url = excluded.slip_url, checked_at = excluded.checked_at`);
+          for (let i = 0; i < rows.length; i += 50)
+            await env.DB.batch(rows.slice(i, i + 50).map(r => st.bind(r.id, r.idNr, r.flag, r.reason, r.src, r.slipDate, r.slipUrl, now)));
+        }
+        return json({ ok: true, saved: rows.length }, 200, h);
       }
       if (url.pathname === "/agency/ai"){
         if (!apiKey(env)) return json({ error: "No Claude API key yet: add the secret ANTHROPIC_API_KEY to this worker in Cloudflare." }, 400, h);
