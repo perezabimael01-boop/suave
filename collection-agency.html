@@ -315,6 +315,7 @@
           <select id="aCty" title="Island"><option value="">All islands</option><option value="AW">Aruba</option><option value="CW">Curaçao</option><option value="SX">St. Maarten</option></select>
           <select id="aCard" title="Card"><option value="">All cards</option></select>
           <select id="aHist" title="History"><option value="">All history</option><option value="Good">Good (75–100)</option><option value="Average">Average (50–74)</option><option value="Weak">Weak (30–49)</option><option value="Poor">Poor (0–29)</option></select>
+          <select id="aLast" title="Last paid"><option value="">All last paid</option><option value="0-30">0–30 days ago</option><option value="31-60">31–60 days ago</option><option value="61-90">61–90 days ago</option><option value="91-99998">91+ days ago</option><option value="99999-99999">Never paid</option></select>
           <select id="aSort" title="Sort"><option value="score">Sort: most ready for agency</option><option value="dpd">Sort: most days late</option><option value="tb">Sort: highest principal + interest balance</option><option value="op">Sort: highest principal balance</option><option value="interest">Sort: highest interest balance</option><option value="pd">Sort: highest past due</option><option value="ds">Sort: longest since last payment</option></select>
           <button type="button" class="chip-clear" id="aReset" hidden>Clear filters</button>
         </div>
@@ -1129,10 +1130,12 @@ function fmtAi(l,rows){ let h=esc(String(l).replace(/^#+\s*/,'')); h=h.replace(/
  if(!/^<b>/.test(h)) h=h.replace(/^([A-Z][^:<]{1,40}):/,'<b>$1:</b>');
  if(rows) h=h.replace(/(row\s*)?#?\b(\d{1,3})\b(?=[^\d]|$)/gi,(m,pre,d)=>{ if(!pre&&m[0]!=='#') return m; const id=rows[+d-1]; const u=id!=null&&USERS.find(x=>String(x.id)===String(id)); return u?'<b>'+esc(u.name)+'</b> (#'+d+')':m; });
  return h; }
+// Last paid filter: value is "lo-hi" days since last payment (u.ds; 99999 = never paid).
+function lastMatch(u,v){ if(!v) return true; const [lo,hi]=v.split('-').map(Number); return u.ds>=lo&&u.ds<=hi; }
 function advFiltered(){
  const q=($('aQ').value||'').trim().toLowerCase(), d=$('aDec').value, days=$('aDays').value, c=$('aCty').value, so=$('aSort').value;
  const [lo,hi]=days?days.split('-').map(Number):[0,1e9];
- const L=advCases().filter(u=>(!d||advDecision(u)===d)&&u.dpd>=lo&&u.dpd<=hi&&(!c||u.cty===c)&&cardMatch(u,$('aCard').value)&&(!$('aHist').value||u.histTxt===$('aHist').value)&&hit(u,q));
+ const L=advCases().filter(u=>(!d||advDecision(u)===d)&&u.dpd>=lo&&u.dpd<=hi&&(!c||u.cty===c)&&cardMatch(u,$('aCard').value)&&(!$('aHist').value||u.histTxt===$('aHist').value)&&lastMatch(u,$('aLast').value)&&hit(u,q));
  const cmp={score:(a,b)=>b.score-a.score||b.dpd-a.dpd, dpd:(a,b)=>b.dpd-a.dpd||b.tb-a.tb, tb:(a,b)=>b.tb-a.tb, op:(a,b)=>num(b.op)-num(a.op), interest:(a,b)=>(b.interest||0)-(a.interest||0), pd:(a,b)=>b.pd-a.pd, ds:(a,b)=>b.ds-a.ds||b.dpd-a.dpd}[so]||byPastDue;
  return L.sort(cmp); }
 // Accordion like the Past due list in Suave admin: one line per decision group (count + total, ⌄ on the right), a compact table inside, one row opens the full advice.
@@ -1223,7 +1226,7 @@ document.addEventListener('click',e=>{
  if(e.target.closest('#sentHead')){ SENT_OPEN=!SENT_OPEN; drawSent(); }
 },true);
 // ---- Stripe-style filter pills: dashed "+ Filter" pill when empty, solid "Filter | value ×" when set; the hidden selects hold the state ----
-const CHIPS=[['aDec','Decision'],['aDays','Days late'],['aCty','Island'],['aCard','Card'],['aHist','History']];
+const CHIPS=[['aDec','Decision'],['aDays','Days late'],['aCty','Island'],['aCard','Card'],['aHist','History'],['aLast','Last paid']];
 const optLabel=o=>o.textContent.replace(/^(Claude: |Sort: )/,'').replace(/ \(\d+–\d+\)$/,'').replace(/ \(\d+\)$/,'').replace(/^./,c=>c.toUpperCase());
 function drawChips(){
  $('advChips').innerHTML=CHIPS.map(([id,name])=>{ const el=$(id), v=el.value, o=el.selectedOptions[0];
