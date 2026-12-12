@@ -582,22 +582,50 @@ async function extractPdfText(file) {
   return text;
 }
 
-function parseCustomerStatement(text) {
-  // Currency label varies per statement (ANG, FL, Afl., ...) — match any short label before the amount
-  const balanceMatch = text.match(/Open Balance\s*:?\s*[A-Za-z.]{0,6}\s*([\d,]+\.\d{2})/i);
-  const openBalance = balanceMatch ? parseFloat(balanceMatch[1].replace(/,/g, '')) : null;
+function parseCustomerStatement(rawText) {
+  // Normalise: single spaces, and re-join dates that the PDF split over two lines ("28-Aug-202 5" -> "28-Aug-2025").
+  const text = (rawText || '')
+    .replace(/\s+/g, ' ')
+    .replace(/(\d{2}-[A-Za-z]{3}-\d{3}) (\d)(?!\d)/g, '$1$2')
+    .replace(/(\d{2}-[A-Za-z]{3}-\d{2}) (\d{2})(?!\d)/g, '$1$2');
 
-  const nameMatch = text.match(/Account:\s*([^\n]+?)\s+Open Balance/i);
-  const naam = nameMatch ? nameMatch[1].trim() : null;
+  let naam = null, openBalance = null;
+  const AMOUNT = '([\\d,]+\\.\\d{2})';
+  // Layout A: "Account: <naam> Open Balance: FL 1,234.56"
+  let m = text.match(new RegExp('Account\\s*:\\s*(?!Open Balance)(.+?)\\s+Open Balance\\s*:?\\s*[A-Za-z.]{0,6}\\s*' + AMOUNT, 'i'));
+  if (m) { naam = m[1].trim(); openBalance = m[2]; }
+  // Layout B: "Account: Open Balance: <naam> FL 1,234.56" (labels first, values after)
+  if (!m) {
+    m = text.match(new RegExp('Account\\s*:\\s*Open Balance\\s*:\\s*(.+?)\\s+[A-Za-z.]{1,6}\\s*' + AMOUNT, 'i'));
+    if (m) { naam = m[1].trim(); openBalance = m[2]; }
+  }
+  // Fallbacks for each field on its own
+  if (openBalance == null) {
+    const b = text.match(new RegExp('Open Balance\\s*:?\\s*[A-Za-z.]{0,6}\\s*' + AMOUNT, 'i'));
+    if (b) openBalance = b[1];
+  }
+  if (!naam) {
+    const n = text.match(/Account\s*:\s*(?!Open Balance)(.+?)\s+(?:Open Balance|Contract #)/i);
+    if (n) naam = n[1].trim();
+  }
+  openBalance = openBalance != null ? parseFloat(openBalance.replace(/,/g, '')) : null;
 
-  // Matches the first row of each contract group (always invoice "M1"): contract#, vendor (any name,
-  // including multi-word like "My Computer"), M1-date. Vendor names are letters/spaces/&.'- only, so
-  // they never swallow the "M1" that follows.
-  const contractRegex = /([A-Za-z]{2,}\d{3,})\s+([A-Za-z][A-Za-z&.'-]*(?:\s+[A-Za-z][A-Za-z&.'-]*)*)\s+M1\s+(\d{2}-[A-Za-z]{3}-\d{4})\s+Monthly Payment/g;
+  // Each contract starts with its "M1" row. Whatever sits between the previous amount (or the table
+  // header) and "M1 <date>" is "<contract#> <vendor>", e.g. "MC126370 My Computer" or "expedia 105376 Expedia".
   const contracts = [];
-  let m;
-  while ((m = contractRegex.exec(text)) !== null) {
-    contracts.push({ contract: m[1], vendor: m[2].trim(), date: m[3] });
+  const rowRegex = /(?:\d\.\d{2}|Balance)\s+((?:(?!\d\.\d{2})[^])+?)\s+M1\s+(\d{2}-[A-Za-z]{3}-\d{4})/g;
+  while ((m = rowRegex.exec(text)) !== null) {
+    let seg = m[1].replace(/^.*\bBalance\s+/, '').replace(/^(FL|ANG|Afl\.?|USD|\$)\s+/i, '').trim();
+    const tokens = seg.split(' ').filter(Boolean);
+    if (!tokens.length) continue;
+    // Contract number = everything up to the last word that contains a digit; the rest is the vendor.
+    let last = -1;
+    tokens.forEach((t, i) => { if (/\d/.test(t)) last = i; });
+    if (last === -1) last = 0;
+    const contract = tokens.slice(0, last + 1).join(' ');
+    const vendor = tokens.slice(last + 1).join(' ');
+    contracts.push({ contract, vendor, date: m[2] });
+    rowRegex.lastIndex = m.index + m[0].length;
   }
   return { openBalance, naam, contracts };
 }
