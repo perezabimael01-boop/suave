@@ -130,7 +130,7 @@
   table.d th.r, table.d td.n{ text-align:right; }
   table.d th{ cursor:default; position:static; }
   .tw{ overflow:visible !important; max-height:none !important; }
-  table.d tr.main{ cursor:pointer; } table.d tr.main.open td{ background:#F3F7FF; }
+  table.d tr.main{ cursor:auto; } table.d tr.main.open td{ background:#F3F7FF; }
   table.d .sub2{ font-size:12.5px; color:var(--a-soft,#626262); margin-top:2px; }
   table.d .ago{ font-size:12.5px; color:var(--a-soft,#626262); }
   table.d .more{ font-size:12px; color:#347AF0; margin-top:6px; font-weight:600; }
@@ -182,7 +182,7 @@
   .acc-h .chev, .arow .chev{ margin-left:auto; color:var(--ink-soft); font-size:14px; }
   .dot-d{ width:10px; height:10px; border-radius:50%; flex:none; } .dot-d.d-agency{ background:#f47230; } .dot-d.d-final{ background:#00b894; } .dot-d.d-settle{ background:#7B61D9; } .dot-d.d-plan{ background:#257de0; } .dot-d.d-keep{ background:#3BA55C; }
   .acc .tw{ margin:0 0 12px; } table.acc-t2 td, table.acc-t2 th{ font-size:13.5px; } table.acc-t2 th{ cursor:default; }
-  .arow{ cursor:pointer; } .arow:hover td{ background:var(--surface-2); } .arow.open td{ background:var(--brand-soft); } .arow td.num{ white-space:nowrap; }
+  .arow{ cursor:auto; } .arow td, tr.main td{ user-select:text; } .chev-b{ border:1px solid var(--line,#ddd); background:#fff; color:var(--ink-soft,#555); border-radius:6px; width:32px; height:32px; font-size:15px; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; } .chev-b:hover{ background:var(--brand-soft,#EEF3FF); color:var(--ink,#222); } td.chev{ text-align:right; width:44px; } .arow:hover td{ background:var(--surface-2); } .arow.open td{ background:var(--brand-soft); } .arow td.num{ white-space:nowrap; }
   .adet td{ background:var(--surface); padding:12px 14px 16px; border-bottom:2px solid var(--line-strong); }
   @media (max-width:640px){
    .acc-h{ flex-wrap:wrap; padding:14px 4px; } .acc-h .acc-t{ width:100%; padding-left:18px; font-size:13px; } .acc-h .chev{ position:absolute; right:12px; } .acc{ position:relative; }
@@ -830,7 +830,7 @@ function detailRow(u,span){
   f('Principal balance',fl(u.op))+f('Interest balance',u.interest!=null?fl(u.interest):'not loaded – run Agency Check again')+f('Payment history',u.hist+' / 100 ('+u.histTxt+')')+f('Paid installments',`${u.paid} of ${u.tot} (${Math.round(u.ratio*100)}%)`)+(u.lt&&u.lt.months?f('Loan tape: installments paid (all loans)',`${u.lt.paid} of ${u.lt.months} · ${u.lt.n} loan${u.lt.n===1?'':'s'}, ${u.lt.done} repaid`)+f('Loan tape: interest amount',fl(u.lt.ia)):'')+f('Collected last 30 / 90 days',`${fl(u.a30||0)} / ${fl(u.a90||0)}`)+
   f('Chance they pay if we keep chasing',Math.round(u.cure*100)+'%')+f('Expected if we handle it',fl(u.evI))+f('Expected via agency (after fee, ~'+K().wait+' months wait)',fl(u.evA))+f('Agency score (higher = send first)',u.score+' / 100 – '+(u.scoreParts||[]).map(x=>x[0]+(x[1]>0?' +':' ')+x[1]).join(', '))+f('Collection notes',u.notes)}</div></td></tr>`;
 }
-function bindRows(tb){ tb.querySelectorAll('[data-aiu]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); askCustomer(b.dataset.aiu,b); }); tb.querySelectorAll('tr.main').forEach(tr=>tr.onclick=()=>{ const d=tr.nextElementSibling; if(d&&d.classList.contains('det')){ d.hidden=!d.hidden; tr.classList.toggle('open',!d.hidden); } }); }
+function bindRows(tb){ tb.querySelectorAll('[data-aiu]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); askCustomer(b.dataset.aiu,b); }); const th=tb.parentElement&&tb.parentElement.tHead&&tb.parentElement.tHead.rows[0]; if(th&&!th.querySelector('.chev-h')) th.insertAdjacentHTML('beforeend','<th class="chev-h"></th>'); tb.querySelectorAll('tr.det>td[colspan]').forEach(td=>td.colSpan=td.colSpan+1); tb.querySelectorAll('tr.main').forEach(tr=>{ tr.insertAdjacentHTML('beforeend','<td class="chev"><button type="button" class="chev-b" title="Show details" aria-label="Show details">⌄</button></td>'); const b=tr.lastElementChild.firstElementChild; b.onclick=e=>{ e.stopPropagation(); const d=tr.nextElementSibling; if(d&&d.classList.contains('det')){ d.hidden=!d.hidden; tr.classList.toggle('open',!d.hidden); b.textContent=d.hidden?'⌄':'⌃'; b.title=b.ariaLabel=(d.hidden?'Show':'Hide')+' details'; } }; }); }
 function drawCrit(id,list){
  $(id).tHead.innerHTML='<tr><th>Customer</th><th class="r">Days late</th><th class="r">Principal + interest balance</th><th>Last payment</th><th>Criteria</th><th>Action</th></tr>';
  const chip=(ok,l)=>`<span class="chip ${ok?'ok':'bad'}">${ok?'✓':'✗'} ${l}</span>`;
@@ -1139,7 +1139,7 @@ function advFiltered(){
 var ADV_OPEN={}, ADV_ROW=null;
 function offerShort(P){ return P.dec==='settle'||P.settle?`Settle ${fl(P.settle)}`+(P.plan.months?` or plan`:''):(P.plan.months?`${fl(P.plan.first)} now + ${P.plan.months} mo.`:'Full past due'); }
 function rowHtml(u){ const P=policy(u), open=ADV_ROW===String(u.id);
- return `<tr class="arow${open?' open':''}" data-row="${esc(u.id)}"><td><b>${esc(u.name||('User '+u.id))}</b>${(()=>{ const c=card(u); return c.k&&c.k!=='ok'?`<div class="sub2 no">💳 ${esc(c.l)}</div>`:''; })()}${$('aQ').value.trim()&&(u.email||u.phone)?`<div class="sub2">${esc([u.email,u.phone].filter(Boolean).join(' · '))}</div>`:''}</td><td>${esc(u.cty||'')}</td><td class="num">${u.dpd} days</td><td class="num">${fl(u.op)}</td><td class="num">${u.interest!=null?fl(u.interest):'–'}</td><td class="num">${fl(u.pd)}</td><td>${u.ds===99999?'never':u.ds+' days ago'}</td><td>${histTag(u)}</td><td class="num" title="${esc((u.scoreParts||[]).map(x=>x[0]+': '+x[1]).join(' · '))}"><b>${u.score}</b></td><td>${P.dec==='agency'?'Hand over':esc(offerShort(P))}</td><td>${P.deadline?dstr(P.deadline):'<b>Now</b>'}</td><td class="chev">${open?'⌃':'⌄'}</td></tr>`
+ return `<tr class="arow${open?' open':''}" data-row="${esc(u.id)}"><td><b>${esc(u.name||('User '+u.id))}</b>${(()=>{ const c=card(u); return c.k&&c.k!=='ok'?`<div class="sub2 no">💳 ${esc(c.l)}</div>`:''; })()}${(u.email||u.phone)?`<div class="sub2">${esc([u.email,u.phone].filter(Boolean).join(' · '))}</div>`:''}</td><td>${esc(u.cty||'')}</td><td class="num">${u.dpd} days</td><td class="num">${fl(u.op)}</td><td class="num">${u.interest!=null?fl(u.interest):'–'}</td><td class="num">${fl(u.pd)}</td><td>${u.ds===99999?'never':u.ds+' days ago'}</td><td>${histTag(u)}</td><td class="num" title="${esc((u.scoreParts||[]).map(x=>x[0]+': '+x[1]).join(' · '))}"><b>${u.score}</b></td><td>${P.dec==='agency'?'Hand over':esc(offerShort(P))}</td><td>${P.deadline?dstr(P.deadline):'<b>Now</b>'}</td><td class="chev"><button type="button" class="chev-b" data-rowt="${esc(u.id)}" title="${open?'Hide':'Show'} advice" aria-label="${open?'Hide':'Show'} advice">${open?'⌃':'⌄'}</button></td></tr>`
   +(open?`<tr class="adet"><td colspan="12">${caseBody(u)}</td></tr>`:''); }
 function drawCases(){
  $('aiExport').hidden=!advCases().length;
@@ -1155,7 +1155,7 @@ function drawCases(){
 $('aiCases').addEventListener('click',e=>{
  if(e.target.closest('[data-copy]')) return;
  const h=e.target.closest('[data-acc]'); if(h){ ADV_OPEN[h.dataset.acc]=!ADV_OPEN[h.dataset.acc]; drawCases(); return; }
- const r=e.target.closest('[data-row]'); if(r){ ADV_ROW=ADV_ROW===r.dataset.row?null:r.dataset.row; drawCases(); }
+ const r=e.target.closest('[data-rowt]'); if(r){ ADV_ROW=ADV_ROW===r.dataset.rowt?null:r.dataset.rowt; drawCases(); }
 });
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-copy]'); if(!b) return; navigator.clipboard.writeText(b.dataset.copy).then(()=>{ b.textContent='Copied'; setTimeout(()=>b.textContent='Copy',1500); },()=>{}); });
 async function askCustomer(id,btn){
