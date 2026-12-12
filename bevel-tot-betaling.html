@@ -140,6 +140,16 @@
     font-weight: bold;
   }
   #docPreview ol.petitum > li { text-align: justify; margin-bottom: 0.7em; }
+  #docPreview[contenteditable="true"]{ cursor:text; outline:none; }
+  #docPreview[contenteditable="true"]:focus{ border-color:var(--brand); box-shadow:0 0 0 3px rgba(150,112,42,.18), 0 10px 28px -14px rgba(35,42,59,.35); }
+  .edit-bar{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
+  .edit-bar button{
+    min-height:34px; padding:0 12px; border-radius:var(--radius-sm); cursor:pointer;
+    font-size:14px; background:var(--surface); color:var(--ink); border:1px solid var(--line-strong);
+  }
+  .edit-bar button:hover{ background:var(--surface-2); border-color:var(--ink-soft); }
+  .edit-bar button.bold-btn{ font-weight:700; font-family:"Times New Roman",Times,serif; min-width:38px; }
+  .edit-bar .edit-status{ font-size:13px; color:var(--ink-soft); margin-left:auto; }
 </style>
 </head>
 <body data-tool="claim">
@@ -311,8 +321,13 @@
   </div>
 
   <div id="output">
-    <div class="output-head"><h2>Voorbeeld</h2><span class="hint" style="margin:0">Controleer de tekst en download dan.</span></div>
-    <div id="docPreview"></div>
+    <div class="output-head"><h2>Voorbeeld</h2><span class="hint" style="margin:0">Klik in de tekst om hem zelf aan te passen. Je wijzigingen komen mee in de download.</span></div>
+    <div class="edit-bar">
+      <button type="button" class="bold-btn" title="Vet (Ctrl+B)" aria-label="Vet" onmousedown="event.preventDefault()" onclick="document.execCommand('bold')">B</button>
+      <button type="button" onclick="undoAllEdits()" title="Zet de tekst terug zoals hij werd gegenereerd">Wijzigingen ongedaan maken</button>
+      <span class="edit-status" id="editStatus"></span>
+    </div>
+    <div id="docPreview" contenteditable="true" spellcheck="true" lang="nl" aria-label="Verzoekschrift, bewerkbaar"></div>
     <div class="downloads">
       <button class="download main" type="button" onclick="downloadDocx()">Download als Word-document (.docx)</button>
       <button class="download" type="button" onclick="downloadPdf()">Download als PDF</button>
@@ -645,7 +660,7 @@ function clean(str) {
 
 // "**bold**" markdown -> HTML for the on-screen preview
 function mdToHtml(md) {
-  return escHtml(md).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  return escHtml(md).replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
 }
 
 // "**bold**" markdown -> plain run segments (bold flag), used for the real docx
@@ -701,7 +716,9 @@ function escXml(str) {
 
 function runXml(text, bold, size) {
   const rPr = `<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/>${bold ? '<w:b/>' : ''}<w:sz w:val="${size}"/></w:rPr>`;
-  return `<w:r>${rPr}<w:t xml:space="preserve">${escXml(text)}</w:t></w:r>`;
+  return (text || '').split('\n').map((part, idx) =>
+    `<w:r>${rPr}${idx > 0 ? '<w:br/>' : ''}<w:t xml:space="preserve">${escXml(part)}</w:t></w:r>`
+  ).join('');
 }
 
 function paraXml(p) {
@@ -765,6 +782,7 @@ function markInvalid(el) {
 }
 
 function generate() {
+  if (window.__previewEdited && !confirm('Je hebt de tekst in het voorbeeld zelf aangepast. Opnieuw genereren overschrijft die aanpassingen. Doorgaan?')) return;
   const errorBox = document.getElementById('errorBox');
   errorBox.style.display = 'none';
 
@@ -938,11 +956,127 @@ function generate() {
   document.getElementById('output').scrollIntoView({ behavior: 'smooth', block: 'start' });
   document.getElementById('output').scrollIntoView({ behavior: 'smooth' });
   window.__docParas = paras;
+  window.__originalParas = paras;
   window.__lastNaam = naam_debiteur;
+  setPreviewEdited(false);
 }
+
+// ---------- Handmatig bewerken van het voorbeeld ----------
+
+function setPreviewEdited(edited) {
+  window.__previewEdited = edited;
+  const el = document.getElementById('editStatus');
+  if (el) el.textContent = edited ? 'Aangepast ✓' : '';
+}
+
+function undoAllEdits() {
+  if (!window.__originalParas) return;
+  if (window.__previewEdited && !confirm('Alle handmatige aanpassingen weghalen?')) return;
+  window.__docParas = window.__originalParas;
+  document.getElementById('docPreview').innerHTML = parasToPreviewHtml(window.__originalParas);
+  setPreviewEdited(false);
+}
+
+function isBoldEl(el, inherited) {
+  const tag = el.tagName;
+  if (tag === 'B' || tag === 'STRONG') return true;
+  const fw = el.style && el.style.fontWeight;
+  if (fw) {
+    if (fw === 'bold' || fw === 'bolder' || parseInt(fw, 10) >= 600) return true;
+    if (fw === 'normal' || fw === 'lighter' || parseInt(fw, 10) < 600) return false;
+  }
+  return inherited;
+}
+
+// Turns the inline content of one edited block back into "**bold**" markdown with \n for line breaks.
+function inlineToMd(root) {
+  const runs = [];
+  (function walk(node, bold) {
+    node.childNodes.forEach(ch => {
+      if (ch.nodeType === Node.TEXT_NODE) {
+        const t = ch.nodeValue.replace(/\u00a0/g, ' ').replace(/\*\*/g, '').replace(/[\r\n]+/g, ' ');
+        if (t) runs.push({ text: t, bold });
+      } else if (ch.nodeType === Node.ELEMENT_NODE) {
+        if (ch.tagName === 'BR') { runs.push({ text: '\n', bold: false }); return; }
+        const isBlock = /^(DIV|P|LI|H1|H2|H3)$/.test(ch.tagName);
+        if (isBlock && runs.length && runs[runs.length - 1].text !== '\n') runs.push({ text: '\n', bold: false });
+        walk(ch, isBoldEl(ch, bold));
+      }
+    });
+  })(root, false);
+  // merge neighbours, then serialise
+  const merged = [];
+  runs.forEach(r => {
+    const last = merged[merged.length - 1];
+    if (last && last.bold === r.bold && r.text !== '\n' && last.text !== '\n') last.text += r.text;
+    else merged.push({ ...r });
+  });
+  let md = merged.map(r => {
+    if (!r.bold || !r.text.trim()) return r.text;
+    const lead = r.text.match(/^\s*/)[0], trail = r.text.match(/\s*$/)[0];
+    return `${lead}**${r.text.trim()}**${trail}`;
+  }).join('');
+  md = md.replace(/\n+$/, '');
+  return md.trim() ? md : '';
+}
+
+function blockToPara(el) {
+  const p = { md: inlineToMd(el) };
+  const ta = el.style.textAlign;
+  if (ta === 'center') p.center = true;
+  else if (ta === 'right') p.align = 'right';
+  else if (ta === 'justify') p.justify = true;
+  if (parseFloat(el.style.marginLeft) > 0) p.indent = true;
+  if (el.style.marginTop) p.spacingBefore = true;
+  return p;
+}
+
+// Reads the (possibly edited) preview back into paragraphs for the downloads.
+function previewToParas() {
+  const paras = [];
+  document.getElementById('docPreview').childNodes.forEach(node => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const t = node.nodeValue.replace(/\u00a0/g, ' ').replace(/\*\*/g, '');
+      if (t.trim()) paras.push({ md: t.trim() });
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE || node.tagName === 'BR') return;
+    if (node.tagName === 'H1') {
+      const t = node.textContent.replace(/\u00a0/g, ' ').trim();
+      if (t) paras.push({ text: t });
+      return;
+    }
+    if (node.tagName === 'UL' || node.tagName === 'OL') {
+      node.querySelectorAll(':scope > li').forEach(li => {
+        const md = inlineToMd(li);
+        if (md) paras.push({ md, bullet: true });
+      });
+      return;
+    }
+    paras.push(blockToPara(node));
+  });
+  return paras;
+}
+
+function syncFromPreview() {
+  if (window.__previewEdited) window.__docParas = previewToParas();
+}
+
+(function setupPreviewEditing() {
+  const prev = document.getElementById('docPreview');
+  prev.addEventListener('input', () => setPreviewEdited(true));
+  // Paste as plain text so formatting from other programs can't mess up the document.
+  prev.addEventListener('paste', e => {
+    e.preventDefault();
+    const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+    document.execCommand('insertText', false, text);
+  });
+  try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) {}
+})();
 
 async function downloadDocx() {
   if (!window.__docParas) return;
+  syncFromPreview();
   try {
     const zip = new JSZip();
     zip.file('[Content_Types].xml', CONTENT_TYPES_XML);
@@ -967,6 +1101,7 @@ async function downloadDocx() {
 
 function downloadPdf() {
   if (!window.__docParas) return;
+  syncFromPreview();
   const body = parasToPreviewHtml(window.__docParas);
   const printHtml = `<!DOCTYPE html><html lang="nl"><head><meta charset="UTF-8"><title>Bevel tot Betaling - ${escHtml(window.__lastNaam)}</title>
   <style>
@@ -995,6 +1130,7 @@ function downloadPdf() {
 
 function downloadHtml() {
   if (!window.__docParas) return;
+  syncFromPreview();
   const body = parasToPreviewHtml(window.__docParas);
   const full = `<!DOCTYPE html><html lang="nl"><head><meta charset="UTF-8"><title>Bevel tot Betaling - ${escHtml(window.__lastNaam)}</title>
   <style>
