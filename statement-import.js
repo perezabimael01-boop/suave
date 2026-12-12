@@ -86,9 +86,22 @@
   // Rows look like "M3 26-Aug-2025 Monthly Payment FL 138.72 FL 138.72 27-Aug-2025 FL 0.00".
   // Newer statements have a Payment Date column (a date or N/A) between the
   // amounts, so dates and N/A are allowed in the amount part of the row.
-  var ROW_RE = /^(?:([A-Z]{1,4}\d{4,})\s+(.+?)\s+)?([ML])(\d{1,3})\s+(\d{1,2}-[A-Za-z]{3}-\d{4})\s+(Monthly Payment|LF)((?:\s+(?:(?:FL|USD|\$)\s*-?[\d,]+\.\d{2}|\d{1,2}-[A-Za-z]{3}-\d{4}|N\/?A|-))+)\s*$/i;
+  // Older statements have contract numbers like "expedia 105376" (a word, a
+  // space, then the number), so both shapes are accepted.
+  var ROW_RE = /^(?:([A-Z]{1,4}\d{4,}|[A-Z][A-Z.&'\-]*\s\d{4,})\s+(.+?)\s+)?([ML])(\d{1,3})\s+(\d{1,2}-[A-Za-z]{3}-\d{4})\s+(Monthly Payment|LF)((?:\s+(?:(?:FL|USD|\$)\s*-?[\d,]+\.\d{2}|\d{1,2}-[A-Za-z]{3}-\d{4}|N\/?A|-))+)\s*$/i;
+
+  // Older statements write dates as "2 - Jul - 24" (spaces, 2-digit year) and
+  // late fees as "Late fee": rewrite them to "02-Jul-2024" and "LF" first.
+  function normalizeLine(line) {
+    return String(line)
+      .replace(/\b(\d{1,2})\s*-\s*([A-Za-z]{3})\s*-\s*(\d{4}|\d{2})\b/g, function (_, d, mon, y) {
+        return pad(+d) + '-' + mon + '-' + (y.length === 2 ? '20' + y : y);
+      })
+      .replace(/\bLate\s+fee\b/ig, 'LF');
+  }
 
   function parseStatement(lines) {
+    lines = lines.map(normalizeLine);
     var text = lines.join('\n');
     var out = { customer: '', date: '', issuer: '', option: '', contracts: [] };
 
@@ -132,6 +145,13 @@
       });
     });
 
+    // No full date in the header (e.g. only "July, 2024"): use the latest
+    // date in the table, so the late fees match the PDF.
+    if (!out.date) {
+      var latest = null;
+      out.contracts.forEach(function (c) { c.rows.forEach(function (r) { if (r.date && (!latest || r.date > latest)) latest = r.date; }); });
+      if (latest) out.date = iso(latest);
+    }
     out.contracts = out.contracts.map(toFormContract).filter(Boolean);
     return out;
   }
