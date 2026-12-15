@@ -173,6 +173,17 @@
   dl.plan dd.say button{ float:right; margin:0 0 4px 10px; border:1px solid var(--line-strong); background:var(--surface); border-radius:99px; font:inherit; font-size:12px; padding:2px 10px; cursor:pointer; color:var(--brand-ink); }
   .cb-h{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-bottom:8px; } .cb-f{ font-size:13px; color:var(--ink-soft); } .src2{ font-size:11px; padding:1px 6px; border-radius:99px; background:var(--surface-2); }
   .hg{ display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; font-weight:700; white-space:nowrap; } .hg-good{ background:#E3F4E1; color:#2C6B2A; } .hg-average{ background:#FFF4D6; color:#8A6100; } .hg-weak{ background:#FDEAE0; color:#9A3B0B; } .hg-poor{ background:#FBDADA; color:#9B1C1C; }
+  /* decision scorecard */
+  .scard{ border:1px solid var(--line,#E3ECF4); border-radius:12px; padding:12px 14px; margin:0 0 12px; background:#fff; }
+  .scard-h{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-bottom:10px; }
+  .scard-h .rec{ font-weight:700; font-size:14px; } .scard-h .vs{ font-size:12.5px; color:var(--ink-soft,#5C7286); }
+  .conf{ font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:99px; letter-spacing:.02em; text-transform:uppercase; }
+  .conf-high{ background:#E3F4E1; color:#2C6B2A; } .conf-medium{ background:#FFF4D6; color:#8A6100; } .conf-low{ background:#FBDADA; color:#9B1C1C; }
+  .scard-g{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px 18px; }
+  .dim{ font-size:12px; color:var(--ink-soft,#5C7286); } .dim b{ float:right; color:var(--ink,#1C2A36); font-size:13px; }
+  .dim .bar{ height:6px; border-radius:99px; background:#EDF2F7; margin-top:5px; overflow:hidden; } .dim .bar i{ display:block; height:100%; border-radius:99px; }
+  .dim small{ display:block; margin-top:3px; font-size:11px; }
+  .scard-m{ margin-top:10px; font-size:12px; color:var(--ink-soft,#5C7286); }
   .ftags{ display:flex; flex-wrap:wrap; gap:5px; margin:0 0 10px; } .ft{ font-size:12.5px; padding:2px 8px; border-radius:6px; } .ft.up{ background:#EAF6E9; color:#2C6B2A; } .ft.dn{ background:#FDEDED; color:#9B1C1C; }
   dl.plan dd.chk{ color:var(--ink-soft); font-size:13px; } dl.plan dd.chk span{ display:block; } dl.plan dd.chk span::before{ content:'• '; }
   .case .src{ margin-top:8px; font-size:12px; color:var(--ink-soft); }
@@ -633,6 +644,9 @@
       <b>More factors</b>: ▼ never paid the first installment of the open loan (possible fraud, strong) · ▼ 3+ installments behind · ▼ 3+ failed card charges in 90 days · ▼ paid 30+ days late 3+ times before · ▼ 2+ loans open at once · ▼ card subscription stopped / account blocked · ▼ 80%+ of the balance already past due · ▲ only ~1 installment behind · ▲ only 1–2 installments left on the loan · ▲ paid in 4+ of the last 6 months · ▲ recent payslip + employer known · ▲ paid off earlier loans (loan tape) · info: 40%+ of the balance is interest (room for a settlement). New factors need a list read with the new Agency Check button.<br>
       <b>Payment momentum</b>: what the customer paid in the last 30 and 90 days is compared with their monthly installment – the more they paid lately, the higher the chance they pay if we keep chasing (up to ×1.3).<br>
       <b>Agency score</b> (0–100, ranks who to send first): days late (25) · time since last payment (20) · little paid in 90 days vs installments (20) · weak payment history (10) · contacted without payment (8) · card/account problems (9) · never paid the first installment (10) · how much more the agency brings (8) · −4 when employer and phone are known.<br>
+      <b>Intercom</b> (daily match or live lookup) is part of the decision: ▲ replied in the last 7 days (×1.25) or 30 days (×1.1) · ▲ payment plan active in Suave (×1.3) · ▲ card charged after the list was read (×1.3) · ▼ 2+ messages from us without any reply (×0.85) · ▼ e-mail bounces. In the agency score: +4 when they never reply, −4/−8 when they are talking to us.<br>
+      <b>Hold rule</b>: a customer who is <b>waiting for our reply</b> in Intercom, or who has an <b>active payment plan</b> in Suave, is never sent to the agency or a final notice – they get <span class="pill internal">Hold – answer the customer first</span> until that is cleared.<br>
+      <b>Decision scorecard</b> (in every customer's details): five dimensions from 0 to 100 – <b>Ability to pay</b> (installment vs salary, payslip, card, recent payments, installments behind) · <b>Willingness to pay</b> (payment history, still paying, contacts without payment, Intercom replies, payment plan) · <b>Reachability</b> (phone, employer, e-mail, Intercom contact) · <b>Fraud / risk</b> (first installment never paid, suspicious payslip, several open loans, failed charges, new customer) · <b>Agency advantage</b> (agency result after fee vs chasing ourselves, relative to the balance). <b>Confidence</b>: High when the two expected results are at least 15% of the balance apart and at most one variable is unknown; Medium at 5% apart and at most three unknown; otherwise Low. Unknown variables (loan tape, Intercom, salary, card status, on-time history) are listed so you know what to check before deciding.<br>
       <b>Expected recovery via the agency</b> = (principal balance + interest balance) × 45% (what the agency is expected to collect), worth a bit less because it arrives ~13 months later, − Fl 250 agency fee. If the internal number is higher, we keep it internally.</p>
       <ol class="steps">
         <li><span class="pill internal">Keep internal – reminders</span> 0–30 days late.</li>
@@ -815,8 +829,8 @@ $('levers').innerHTML=L.map(([k,l,v])=>`<div><label for="k_${k}">${l}</label><in
 const K=()=>Object.fromEntries(L.map(([k])=>[k,+$('k_'+k).value||0]));
 
 // ---------- actions & groups ----------
-const ACT={send:'Send to agency NOW',final:'Final notice – agency at day 70',still:'Keep internal – still paying',rem:'Keep internal – reminders',plan:'Keep internal – better internally',noteff:'Agency not effective here',small:'Small balance – keep internal',wo:'Small balance – block & write off'};
-const GROUP_OF={[ACT.send]:'send',[ACT.final]:'final',[ACT.still]:'internal',[ACT.rem]:'internal',[ACT.plan]:'internal',[ACT.noteff]:'internal',[ACT.small]:'internal',[ACT.wo]:'internal'};
+const ACT={send:'Send to agency NOW',final:'Final notice – agency at day 70',hold:'Hold – answer the customer first',still:'Keep internal – still paying',rem:'Keep internal – reminders',plan:'Keep internal – better internally',noteff:'Agency not effective here',small:'Small balance – keep internal',wo:'Small balance – block & write off'};
+const GROUP_OF={[ACT.send]:'send',[ACT.final]:'final',[ACT.hold]:'internal',[ACT.still]:'internal',[ACT.rem]:'internal',[ACT.plan]:'internal',[ACT.noteff]:'internal',[ACT.small]:'internal',[ACT.wo]:'internal'};
 // fixed order (stack bottom → top) = validated adjacency
 const GROUPS=[['internal','Keep chasing internally','var(--g-internal)','#257de0'],['send','Send to agency','var(--g-send)','#f47230'],['final','Final notice','var(--g-final)','#00b894']];
 const GCOL=Object.fromEntries(GROUPS.map(g=>[g[0],g[3]])), GNAME=Object.fromEntries(GROUPS.map(g=>[g[0],g[1]]));
@@ -903,6 +917,18 @@ function evaluate(u,k){
  if(token) S.push(['–','Only a token payment recently']);
  if(a90>0) S.push([cov90>=k.pay90/100?'+':'–',`Paid ${fl(a90)} in the last 90 days${a30>0?` (${fl(a30)} in the last 30)`:''} = ${Math.round(cov90*3*10)/10} of 3 installments`]);
  if(recent) S.push(['+','Still paying']); else if(lately) S.push(['+',`Paid lately (${ds} days ago)`]); else if(stopped) S.push(['–',ds===null?'Never paid':`No payment in ${ds} days`]);
+ // Intercom (daily match or live lookup): is the customer talking to us?
+ const I=IC?icOf(u):null, dA=t=>t?(Date.now()-new Date(t))/864e5:1e9;
+ let icWait=false, icEng='', icPlan=false;
+ if(I){ icWait=!!I.waitAt; icPlan=!!I.plan; const rd=dA(I.lastReplied);
+  if(icWait) S.push(['+',`Wrote to us ${(x=>x<1?'today':x===1?'1 day ago':x+' days ago')(Math.round(dA(I.waitAt)))} – waiting for our reply`]);
+  if(rd<=7) add('+','Replied in Intercom in the last 7 days',1.25); else if(rd<=30) add('+','Replied in Intercom in the last 30 days',1.1);
+  else if(I.silent>=2) add('–',`${I.silent} messages from us in Intercom, no reply`,.85);
+  if(icPlan) add('+','Payment plan active in Suave (Intercom)',1.3);
+  if(I.charge&&META&&META.at&&I.charge.at>META.at) add('+','Card charged after this list was read',1.3);
+  if(I.bounced) add('–','E-mail bounces',.95);
+  icEng=icWait||rd<=7?'high':rd<=30?'medium':I.silent>=2?'none':'low';
+ }
  cure=Math.min(.95,cure*m);
  const amtTxt=u.lastAmt>0?` (${fl(u.lastAmt)}${pctLast!==null?`, ${Math.round(pctLast*100)}% of the past due`:''})`:'';
  const lastTxt=ds===null?'never paid':`last paid ${ds} day${ds===1?'':'s'} ago${amtTxt}`;
@@ -917,6 +943,10 @@ function evaluate(u,k){
  else if(lately&&d>=k.send){act=ACT.final;why=`${d} days late, but paid ${fl(a90)} in the last 90 days (${lastTxt}) – one last chance: final notice with a short deadline, then the agency.`}
  else if(d>=k.send){act=ACT.send;why=`${d} days late, ${lastTxt}${token?' (token)':''}${u.notes?`, informed ${u.notes}×`:''}. Agency ${fl(evA)} vs internal ${fl(evI)}.`}
  else{act=ACT.final;why=`${lastTxt[0].toUpperCase()+lastTxt.slice(1)}. Agency is better than internal (${fl(evA)} vs ${fl(evI)}). Send final notice; if still unpaid at day ${k.send} → agency.`}
+ // Hold: never hand over a customer who is waiting for our answer, or who has an active payment plan in Suave
+ if((act===ACT.send||act===ACT.final)&&(icWait||icPlan)){ const was=act===ACT.send?'the agency':'a final notice';
+  act=ACT.hold; why=icWait?`The numbers point to ${was} (${fl(evA)} via the agency vs ${fl(evI)} internally), but the customer wrote to us ${(x=>x<1?'today':x===1?'1 day ago':x+' days ago')(Math.round(dA(I.waitAt)))} and is still waiting for our reply. Answer in Intercom first, then decide again.`
+   :`The numbers point to ${was}, but Suave shows an active payment plan. Check the plan is being paid before escalating.`; }
  // payment history grade (0–100): on time, share of installments paid (loan tape), loans repaid, recent payments, contacts without payment
  const ot=g.ontime!=null&&g.ontime!==''?+g.ontime:null, pr=ltr!==null?ltr:ratio;
  let hist=50+(ot!==null?(ot-.5)*40:0)+(pr-.5)*40+Math.min(20,10*Math.max(g.done||0,lt.done||0))+(recent?10:0)-(stopped?15:0)-(token?5:0)-(u.notes>=2?10:0)-(g.firstMissed?25:0)-(sf?15:0)-(g.late30>=3?10:0)+(g.m6>=4?10:0)-(g.fails90>=3?5:0);
@@ -933,9 +963,24 @@ function evaluate(u,k){
   ['Never paid first installment',g.firstMissed?10:0],
   ['Suspicious ID nr (ends in 00)',sf?10:0],
   ['Agency gain vs internal',adv>0?Math.min(8,Math.round(adv/400)):0],
-  ['Reachable (employer + phone)',g.emp&&g.phone!==0?-4:0]];
+  ['Reachable (employer + phone)',g.emp&&g.phone!==0?-4:0],
+  ['No reply on Intercom',icEng==='none'?4:0],
+  ['Talking to us on Intercom',icEng==='high'?-8:icEng==='medium'?-4:0]];
  const score=Math.max(0,Math.min(100,SC.reduce((s,x)=>s+x[1],0)));
- return Object.assign(u,{ltMissing,hist,histTxt,hasRem,sigs:S,sigUp:S.filter(x=>x[0]==='+').length,sigDown:S.filter(x=>x[0]==='–').length,tb,interest,ratio,cure,rec,evI,evA,adv,act,why,cr,pctLast:pctLast===null?-1:pctLast,token,grp:GROUP_OF[act],score:Math.min(100,score),ds:ds===null?99999:ds,lately,cov90,scoreParts:SC.filter(x=>x[1]),lastShow:u.last?String(u.last).slice(0,10):'never'});
+ // Decision scorecard: five dimensions (0–100) + how sure the recommendation is
+ const cl=v=>Math.max(0,Math.min(100,Math.round(v))), mo=x=>(TODAY-new Date(x))/(30.4*864e5);
+ const sr=g.sal>0&&g.inst>0?g.inst/g.sal:null;
+ const ability=cl(50+(sr===null?0:sr<=.2?20:sr<=.35?8:sr>=.5?-25:-8)+(g.emp&&g.slip&&mo(g.slip)<4?10:g.slip&&mo(g.slip)>=4?-10:0)+(badCard?-15:g.cardExp?-8:/insufficient/.test(dc)?-10:dc?-5:u.sig?8:0)+Math.min(20,cov90*20)-(g.inst>0&&u.pd/g.inst>=3?10:0));
+ const willing=cl(hist*.6+20+(recent?20:lately?10:stopped?-15:0)-(token?5:0)-(u.notes>=2?10:0)+(icEng==='high'?20:icEng==='medium'?10:icEng==='none'?-15:0)+(icPlan?15:0));
+ const reach=cl(35+(g.phone===0?-20:u.phone?20:0)+(g.emp?15:0)+(u.email?5:0)+(I?10:0)+(icEng==='high'||icEng==='medium'?15:0)-(I&&I.bounced?10:0));
+ const risk=cl((g.firstMissed?45:0)+(sf?45:0)+(lt.open>=2?10:0)+(g.fails90>=3?10:0)+(u.stripe||u.blocked?10:0)+((g.since&&mo(g.since)<6)||(!g.since&&lt.first&&mo(lt.first)<6)?10:0)+(g.late30>=3?10:0));
+ const econ=cl(50+(p>0?adv/p*150:0));
+ const miss=[]; if(ltMissing||!u.lt) miss.push('loan tape'); if(!I) miss.push(IC?'Intercom contact':'Intercom'); if(!(g.sal>0)) miss.push('salary'); if(!u.sig) miss.push('card status'); if(g.ontime==null||g.ontime==='') miss.push('on-time history');
+ const margin=p>0?Math.abs(adv)/p:0;
+ let conf=margin>=.15&&miss.length<=1?'High':margin>=.05&&miss.length<=3?'Medium':'Low';
+ if(act===ACT.hold) conf='Low';
+ const scard={ability,willing,reach,risk,econ,conf,miss,margin};
+ return Object.assign(u,{scard,icEng,icWait,ltMissing,hist,histTxt,hasRem,sigs:S,sigUp:S.filter(x=>x[0]==='+').length,sigDown:S.filter(x=>x[0]==='–').length,tb,interest,ratio,cure,rec,evI,evA,adv,act,why,cr,pctLast:pctLast===null?-1:pctLast,token,grp:GROUP_OF[act],score:Math.min(100,score),ds:ds===null?99999:ds,lately,cov90,scoreParts:SC.filter(x=>x[1]),lastShow:u.last?String(u.last).slice(0,10):'never'});
 }
 
 // ---------- charts (plain SVG) ----------
@@ -1047,7 +1092,7 @@ function sigHtml(u){ return u.sigs&&u.sigs.length?`<div class="sigs"><span class
 function sigMini(u){ return (u.sigUp||u.sigDown)?`<div class="sub2"><span class="yes">▲ ${u.sigUp}</span> internal · <span class="no">▼ ${u.sigDown}</span> against</div>`:''; }
 function detailRow(u,span){
  const f=(l,v)=>`<div><span>${l}</span><b>${v}</b></div>`;
- return `<tr class="det" hidden><td colspan="${span}"><div class="why">${histTag(u)} ${esc(u.why)}</div>${factTags(u)}<div class="aiu"><button type="button" class="btn btn-secondary" data-aiu="${esc(u.id)}" style="min-height:32px;padding:4px 12px;font-size:13px">Advice for this customer</button><div data-aiout="${esc(u.id)}" style="margin-top:8px"></div></div><div class="facts">${
+ return `<tr class="det" hidden><td colspan="${span}">${scorecardHtml(u)}<div class="why">${histTag(u)} ${esc(u.why)}</div>${factTags(u)}<div class="aiu"><button type="button" class="btn btn-secondary" data-aiu="${esc(u.id)}" style="min-height:32px;padding:4px 12px;font-size:13px">Advice for this customer</button><div data-aiout="${esc(u.id)}" style="margin-top:8px"></div></div><div class="facts">${
   f('Principal balance',fl(u.op))+f('Interest balance',u.interest!=null?fl(u.interest):'not loaded – run Agency Check again')+f('Payment history',u.hist+' / 100 ('+u.histTxt+')')+f('Paid installments',`${u.paid} of ${u.tot} (${Math.round(u.ratio*100)}%)`)+(u.lt&&u.lt.months?f('Loan tape: installments paid (all loans)',`${u.lt.paid} of ${u.lt.months} · ${u.lt.n} loan${u.lt.n===1?'':'s'}, ${u.lt.done} repaid`)+f('Loan tape: interest amount',fl(u.lt.ia)):'')+f('Collected last 30 / 90 days',`${fl(u.a30||0)} / ${fl(u.a90||0)}`)+
   f('Chance they pay if we keep chasing',Math.round(u.cure*100)+'%')+f('Expected if we handle it',fl(u.evI))+f('Expected via agency (after fee, ~'+K().wait+' months wait)',fl(u.evA))+f('Agency score (higher = send first)',u.score+' / 100 – '+(u.scoreParts||[]).map(x=>x[0]+(x[1]>0?' +':' ')+x[1]).join(', '))+f('Collection notes',u.notes)}</div></td></tr>`;
 }
@@ -1275,6 +1320,7 @@ function policy(u){
   ifNo=agencyWorth?(u.dpd>=k.btb?'':`Send the Bevel tot betaling at day ${k.btb}. `)+(toAgency>0?`Agency from ${dstr(addDays(toAgency))} if still unpaid.`:'Hand the file to the agency.')
                   :`The agency would cost more than it brings in (${fl(u.evA)} after fee), so do not send it there: after 30 more days without payment block the account and propose write-off.`;
  }
+ if(u.act===ACT.hold) steps.unshift(['Now',u.icWait?'The customer is waiting for our reply in Intercom – answer that conversation first, then decide again.':'Suave shows an active payment plan – check it is being paid before you escalate.']);
  const checks=[];
  if(g.slip){ const mo=(TODAY-new Date(g.slip))/(30.4*864e5); if(mo>=4) checks.push(`Payslip is ${Math.floor(mo)} months old – ask for a new one before agreeing a plan.`); }
  if(g.noCard||g.cardExp||g.decl) checks.push('Card does not work – ask for a bank transfer or a new card.');
@@ -1323,6 +1369,13 @@ async function adviseBatch(batch){
  for(const u of batch){ if(ADV[u.id]||advStop) continue;
   try{ const j2=await api('/agency/ai',{summary:{question:ADV_Q,cases:[Object.assign({case:'C1'},caseFacts(u))]}}); const g2=parseAdv(j2.text,1); if(g2[1]) ADV[u.id]=Object.assign({at:Date.now()},g2[1]); }catch(e){ if(e.message==='LOGIN') throw e; } }
 }
+function scorecardHtml(u){ const c=u.scard; if(!c) return '';
+ const D=[['Ability to pay',c.ability,'Income vs installment, card, recent payments',0],['Willingness to pay',c.willing,'Payment history, promises, Intercom replies',0],['Reachability',c.reach,'Phone, employer, e-mail, Intercom contact',0],['Fraud / risk',c.risk,'First installment, payslip, several loans, failed charges',1],['Agency advantage',c.econ,'Agency result after fee vs chasing ourselves',2]];
+ const col=(v,inv)=>{ const g=inv===1?100-v:v; return g>=65?'#2C9A4A':g>=40?'#E0A21B':'#D9483B'; };
+ const rc=GCOL[u.grp]||'#257de0';
+ return `<div class="scard"><div class="scard-h"><span class="rec" style="color:${rc}">${esc(u.act)}</span><span class="conf conf-${c.conf.toLowerCase()}" title="How sure the recommendation is: gap between the two expected results, and how many variables are known">${c.conf} confidence</span><span class="vs">Internal ${fl(u.evI)} (${Math.round(u.cure*100)}% chance) · Agency ${fl(u.evA)} after fee · ${u.adv>0?'agency +':'internal +'}${fl(Math.abs(u.adv))}</span></div>
+  <div class="scard-g">${D.map(([l,v,t,inv])=>`<div class="dim" title="${esc(t)}">${l}<b>${v}</b><div class="bar"><i style="width:${v}%;background:${inv===2?(v>=50?'#f47230':'#257de0'):col(v,inv)}"></i></div><small>${inv===2?(v>=50?'favours the agency':'favours internal'):inv===1?(v>=40?'high risk':'low risk'):esc(t)}</small></div>`).join('')}</div>
+  ${c.miss.length?`<div class="scard-m">Not known for this customer: ${c.miss.map(esc).join(', ')} – the decision is less certain without ${c.miss.length===1?'it':'them'}.</div>`:''}</div>`; }
 function histTag(u){ return u.hist==null?'':`<span class="hg hg-${u.histTxt.toLowerCase()}" title="Payment history: on time, installments paid (loan tape), loans repaid, recent payments">${u.histTxt} ${u.hist}</span>`; }
 function factTags(u,max){ const S=(u.sigs||[]).slice().sort((a,b)=>(a[0]==='–')-(b[0]==='–')); const L=(u.grp==='send'?S.reverse():S).slice(0,max||8);
  return L.length?`<div class="ftags">${L.map(x=>`<span class="ft ${x[0]==='+'?'up':'dn'}">${x[0]==='+'?'▲':'▼'} ${esc(x[1])}</span>`).join('')}</div>`:''; }
@@ -1331,7 +1384,7 @@ function caseBody(u){
  const why=a&&a.why?a.why:P.whyAuto, say=a&&a.say?a.say:P.sayAuto, watch=a&&a.watch?[a.watch]:[];
  const facts=[`Principal balance ${fl(u.op)}`,`Interest balance ${u.interest!=null?fl(u.interest):'–'}`,lt.ia?`Interest amount ${fl(lt.ia)}`:'',lt.months?`Paid ${lt.paid}/${lt.months} installments${lt.n>1?` (${lt.n} loans)`:''}`:`Paid ${u.paid}/${u.tot} installments`,lt.done?`${lt.done} repaid`:'',lt.first?`Since ${lt.first.slice(0,7)}`:'',`Collected 30/90 d: ${fl(u.a30||0)} / ${fl(u.a90||0)}`,card(u).k?card(u).l:''].filter(Boolean);
  return `<div class="cb-h"><span class="decision d-${P.dec}">${DEC_NAME[P.dec]}${P.deadline?' · by '+dstr(P.deadline):' · now'}</span>${histTag(u)}<span class="cb-f">${facts.map(esc).join(' · ')}${lt.src==='tape'?' <span class="src2">loan tape</span>':lt.src==='missing'?' <span class="src2 no">not in loan tape</span>':''}</span></div>`
-  +factTags(u)
+  +scorecardHtml(u)+factTags(u)
   +`<div class="sendcol"><button type="button" class="btn btn-primary" data-cm="${esc(u.id)}" data-src="dec:${P.dec}">Work this customer in Call mode</button><button type="button" class="btn btn-secondary" data-prep="${esc(u.id)}">Negotiation sheet</button></div>`
   +`<div class="sendcol"><button type="button" class="btn btn-danger" data-sendcol="${esc(u.id)}">Sent to collections – delete from list</button><span class="hint">Use this once the case is handed over to the agency. The customer is deleted from the saved list for everyone. A new list from Suave admin brings them back if they are still past due.</span></div>`
   +`<dl class="plan"><dt>Why</dt><dd>${esc(why)}</dd>`
