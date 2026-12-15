@@ -394,6 +394,14 @@ async function icLookup(env, users){
   Object.values(out).forEach(o => { o.conv.sort((a, b) => String(b.at).localeCompare(String(a.at))); o.conv = o.conv.slice(0, 12); });
   return { users: out };
 }
+// Daily snapshot (no token needed on the worker): one row, JSON { checked: [user ids], users: { id: summary }, msgs: { conversationId: [parts] } }.
+async function icSnapshot(env){
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS intercom_snapshot (id INTEGER PRIMARY KEY CHECK (id = 1), at TEXT NOT NULL, data TEXT NOT NULL)").run();
+  const r = await env.DB.prepare("SELECT at, data FROM intercom_snapshot WHERE id = 1").first();
+  if (!r) return null;
+  let d = {}; try { d = JSON.parse(r.data) || {}; } catch(e){}
+  return { at: r.at, d };
+}
 // The last messages of one conversation (for Call mode).
 async function icConversation(env, id){
   if (!/^\d+$/.test(String(id))) throw new Error("Bad conversation id");
@@ -499,7 +507,20 @@ export default {
         catch (e){ return json({ error: String(e && e.message || e) }, 502, h); }
       }
       if (url.pathname === "/agency/intercom" || url.pathname === "/agency/intercom/conv"){
-        if (!icToken(env)) return json({ error: "NO_TOKEN", message: "Intercom is not connected yet: add the secret INTERCOM_TOKEN to this worker in Cloudflare." }, 400, h);
+        if (!icToken(env)){
+          // No token: serve the daily snapshot (written to table intercom_snapshot by the scheduled Intercom match).
+          const snap = await icSnapshot(env);
+          if (!snap) return json({ error: "NO_TOKEN", message: "No Intercom data yet: the daily Intercom match has not run." }, 400, h);
+          if (url.pathname === "/agency/intercom"){
+            const ids = (Array.isArray(body.users) ? body.users : []).map(u => String(u.id || ""));
+            const all = snap.d.users || {}, checked = new Set(snap.d.checked || Object.keys(all)), users = {};
+            ids.forEach(id => { if (all[id]) users[id] = all[id]; });
+            return json({ ok: true, snapshot: true, at: snap.at, users, checked: ids.filter(id => checked.has(id)) }, 200, h);
+          }
+          const parts = snap.d.msgs && snap.d.msgs[String(body.id)];
+          if (parts) return json({ ok: true, id: String(body.id), parts }, 200, h);
+          return json({ error: "only the newest messages of open conversations are saved – use Open conversation" }, 404, h);
+        }
         try {
           if (url.pathname === "/agency/intercom") return json({ ok: true, at: now, ...(await icLookup(env, Array.isArray(body.users) ? body.users : [])) }, 200, h);
           return json({ ok: true, ...(await icConversation(env, body.id)) }, 200, h);
