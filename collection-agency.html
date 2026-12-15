@@ -1597,6 +1597,7 @@ function icCheckFirst(u){ const I=icOf(u); if(!I) return ''; const w=[];
  return w.length?`<div class="icc wait" style="white-space:normal;margin-top:6px;border-radius:8px;display:block;padding:5px 9px">Check Intercom first: ${w.join('; ')}.</div>`:''; }
 function icBox(u){ const I=icOf(u);
  if(!IC) return `<div class="cm-ic"><b>Intercom</b> <span class="hint">not loaded – <a href="#" data-icload="1">load from Intercom</a></span></div>`;
+ const R=IC.users&&IC.users[String(u.id)]; if(R&&R.unchecked) return `<div class="cm-ic"><b>Intercom</b> <span class="hint">not in the daily Intercom match (only customers 31+ days late are matched).</span></div>`;
  if(!I) return `<div class="cm-ic"><b>Intercom</b> <span class="hint">no contact found for ID ${esc(u.id)}${u.email?' or '+esc(u.email):''}.</span></div>`;
  const C=I.conv||[], main=I.waitConv||I.latest, line=[];
  if(I.waitAt) line.push(`<b class="no">Waiting for our reply – they wrote ${icAgo(I.waitAt)}</b> – answer this before (or while) you call.`);
@@ -1609,19 +1610,19 @@ function icMsgsHtml(c){ if(c.err) return `<div class="hint">${esc(c.err)}</div>`
 async function icConvLoad(u){ const I=icOf(u), main=I&&(I.waitConv||I.latest); if(!main||IC_CONV[main.id]) return;
  IC_CONV[main.id]={parts:[]}; try{ const j=await api('/agency/intercom/conv',{id:main.id}); IC_CONV[main.id]=j; }catch(e){ IC_CONV[main.id]={err:e.message==='LOGIN'?'Log in to see the messages.':'Messages could not be loaded: '+e.message}; }
  const box=$('icMsgs'); if(box&&box.closest(`[data-icbox="${CSS.escape(String(u.id))}"]`)) box.innerHTML=icMsgsHtml(IC_CONV[main.id]); }
-function icSave(){ try{ localStorage.setItem(IC_KEY,JSON.stringify({at:IC.at,err:IC.err||'',users:Object.fromEntries(Object.entries(IC.users||{}).map(([k,v])=>{ const o=Object.assign({},v); delete o._p; delete o.waitConv; delete o.latest; return [k,o]; }))})); }catch(e){} }
+function icSave(){ try{ localStorage.setItem(IC_KEY,JSON.stringify({at:IC.at,snap:!!IC.snap,err:IC.err||'',users:Object.fromEntries(Object.entries(IC.users||{}).map(([k,v])=>{ const o=Object.assign({},v); delete o._p; delete o.waitConv; delete o.latest; return [k,o]; }))})); }catch(e){} }
 async function icLoad(force){
  if(IC_BUSY||!conn.key||!USERS.length) return; IC_TRIED=true;
  const L=USERS.map(u=>({id:String(u.id),email:u.email||''})), B=[]; for(let i=0;i<L.length;i+=60) B.push(L.slice(i,i+60));
- IC_BUSY=true; const users={}; let done=0, err='', stop=false; drawIcLive(`Reading Intercom… 0 of ${L.length}`);
- async function worker(){ while(B.length&&!stop){ const b=B.shift(); try{ const j=await api('/agency/intercom',{users:b}); b.forEach(x=>{ users[x.id]=j.users&&j.users[x.id]||{none:true}; }); }
+ IC_BUSY=true; const users={}; let done=0, err='', stop=false, snapAt=null; drawIcLive(`Reading Intercom… 0 of ${L.length}`);
+ async function worker(){ while(B.length&&!stop){ const b=B.shift(); try{ const j=await api('/agency/intercom',{users:b}); if(j.snapshot){ snapAt=j.at; } const chk=j.checked?new Set(j.checked):null; b.forEach(x=>{ users[x.id]=j.users&&j.users[x.id]||(chk&&!chk.has(x.id)?{none:true,unchecked:true}:{none:true}); }); }
   catch(e){ if(e.message==='LOGIN'){ stop=true; err='Log in first.'; } else if(/NO_TOKEN|not connected/i.test(e.message)){ stop=true; err='NO_TOKEN'; } else err=e.message; }
   done+=b.length; drawIcLive(`Reading Intercom… ${Math.min(done,L.length)} of ${L.length}`); } }
  await Promise.all([worker(),worker()]); IC_BUSY=false;
- if(Object.keys(users).length){ IC={at:new Date().toISOString(),err:err&&err!=='NO_TOKEN'?err:'',users}; icSave(); render(); }
+ if(Object.keys(users).length){ IC={at:snapAt||new Date().toISOString(),snap:!!snapAt,err:err&&err!=='NO_TOKEN'?err:'',users}; icSave(); render(); }
  else { IC=IC||null; drawIcLive(); if(err) icErr(err); }
 }
-function icErr(err){ const t=err==='NO_TOKEN'?'Intercom is not connected yet – add the INTERCOM_TOKEN secret to the worker (Setup & logic → 1d).':err; $('icLive').insertAdjacentHTML('beforeend',`<div class="status err" style="margin-top:8px">${esc(t)}</div>`); if($('icSetupState')) $('icSetupState').textContent=t; }
+function icErr(err){ const t=err==='NO_TOKEN'?'No Intercom data yet – the daily Intercom match has not run.':err; $('icLive').insertAdjacentHTML('beforeend',`<div class="status err" style="margin-top:8px">${esc(t)}</div>`); if($('icSetupState')) $('icSetupState').textContent=t; }
 function icAuto(){ if(IC_TRIED||IC_BUSY||!conn.key||!USERS.length) return; if(IC&&IC.at&&Date.now()-new Date(IC.at)<IC_TTL) return; icLoad(); }
 function drawIcLive(msg){
  const box=$('icLive'); if(!box) return; const A=VIS.concat(HIDDEN||[]);
@@ -1631,7 +1632,7 @@ function drawIcLive(msg){
  const wait=F(I=>I.waitAt), rep=F(I=>!I.waitAt&&icDays(I.lastReplied)<=7), sil=F((I,u)=>I.silent>=2&&u.dpd>15), plan=F(I=>I.plan), paid=F(I=>icPaidSince(I)), found=A.filter(u=>icOf(u)).length;
  const t=(q,v,l,hot)=>`<button type="button" class="${hot&&v?'hot':''}" data-icq="${q}"><b>${v}</b><span>${l}</span></button>`;
  box.innerHTML=`<div class="icl">${t('ic:wait',wait.length,'waiting for our reply – answer first',1)}${t('ic:paid',paid.length,'card charged after the list was read')}${t('ic:replied',rep.length,'replied in the last 7 days')}${t('ic:silent',sil.length,'messaged 2+ times, never replied')}${t('ic:plan',plan.length,'payment plan active in Suave')}</div>
- <div class="row-btns" style="margin-top:8px"><span class="hint">Intercom read ${icAgo(IC.at)} · ${found} of ${A.length} customers found${IC.err?` · <span class="no">${esc(IC.err)}</span>`:''}</span><button type="button" class="btn btn-secondary" data-icload="1">Refresh from Intercom</button></div>`;
+ <div class="row-btns" style="margin-top:8px"><span class="hint">${IC.snap?'Daily Intercom match from':'Intercom read'} ${icAgo(IC.at)} · ${found} of ${A.length} customers found${IC.err?` · <span class="no">${esc(IC.err)}</span>`:''}</span><button type="button" class="btn btn-secondary" data-icload="1">Refresh from Intercom</button></div>`;
  $('icTag').textContent=wait.length?`${wait.length} waiting for reply`:`${found} found`; $('icTag').style.background=wait.length?'':'#E7F6EF';
  if($('icSetupState')) $('icSetupState').textContent=`Connected – last read ${icAgo(IC.at)}, ${found} customers found.`;
 }
