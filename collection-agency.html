@@ -173,6 +173,26 @@
   dl.plan dd.say button{ float:right; margin:0 0 4px 10px; border:1px solid var(--line-strong); background:var(--surface); border-radius:99px; font:inherit; font-size:12px; padding:2px 10px; cursor:pointer; color:var(--brand-ink); }
   .cb-h{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-bottom:8px; } .cb-f{ font-size:13px; color:var(--ink-soft); } .src2{ font-size:11px; padding:1px 6px; border-radius:99px; background:var(--surface-2); }
   .hg{ display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; font-weight:700; white-space:nowrap; } .hg-good{ background:#E3F4E1; color:#2C6B2A; } .hg-average{ background:#FFF4D6; color:#8A6100; } .hg-weak{ background:#FDEAE0; color:#9A3B0B; } .hg-poor{ background:#FBDADA; color:#9B1C1C; }
+  /* decision map + portfolio strip */
+  .pf{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:0 0 14px; }
+  .pf>div{ background:var(--surface-2,#F6F9FC); border-radius:10px; padding:10px 12px; }
+  .pf .v{ font-size:20px; font-weight:700; color:var(--ink,#1C2A36); line-height:1.2; } .pf .l{ font-size:12px; color:var(--ink-soft,#5C7286); } .pf .s{ font-size:11.5px; color:var(--ink-soft,#5C7286); margin-top:2px; }
+  .dm-wrap{ display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:16px; align-items:start; }
+  .dm-chart{ position:relative; margin:0; } .dm-chart svg{ width:100%; height:auto; display:block; }
+  .dm-chart .dot{ cursor:pointer; transition:opacity .15s; } .dm-chart .dot:hover{ stroke:#1C2A36; stroke-width:2; }
+  .dm-chart .legend span{ cursor:pointer; user-select:none; } .dm-chart .legend span.off{ opacity:.35; text-decoration:line-through; }
+  .dm-side h3{ margin:0 0 8px; font-size:15px; } .todo{ list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+  .todo li{ border:1px solid var(--line,#E3ECF4); border-radius:10px; padding:10px 12px; font-size:13px; line-height:1.4; }
+  .todo li b.n{ font-size:18px; display:block; } .todo li .go{ margin-top:6px; display:inline-block; font-weight:600; color:#347AF0; cursor:pointer; background:none; border:0; padding:0; font:inherit; font-size:12.5px; }
+  .todo li.hot{ border-color:#F3C2BC; background:#FFF6F5; } .todo li.done{ opacity:.6; }
+  @media (max-width:900px){ .dm-wrap{ grid-template-columns:1fr; } }
+  @media (max-width:600px){ .pf{ grid-template-columns:1fr 1fr; } .pf .v{ font-size:17px; } .dm-side{ order:-1; } }
+  table.d tr.main{ cursor:pointer; } table.d tr.main:hover>td{ background:#F8FBFE; }
+  .actm{ display:flex; align-items:center; gap:6px; margin-top:5px; flex-wrap:wrap; } .actm .sub2{ margin:0; }
+  .pill.hold{ background:#F1EAFB; color:#5B2FA8; }
+  table.d td.n .sub2, table.d .pill, table.d .ago{ white-space:nowrap; }
+  table.d td[data-l="Last payment"]{ min-width:130px; } table.d td[data-l="Decision"]{ min-width:170px; }
+  table.d td{ padding-top:10px; padding-bottom:10px; vertical-align:top; } table.d td.n{ vertical-align:top; }
   /* decision scorecard */
   .scard{ border:1px solid var(--line,#E3ECF4); border-radius:12px; padding:12px 14px; margin:0 0 12px; background:#fff; }
   .scard-h{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-bottom:10px; }
@@ -415,6 +435,14 @@
     <div class="empty" id="noData">No list loaded yet. In Suave click <b>Agency Check → Read list → Copy for analysis</b>, then click the <b>update icon</b> (↻) above and choose <b>Paste new list</b>. First time? See <a href="#" data-goto="setup">Setup &amp; logic</a>.</div>
     <div id="overview" hidden>
       <div class="kpis" id="kpis"></div>
+      <section class="section dm" style="margin-top:1.5rem">
+        <h2 class="section-title">Decision map <span class="tag" id="dmTag"></span> <span class="qm" tabindex="0" aria-label="How to read the decision map">?<span class="qtip">Every customer <b>31+ days late</b> is one dot. <b>Left → right</b>: willingness to pay (payment history, still paying, Intercom replies, payment plan). <b>Bottom → top</b>: ability to pay (installment vs salary, payslip, card, recent payments). <b>Size</b> = principal + interest balance. <b>Colour</b> = the decision. Hover a dot for the facts, click it to work the customer in Call mode. Click a legend item to hide that group. Scores are the same as in each customer's decision scorecard.</span></span></h2>
+        <div class="pf" id="pfStrip"></div>
+        <div class="dm-wrap">
+          <div class="chart dm-chart" id="dmChart"><div class="legend" id="dmLegend"></div><div id="dmSvg"></div><div class="viewtoggle"><a href="#" id="tglDm">Show as table</a></div><div id="tblDm" hidden></div></div>
+          <aside class="dm-side"><h3>Do today</h3><ol class="todo" id="dmTodo"></ol></aside>
+        </div>
+      </section>
       <section class="section ic" style="margin-top:1.5rem">
         <h2 class="section-title">Intercom <span class="tag" id="icTag">not loaded</span> <span class="qm" tabindex="0" aria-label="What comes from Intercom?">?<span class="qtip">For every customer on the list the page looks them up in Intercom (by Suave user id, or e-mail): conversations of the last 60 days, whether they are <b>waiting for our reply</b>, when they last replied, messages we sent that got no reply, and what Suave synced to Intercom (active payment plan, working card, last card charge). Read-only – nothing is changed in Intercom. Needs the INTERCOM_TOKEN secret on the worker (Setup &amp; logic → 1d).</span></span></h2>
         <div id="icLive"></div>
@@ -470,7 +498,7 @@
     <section class="section">
       <h2 class="section-title">Send to the collection agency <span class="tag" id="sendTag">0 users</span></h2>
       <p>Everyone who is <b>70+ days late</b> and meets <b>all</b> criteria below is added to this list automatically. Users who are 70+ days late but miss a criterion are shown underneath, with the reason.</p>
-      <div class="crit" id="crit"></div>
+      <details class="how"><summary>The 4 criteria every customer on this list meets</summary><div class="crit" id="crit" style="margin-top:8px"></div></details>
       <div class="tools"><span class="sp"></span><button type="button" class="btn btn-secondary" id="csvSend">Download list (CSV)</button></div>
       <div class="tw"><table class="d" id="tblSend"><thead></thead><tbody></tbody></table></div>
     </section>
@@ -1023,7 +1051,7 @@ function chartB(k){
  const late=VIS.filter(u=>u.dpd>30);
  const B=[['≤ 30 days',0,30],['31–60',31,60],['61–90',61,90],['90+',91,99998],['Never paid',99999,99999]];
  const data=B.map(([lab,a,b])=>{ const us=late.filter(u=>u.ds>=a&&u.ds<=b); return {lab,n:us.length,p:us.reduce((s,u)=>s+u.tb,0),send:us.filter(u=>u.grp==='send').length}; });
- const W=420,H=280,ml=34,mr=8,mt=14,mb=34,iw=W-ml-mr,ih=H-mt-mb,max=niceMax(Math.max(1,...data.map(d=>d.n))),step=iw/data.length,bw=Math.min(48,step*0.6);
+ const W=420,H=280,ml=34,mr=8,mt=14,mb=34,iw=W-ml-mr,ih=H-mt-mb,max=(r=>{ const st=[1,2,3,4,5,10,15,20,25,30,40,50,75,100,150,200,250,500,1000].find(x=>x*4>=r)||Math.ceil(r/4); return st*4; })(Math.max(1,...data.map(d=>d.n))),step=iw/data.length,bw=Math.min(48,step*0.6);
  const y=v=>mt+ih-v/max*ih;
  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Users 31+ days late by days since last payment">`;
  for(let i=0;i<=4;i++){ const v=max*i/4, yy=y(v); s+=`<line x1="${ml}" x2="${W-mr}" y1="${yy}" y2="${yy}" stroke="#E3ECF4"/><text x="${ml-6}" y="${yy+4}" text-anchor="end" font-size="11.5" fill="#5C7286">${Math.round(v)}</text>`; }
@@ -1038,6 +1066,60 @@ function chartB(k){
   c.addEventListener('mouseleave',()=>hideTip(box)); });
  $('tblB').innerHTML=`<table class="mini"><tr><th>Last paid</th><th>Users</th><th>Principal + interest balance</th><th>Sent to agency</th></tr>`+data.map(d=>`<tr><td>${d.lab}</td><td>${d.n}</td><td>${fl(d.p)}</td><td>${d.send}</td></tr>`).join('')+'</table>';
 }
+
+// ---------- decision map: ability (y) × willingness (x), one dot per customer 31+ days late ----------
+var DM_OFF={};
+const HOLD_COL='#8E5BD9';
+function dmCol(u){ return u.act===ACT.hold?HOLD_COL:GCOL[u.grp]; }
+function dmGroups(){ return [['send','Send to agency',GCOL.send],['final','Final notice',GCOL.final],['hold','Hold – answer first',HOLD_COL],['internal','Keep internal',GCOL.internal]]; }
+function dmKey(u){ return u.act===ACT.hold?'hold':u.grp; }
+function confChip(u){ const c=u.scard&&u.scard.conf; return c?`<span class="conf conf-${c.toLowerCase()}" title="How sure the recommendation is${u.scard.miss.length?' · unknown: '+esc(u.scard.miss.join(', ')):''}">${c}</span>`:''; }
+function drawDecisionMap(k){
+ const L=VIS.filter(u=>u.dpd>30&&u.scard);
+ const atRisk=L.reduce((s,u)=>s+u.tb,0), viaA=L.filter(u=>u.grp==='send'), intl=L.filter(u=>u.grp!=='send');
+ const expA=viaA.reduce((s,u)=>s+Math.max(0,u.evA),0), expI=intl.reduce((s,u)=>s+Math.max(0,u.evI),0), exp=expA+expI;
+ const wait=L.filter(u=>u.icWait), low=L.filter(u=>(u.grp==='send'||u.grp==='final')&&u.scard.conf==='Low');
+ const pct=v=>atRisk?Math.round(v/atRisk*100)+'%':'–';
+ $('pfStrip').innerHTML=[
+  ['At risk',fl(atRisk),`${n(L.length,'customer')} 31+ days late`],
+  ['Expected to recover',fl(exp),`${pct(exp)} of the balance if we follow the advice`],
+  ['Via the agency',fl(expA),`${n(viaA.length,'customer')} · after fee, ~${k.wait} months`],
+  ['Chasing ourselves',fl(expI),`${n(intl.length,'customer')} · ${pct(expI)} of the balance`]].map(([l,v,t])=>`<div><div class="l">${l}</div><div class="v">${v}</div><div class="s">${t}</div></div>`).join('');
+ $('dmTag').textContent=n(L.length,'customer');
+ // to-do list
+ const send=L.filter(u=>u.act===ACT.send), calls=L.filter(u=>u.grp!=='send'), callExp=calls.reduce((s,u)=>s+u.evI,0);
+ const todo=[];
+ if(wait.length) todo.push(`<li class="hot"><b class="n">${wait.length}</b>${wait.length===1?'customer is':'customers are'} waiting for our reply in Intercom – answer before anything else.<br><button type="button" class="go" data-go="call|cmCard" data-src="ic:wait">Answer them in Call mode →</button></li>`);
+ if(send.length) todo.push(`<li><b class="n">${send.length}</b>to hand over to the agency – ${fl(send.reduce((s,u)=>s+u.tb,0))} balance, ${fl(send.reduce((s,u)=>s+Math.max(0,u.evA),0))} expected back.<br><button type="button" class="go" data-goto="send">Open the hand-over list →</button></li>`);
+ if(calls.length) todo.push(`<li><b class="n">${calls.length}</b>to call ourselves – ${fl(callExp)} expected if we keep chasing.<br><button type="button" class="go" data-go="call|cmCard" data-src="calls">Start calling →</button></li>`);
+ if(low.length) todo.push(`<li><b class="n">${low.length}</b>agency / final-notice decisions with <b>low confidence</b> – check the missing data first (shown in each scorecard).<br><button type="button" class="go" data-lowconf="1">Show them →</button></li>`);
+ $('dmTodo').innerHTML=todo.join('')||'<li class="done">Nothing urgent – all clear.</li>';
+ const lc=document.querySelector('[data-lowconf]'); if(lc) lc.onclick=()=>{ window.__conf='Low'; $('fAct').value=''; window.__grp=''; openTab('all'); drawTable(); };
+ // chart
+ const W=720,H=440,ml=44,mr=14,mt=14,mb=40,iw=W-ml-mr,ih=H-mt-mb, X=v=>ml+v/100*iw, Y=v=>mt+ih-v/100*ih;
+ const maxTb=Math.max(1,...L.map(u=>u.tb)), R=u=>3+11*Math.sqrt(u.tb/maxTb);
+ const jit=(id,a)=>{ let h=0; for(const c of String(id)) h=(h*31+c.charCodeAt(0))%997; return ((h%100)/100-.5)*a; };
+ const Q=[['Can pay · won\'t pay','pressure: final notice, agency',0,1],['Can pay · will pay','keep internal: payment plan',1,1],['Can\'t pay · won\'t pay','agency or write-off',0,0],['Can\'t pay · will pay','small plan or settlement',1,0]];
+ const inQ=(u,qx,qy)=>(u.scard.willing>=50?1:0)===qx&&(u.scard.ability>=50?1:0)===qy;
+ let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Decision map: ability to pay against willingness to pay">`, lab='';
+ Q.forEach(([t,sub,qx,qy])=>{ const x0=X(qx*50),y0=Y(qy*50+50),us=L.filter(u=>inQ(u,qx,qy)), tb=us.reduce((s,u)=>s+u.tb,0);
+  svg+=`<rect x="${x0}" y="${y0}" width="${iw/2}" height="${ih/2}" fill="${qx&&qy?'#F3FAF3':!qx&&!qy?'#FDF5F3':'#F8FAFC'}"/>`;
+  const ty=qy?y0+20:y0+ih/2-26, tx=qx?x0+iw/2-10:x0+10, an=qx?'end':'start';
+  lab+=`<g class="ql" paint-order="stroke" stroke="#fff" stroke-width="4" stroke-linejoin="round"><text x="${tx}" y="${ty}" text-anchor="${an}" font-size="12.5" font-weight="700" fill="#1C2A36">${t}</text><text x="${tx}" y="${ty+16}" text-anchor="${an}" font-size="11.5" fill="#5C7286">${n(us.length,'customer')} · ${flk(tb)} · ${sub}</text></g>`; });
+ for(let i=0;i<=4;i++){ const v=i*25; svg+=`<line x1="${X(v)}" x2="${X(v)}" y1="${mt}" y2="${mt+ih}" stroke="${v===50?'#A9C6DE':'#E3ECF4'}"/><line x1="${ml}" x2="${ml+iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===50?'#A9C6DE':'#E3ECF4'}"/><text x="${X(v)}" y="${H-22}" text-anchor="middle" font-size="11" fill="#5C7286">${v}</text><text x="${ml-8}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#5C7286">${v}</text>`; }
+ svg+=`<text x="${ml+iw/2}" y="${H-4}" text-anchor="middle" font-size="12" font-weight="600" fill="#1C2A36">Willingness to pay →</text><text transform="translate(12 ${mt+ih/2}) rotate(-90)" text-anchor="middle" font-size="12" font-weight="600" fill="#1C2A36">Ability to pay →</text>`;
+ L.slice().sort((a,b)=>b.tb-a.tb).forEach(u=>{ if(DM_OFF[dmKey(u)]) return; const cx=X(Math.max(1,Math.min(99,u.scard.willing+jit(u.id,3)))), cy=Y(Math.max(1,Math.min(99,u.scard.ability+jit(u.id+'y',3))));
+  svg+=`<circle class="dot" data-cm="${esc(u.id)}" data-src="calls" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${R(u).toFixed(1)}" fill="${dmCol(u)}" fill-opacity=".72" stroke="#fff" stroke-width="1"/>`; });
+ svg+=`<g style="pointer-events:none">${lab}</g></svg>`; $('dmSvg').innerHTML=svg;
+ $('dmLegend').innerHTML=dmGroups().map(([key,l,c])=>`<span data-dmk="${key}" class="${DM_OFF[key]?'off':''}"><i class="sw" style="--c:${c}"></i>${l} (${L.filter(u=>dmKey(u)===key).length})</span>`).join('')+'<span style="cursor:default">· size = balance</span>';
+ $('dmLegend').querySelectorAll('[data-dmk]').forEach(e=>e.onclick=()=>{ DM_OFF[e.dataset.dmk]=!DM_OFF[e.dataset.dmk]; drawDecisionMap(K()); });
+ const box=$('dmChart'), byId=Object.fromEntries(L.map(u=>[String(u.id),u]));
+ $('dmSvg').querySelectorAll('.dot').forEach(c=>{ const u=byId[c.dataset.cm];
+  c.addEventListener('mousemove',e=>{ const r=box.getBoundingClientRect(); tipAt(box,`<b>${esc(u.name)}</b> · ${u.dpd} days late<div class="r">Balance<b>${fl(u.tb)}</b></div><div class="r">Decision<b>${esc(u.act)}</b></div><div class="r">Confidence<b>${u.scard.conf}</b></div><div class="r">Ability / willingness<b>${u.scard.ability} / ${u.scard.willing}</b></div><div class="r">Internal / agency<b>${fl(u.evI)} / ${fl(u.evA)}</b></div><div style="margin-top:4px;opacity:.8">Click to open in Call mode</div>`,e.clientX-r.left,e.clientY-r.top); });
+  c.addEventListener('mouseleave',()=>hideTip(box)); });
+ $('tblDm').innerHTML=`<table class="mini"><tr><th>Quadrant</th>${dmGroups().map(g=>`<th>${g[1]}</th>`).join('')}<th>Balance</th></tr>`+Q.map(([t,,qx,qy])=>{ const us=L.filter(u=>inQ(u,qx,qy)); return `<tr><td>${t}</td>${dmGroups().map(g=>`<td>${us.filter(u=>dmKey(u)===g[0]).length}</td>`).join('')}<td>${fl(us.reduce((s,u)=>s+u.tb,0))}</td></tr>`; }).join('')+'</table>';
+}
+$('tglDm').addEventListener('click',e=>{ e.preventDefault(); $('tblDm').hidden=!$('tblDm').hidden; $('tglDm').textContent=$('tblDm').hidden?'Show as table':'Hide table'; });
 [['tglA','tblA'],['tglB','tblB']].forEach(([a,t])=>$(a).addEventListener('click',e=>{ e.preventDefault(); $(t).hidden=!$(t).hidden; $(a).textContent=$(t).hidden?'Show as table':'Hide table'; }));
 
 // ---------- render ----------
@@ -1050,7 +1132,7 @@ function render(){
  const kpiOrder=['send','final','internal'], kpiTab={send:'send',final:'all',internal:'all'}, kpiSub={send:`70+ days late, all criteria met`,final:`31–${k.send-1} days, agency better than internal`,internal:'reminders, still paying, better internally'};
  $('kpis').innerHTML=kpiOrder.map(g=>`<button class="kpi" style="--c:${GCOL[g]}" data-g="${g}"><div class="ic"><i></i></div><span class="l">${GNAME[g]}</span><div class="v">${G[g].n}</div><div class="s">${fl(G[g].p)} principal + interest balance · ${kpiSub[g]}</div></button>`).join('');
  document.querySelectorAll('.kpi').forEach(b=>b.onclick=()=>{ const g=b.dataset.g; if(g==='send'){openTab('send');return;} $('fAct').value=''; window.__grp=g; openTab('all'); drawTable(); });
- if(has){ chartA(k); chartB(k); }
+ if(has){ chartA(k); chartB(k); drawDecisionMap(k); }
  // findings
  const late=VIS.filter(u=>u.dpd>30), late30=late.filter(u=>u.ds<=30).length;
  const col30=VIS.reduce((s,u)=>s+(u.a30||0),0), col90=VIS.reduce((s,u)=>s+(u.a90||0),0);
@@ -1083,12 +1165,13 @@ function drawSusp(){
 // ---- compact rows: the main facts in 5 columns, everything else in a "Details" line that opens on click ----
 function lastCell(u){
  if(u.ds===99999) return '<b class="no">Never paid</b>';
- const amt=u.lastAmt>0?`<div class="sub2">${fl(u.lastAmt)}${u.pctLast>=0?` · ${Math.round(u.pctLast*100)}% of past due`:''}${u.token?' · <span class="no">token</span>':''}</div>`:'';
- return `<b>${u.lastShow}</b> <span class="ago">${u.ds===0?'today':u.ds+' days ago'}</span>${amt}`;
+ const amt=u.lastAmt>0?`<div class="sub2" title="${esc(u.lastShow)}">${fl(u.lastAmt)}${u.pctLast>=0?` · ${Math.round(u.pctLast*100)}% of past due`:''}${u.token?' · <span class="no">token</span>':''}</div>`:'';
+ return `<b>${u.ds===0?'Today':u.ds+' days ago'}</b>${amt}`;
 }
-function nameCell(u){ const c=card(u); return `<b>${esc(u.name)}</b>${icChips(u)}<div class="sub2">ID ${esc(u.id)} · ${esc(u.cty)}${u.email?' · '+esc(u.email):''}${u.phone?' · '+esc(u.phone):''}</div>${c.k&&c.k!=='ok'?`<div class="sub2 no">💳 ${esc(c.l)}</div>`:''}`; }
-function moneyCell(u){ if(u.ltMissing) return `<b>${fl(u.tb)}</b><div class="sub2 no">not in loan tape – past due only</div>`; return `<b>${fl(u.tb)}</b><div class="sub2">Principal balance ${fl(u.op)}</div><div class="sub2">Interest balance ${u.interest!=null?fl(u.interest):'<span class="no">not loaded</span>'}</div><div class="sub2">Past due ${fl(u.pd)}</div>`; }
+function nameCell(u){ const c=card(u); return `<b>${esc(u.name)}</b> ${histTag(u)}${icChips(u)}<div class="sub2">ID ${esc(u.id)} · ${esc(u.cty)}${u.phone?' · '+esc(u.phone):''}${c.k&&c.k!=='ok'?` · <span class="no">💳 ${esc(c.l)}</span>`:''}</div>`; }
+function moneyCell(u){ if(u.ltMissing) return `<b>${fl(u.tb)}</b><div class="sub2 no">not in loan tape – past due only</div>`; return `<b title="Principal + interest balance">${fl(u.tb)}</b><div class="sub2" title="Principal balance · interest balance · past due">${flk(u.op)} princ. · ${u.interest!=null?flk(u.interest):'<span class="no">?</span>'} int.</div><div class="sub2">${fl(u.pd)} past due</div>`; }
 function sigHtml(u){ return u.sigs&&u.sigs.length?`<div class="sigs"><span class="sigl">What helps decide:</span>${u.sigs.map(x=>`<span class="chip ${x[0]==='+'?'ok':'bad'}" title="${x[0]==='+'?'Makes handling it internally more likely to work':'Makes handling it internally less likely to work'}">${x[0]==='+'?'▲ ':'▼ '}${esc(x[1])}</span>`).join('')}</div>`:''; }
+function actCell(u){ return `<span class="pill ${u.act===ACT.hold?'hold':u.grp}">${esc(u.act)}</span><div class="actm">${confChip(u)}<span class="sub2">${fl(Math.max(u.evI,u.evA))} expected</span></div>`; }
 function sigMini(u){ return (u.sigUp||u.sigDown)?`<div class="sub2"><span class="yes">▲ ${u.sigUp}</span> internal · <span class="no">▼ ${u.sigDown}</span> against</div>`:''; }
 function detailRow(u,span){
  const f=(l,v)=>`<div><span>${l}</span><b>${v}</b></div>`;
@@ -1096,30 +1179,32 @@ function detailRow(u,span){
   f('Principal balance',fl(u.op))+f('Interest balance',u.interest!=null?fl(u.interest):'not loaded – run Agency Check again')+f('Payment history',u.hist+' / 100 ('+u.histTxt+')')+f('Paid installments',`${u.paid} of ${u.tot} (${Math.round(u.ratio*100)}%)`)+(u.lt&&u.lt.months?f('Loan tape: installments paid (all loans)',`${u.lt.paid} of ${u.lt.months} · ${u.lt.n} loan${u.lt.n===1?'':'s'}, ${u.lt.done} repaid`)+f('Loan tape: interest amount',fl(u.lt.ia)):'')+f('Collected last 30 / 90 days',`${fl(u.a30||0)} / ${fl(u.a90||0)}`)+
   f('Chance they pay if we keep chasing',Math.round(u.cure*100)+'%')+f('Expected if we handle it',fl(u.evI))+f('Expected via agency (after fee, ~'+K().wait+' months wait)',fl(u.evA))+f('Agency score (higher = send first)',u.score+' / 100 – '+(u.scoreParts||[]).map(x=>x[0]+(x[1]>0?' +':' ')+x[1]).join(', '))+f('Collection notes',u.notes)}</div></td></tr>`;
 }
-function bindRows(tb){ tb.querySelectorAll('[data-aiu]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); askCustomer(b.dataset.aiu,b); }); const th=tb.parentElement&&tb.parentElement.tHead&&tb.parentElement.tHead.rows[0]; if(th&&!th.querySelector('.chev-h')) th.insertAdjacentHTML('beforeend','<th class="chev-h"></th>'); tb.querySelectorAll('tr.det>td[colspan]').forEach(td=>td.colSpan=td.colSpan+1); tb.querySelectorAll('tr.main').forEach(tr=>{ tr.insertAdjacentHTML('beforeend','<td class="chev"><button type="button" class="chev-b" title="Show details" aria-label="Show details">⌄</button></td>'); const b=tr.lastElementChild.firstElementChild; b.onclick=e=>{ e.stopPropagation(); const d=tr.nextElementSibling; if(d&&d.classList.contains('det')){ d.hidden=!d.hidden; tr.classList.toggle('open',!d.hidden); b.textContent=d.hidden?'⌄':'⌃'; b.title=b.ariaLabel=(d.hidden?'Show':'Hide')+' details'; } }; }); }
+function bindRows(tb){ tb.querySelectorAll('[data-aiu]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); askCustomer(b.dataset.aiu,b); }); const th=tb.parentElement&&tb.parentElement.tHead&&tb.parentElement.tHead.rows[0]; if(th&&!th.querySelector('.chev-h')) th.insertAdjacentHTML('beforeend','<th class="chev-h"></th>'); tb.querySelectorAll('tr.det>td[colspan]').forEach(td=>td.colSpan=td.colSpan+1); tb.querySelectorAll('tr.main').forEach(tr=>{ tr.insertAdjacentHTML('beforeend','<td class="chev"><button type="button" class="chev-b" title="Show details" aria-label="Show details">⌄</button></td>'); const b=tr.lastElementChild.firstElementChild; b.onclick=e=>{ e.stopPropagation(); const d=tr.nextElementSibling; if(d&&d.classList.contains('det')){ d.hidden=!d.hidden; tr.classList.toggle('open',!d.hidden); b.textContent=d.hidden?'⌄':'⌃'; b.title=b.ariaLabel=(d.hidden?'Show':'Hide')+' details'; } }; tr.addEventListener('click',e=>{ if(e.target.closest('a,button,input,select,label')||String(getSelection())) return; b.click(); }); }); }
 function drawCrit(id,list){
- $(id).tHead.innerHTML='<tr><th>Customer</th><th class="r">Days late</th><th class="r">Principal + interest balance</th><th>Last payment</th><th>Criteria</th><th>Action</th></tr>';
+ const isSend=id==='tblSend';
+ $(id).tHead.innerHTML=`<tr><th>Customer</th><th class="r">Days late</th><th class="r">Balance</th><th>Last payment</th><th>${isSend?'Why the agency':'Criteria'}</th><th>Decision</th></tr>`;
  const chip=(ok,l)=>`<span class="chip ${ok?'ok':'bad'}">${ok?'✓':'✗'} ${l}</span>`;
- $(id).tBodies[0].innerHTML=list.length?list.map(u=>`<tr class="main"><td data-l="Customer">${nameCell(u)}</td><td class="n" data-l="Days late"><b>${u.dpd}</b></td><td class="n" data-l="Principal + interest balance">${moneyCell(u)}</td><td data-l="Last payment">${lastCell(u)}</td><td data-l="Criteria"><div class="chips">${chip(u.cr.days,K().send+'+ days')}${chip(u.cr.bal,'≥ '+flk(K().min)+' balance')}${chip(u.cr.nopay,'Stopped paying')}${chip(u.cr.wins,'Not better internally')}</div>${icCheckFirst(u)}</td><td data-l="Action"><span class="pill ${u.grp}">${esc(u.act)}</span>${sigMini(u)}<div class="more">Details ▾</div></td></tr>${detailRow(u,6)}`).join(''):'<tr><td colspan="6" class="empty">Nobody here right now.</td></tr>';
+ $(id).tBodies[0].innerHTML=list.length?list.map(u=>`<tr class="main"><td data-l="Customer">${nameCell(u)}</td><td class="n" data-l="Days late"><b>${u.dpd}</b></td><td class="n" data-l="Principal + interest balance">${moneyCell(u)}</td><td data-l="Last payment">${lastCell(u)}</td><td data-l="${isSend?'Why the agency':'Criteria'}">${isSend?`<div class="sub2" style="white-space:nowrap">Agency <b>${fl(u.evA)}</b> · us <b>${fl(u.evI)}</b> (${Math.round(u.cure*100)}%)</div>`+factTags(Object.assign({},u,{grp:'send'}),1):`<div class="chips">${chip(u.cr.days,K().send+'+ days')}${chip(u.cr.bal,'≥ '+flk(K().min)+' balance')}${chip(u.cr.nopay,'Stopped paying')}${chip(u.cr.wins,'Not better internally')}</div>`}${icCheckFirst(u)}</td><td data-l="Decision">${actCell(u)}</td></tr>${detailRow(u,6)}`).join(''):'<tr><td colspan="6" class="empty">Nobody here right now.</td></tr>';
  bindRows($(id).tBodies[0]);
 }
 const SORTS=[['score','Agency score'],['dpd','Most past due first'],['adv','Agency advantage'],['tb','Principal + interest balance'],['op','Principal balance'],['interest','Interest balance'],['ds','Days since last payment'],['pd','Past due'],['score','Risk score'],['name','Name']];
 function rows(){
  const q=$('q').value.toLowerCase(),fa=$('fAct').value,fc=$('fCty').value,g=window.__grp||'';
  const key=$('sortBy')?$('sortBy').value:sortKey, dir=key==='name'?1:-1;
- return VIS.filter(u=>(!fa||u.act===fa)&&(!g||fa||u.grp===g)&&(!fc||u.cty===fc)&&cardMatch(u,$('fCard').value)&&hit(u,q))
+ const cf=window.__conf||'';
+ return VIS.filter(u=>(!cf||((u.grp==='send'||u.grp==='final')&&u.scard&&u.scard.conf===cf))&&(!fa||u.act===fa)&&(!g||fa||u.grp===g)&&(!fc||u.cty===fc)&&cardMatch(u,$('fCard').value)&&hit(u,q))
   .sort((a,b)=>key==='dpd'?byPastDue(a,b):(()=>{const x=a[key],y=b[key];return (typeof x==='string'?x.localeCompare(y):x-y)*dir})());
 }
 function drawTable(){
  if(!$('sortBy')){ $('fCty').insertAdjacentHTML('afterend',`<select id="sortBy" title="Sort by">${SORTS.map(([k,l])=>`<option value="${k}">Sort: ${l}</option>`).join('')}</select>`); $('sortBy').addEventListener('input',drawTable); }
- $('tbl').tHead.innerHTML='<tr><th>Customer</th><th class="r">Days late</th><th class="r">Principal + interest balance</th><th>Last payment</th><th>Recommended action</th></tr>';
- cardOptions($('fCard'),VIS,'All cards'); const R=rows(); const g=window.__grp&&!$('fAct').value?` · showing: ${GNAME[window.__grp]} <a href="#" id="clrG">show all</a>`:'';
- $('count').innerHTML=`${R.length} users shown · click a row for details${g}`; if($('clrG')) $('clrG').onclick=e=>{e.preventDefault();window.__grp='';drawTable();};
- $('tbl').tBodies[0].innerHTML=R.map(u=>`<tr class="main"><td data-l="Customer">${nameCell(u)}</td><td class="n" data-l="Days late"><b>${u.dpd}</b></td><td class="n" data-l="Principal + interest balance">${moneyCell(u)}</td><td data-l="Last payment">${lastCell(u)}</td><td data-l="Action"><span class="pill ${u.grp}">${esc(u.act)}</span>${sigMini(u)}<div class="more">Details ▾</div></td></tr>${detailRow(u,5)}`).join('');
+ $('tbl').tHead.innerHTML='<tr><th>Customer</th><th class="r">Days late</th><th class="r">Balance</th><th>Last payment</th><th>Decision</th></tr>';
+ cardOptions($('fCard'),VIS,'All cards'); const R=rows(); const g=window.__conf?` · showing: ${window.__conf.toLowerCase()}-confidence agency / final-notice decisions <a href="#" id="clrG">show all</a>`:window.__grp&&!$('fAct').value?` · showing: ${GNAME[window.__grp]} <a href="#" id="clrG">show all</a>`:'';
+ $('count').innerHTML=`${R.length} users shown · click a row for details${g}`; if($('clrG')) $('clrG').onclick=e=>{e.preventDefault();window.__grp='';window.__conf='';drawTable();};
+ $('tbl').tBodies[0].innerHTML=R.map(u=>`<tr class="main"><td data-l="Customer">${nameCell(u)}</td><td class="n" data-l="Days late"><b>${u.dpd}</b></td><td class="n" data-l="Principal + interest balance">${moneyCell(u)}</td><td data-l="Last payment">${lastCell(u)}</td><td data-l="Decision">${actCell(u)}</td></tr>${detailRow(u,5)}`).join('');
  bindRows($('tbl').tBodies[0]);
 }
 ['q','fCty','fCard'].forEach(i=>$(i).addEventListener('input',drawTable));
-$('fAct').addEventListener('input',()=>{window.__grp='';drawTable()});
+$('fAct').addEventListener('input',()=>{window.__grp='';window.__conf='';drawTable()});
 $('levers').addEventListener('input',()=>USERS.length&&render());
 function csvDownload(name,head,rows){
  const csv='﻿'+[head].concat(rows).map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\r\n');
