@@ -299,6 +299,27 @@
   .cm-ai-h{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; } .cm-ai-h b{ font-size:14.5px; }
   .aitag{ font-size:11.5px; font-weight:700; color:#7B3FE4; background:#F2EBFD; border-radius:99px; padding:1px 8px; }
   .cm-ai .src{ margin-top:6px; font-size:11.5px; color:var(--ink-soft); }
+  .lead{ font-size:15px !important; color:var(--ink) !important; margin:0 0 6px !important; }
+  details.how{ margin:0 0 12px; border:0; padding:0; } details.how summary{ font-size:12.5px; font-weight:600; color:#347AF0; }
+  details.how p{ font-size:13px !important; margin:6px 0 0 !important; }
+  .day-h{ display:flex; flex-direction:column; gap:6px; margin:4px 0 14px; font-size:15px; }
+  .pbar{ height:8px; border-radius:99px; background:#EEF2F7; overflow:hidden; } .pbar i{ display:block; height:100%; background:#00b894; border-radius:99px; }
+  .dsteps{ list-style:none; margin:0 0 18px; padding:0; display:flex; flex-direction:column; gap:8px; }
+  .ds{ display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .ds-n{ flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-weight:700; background:#EEF2F7; color:#5C7286; }
+  .ds-b{ flex:1; } .ds-b b{ font-size:15px; } .ds-r{ display:flex; align-items:center; gap:10px; } .ds-r .btn{ text-decoration:none; min-height:34px; padding:6px 16px; }
+  .ds.now{ border-color:#347AF0; box-shadow:0 0 0 2px #DCE6F7; } .ds.now .ds-n{ background:#347AF0; color:#fff; }
+  .ds.done{ background:#F6FBF9; } .ds.done .ds-n{ background:#00b894; color:#fff; } .ds.done b{ color:var(--ink-soft); }
+  .ds.dtip{ background:#FAFAFA; border-style:dashed; } .ds.dtip .ds-n{ background:#FFF1E0; color:#9A5B0B; }
+  .tks{ list-style:none; margin:0; padding:0; } .tks li{ display:flex; justify-content:space-between; gap:8px; align-items:center; padding:7px 0; border-top:1px solid #E8E8E8; font-size:13.5px; } .tks li:first-child{ border-top:0; }
+  .tks label{ display:flex; gap:8px; align-items:center; cursor:pointer; } .tk.on span{ text-decoration:line-through; color:var(--ink-soft); }
+  .stepbar{ display:flex; gap:8px; align-items:center; background:#EEF4FE; color:#1d3f75; border-radius:8px; padding:8px 12px; margin:0 0 10px; font-size:13.5px; } .stepbar a{ margin-left:auto; font-weight:600; }
+  .stepdone{ background:#E3F4EC; color:#1f5e45; border-radius:10px; padding:16px; font-size:15px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; } .stepdone .btn{ text-decoration:none; }
+  .zone{ border-top:1px solid var(--line); padding:12px 0 4px; margin-top:8px; }
+  .zh{ display:flex; align-items:center; gap:8px; font-weight:700; font-size:14px; color:var(--ink); margin-bottom:10px; text-transform:uppercase; letter-spacing:.03em; }
+  .zh span{ width:22px; height:22px; border-radius:50%; background:#347AF0; color:#fff; display:grid; place-items:center; font-size:12px; }
+  .cm-say{ background:#F8F8F8; border-left:3px solid #347AF0; border-radius:6px; padding:8px 12px; font-size:14px; } .cm-say span{ display:block; font-size:11px; font-weight:700; text-transform:uppercase; color:var(--ink-soft); }
+  details.more{ margin-top:6px; border:0; padding:0; } details.more summary{ font-size:12.5px; color:#347AF0; } details.more dl{ margin-top:8px; }
 </style>
 </head>
 <body data-tool="collection-agency">
@@ -441,16 +462,16 @@
     <div class="empty" id="toolsEmpty">No list loaded yet – load a list first (update icon ↻ → Paste new list).</div>
     <div id="toolsBody" hidden>
     <nav class="tsub" role="tablist" aria-label="Decision tools">
-      <button type="button" data-sub="start">Start here</button><button type="button" data-sub="call">Call mode <span class="cnt" id="tsCall"></span></button><button type="button" data-sub="today">Today <span class="cnt" id="tsToday"></span></button><button type="button" data-sub="negotiate">Negotiate</button><button type="button" data-sub="agency">Agency <span class="cnt" id="tsAgency"></span></button><button type="button" data-sub="insights">Insights</button><button type="button" data-sub="reports">Reports</button>
+      <button type="button" data-sub="start">My day</button><button type="button" data-sub="call">Call mode <span class="cnt" id="tsCall"></span></button><button type="button" data-sub="today">Today <span class="cnt" id="tsToday"></span></button><button type="button" data-sub="negotiate">Negotiate</button><button type="button" data-sub="agency">Agency <span class="cnt" id="tsAgency"></span></button><button type="button" data-sub="insights">Insights</button><button type="button" data-sub="reports">Reports</button>
     </nav>
     <section class="section" data-sub="start" hidden>
-      <h2 class="section-title">How to use the decision tools</h2>
-      <p>Work through these routines. Each step shows how many customers it is about right now; click <b>Open</b> to go straight to the tool. On any list, <b>Prepare call</b> opens the negotiation sheet for that customer.</p>
-      <div class="routine" id="tGuide"></div>
+      <h2 class="section-title">My day</h2>
+      <p class="lead">Do the steps from top to bottom. <b>Start</b> opens Call mode with the right customers – one at a time.</p>
+      <div id="tGuide"></div>
     </section>
     <section class="section" data-sub="call" hidden>
       <h2 class="section-title">Call mode <span class="tag" id="cmProg"></span></h2>
-      <p>One customer at a time: call or WhatsApp with the message already written, use the offer ladder, click what happened, and the next customer comes up. A note for the collection notes in Suave admin is copied automatically. Customers you handled today, and customers with a promise that is not due yet, are left out.</p>
+      <p class="lead">One customer at a time: pick a queue, call, click what happened – the next customer comes up.</p><details class="how"><summary>How this works</summary><p>One customer at a time: call or WhatsApp with the message already written, use the offer ladder, click what happened, and the next customer comes up. A note for the collection notes in Suave admin is copied automatically. Customers you handled today, and customers with a promise that is not due yet, are left out.</p></details>
       <div class="tools"><select id="cmSrc" title="Queue"><option value="calls">Queue: call list (best first)</option><option value="promises">Queue: promises due or broken</option><option value="callback">Queue: call-backs due</option><option value="payday">Queue: payday tomorrow</option><option value="pipeline">Queue: reach the agency within 30 days</option><optgroup label="Advice per customer (46+ days late)"><option value="dec:final">Advice: final notice</option><option value="dec:settle">Advice: offer settlement</option><option value="dec:plan">Advice: payment plan</option><option value="dec:keep">Advice: keep collecting</option><option value="dec:agency">Advice: send to agency (hand-over message)</option></optgroup></select><input id="cmBy" placeholder="Your name" style="width:150px"><label class="hint" style="margin:0"><input type="checkbox" id="cmAll"> Also show customers done today</label><label class="hint" style="margin:0"><input type="checkbox" id="cmAiAuto" checked> ✦ Claude advice automatically</label></div>
       <div id="cmCard"></div>
       <h3 style="margin:18px 0 8px;font-size:15px">Today’s results</h3>
@@ -459,34 +480,34 @@
     </section>
     <section class="section" data-sub="reports" hidden>
       <h2 class="section-title">Reports</h2>
-      <p>One click for a management report of everything on this tab (key findings, agency list, pipeline, call list, segments, money matrix, agency terms, calendar, data to fix) for the island selected above. Print it or save it as PDF, download it as a web page to e-mail, or get the full Excel workbook with one sheet per tool.</p>
+      <p class="lead">The weekly report for management, or the full Excel for the month.</p><details class="how"><summary>How this works</summary><p>One click for a management report of everything on this tab (key findings, agency list, pipeline, call list, segments, money matrix, agency terms, calendar, data to fix) for the island selected above. Print it or save it as PDF, download it as a web page to e-mail, or get the full Excel workbook with one sheet per tool.</p></details>
       <div class="tools"><button type="button" class="btn btn-primary" id="tRepPrint">Report – print / PDF</button><button type="button" class="btn btn-secondary" id="tRepHtml">Report – download (HTML)</button><button type="button" class="btn btn-secondary" id="tRepXlsx">Full workbook (Excel)</button>
         <label class="hint" style="margin:0"><input type="checkbox" id="tRepAnon"> Leave out names and phone numbers</label>
         <label class="hint" style="margin:0">Rows per list <select id="tRepTop"><option>10</option><option selected>25</option><option>50</option></select></label></div>
     </section>
     <section class="section" data-sub="today" hidden>
       <h2 class="section-title">Promises to pay</h2>
-      <p>Every promise logged in Call mode, checked against the payments in the latest list: <b>kept</b>, <b>partly kept</b>, <b>broken</b> or still <b>waiting</b>. A broken promise needs a call the same day – agencies treat it as the strongest signal. The status updates each time a new list is loaded.</p>
+      <p class="lead">Promises from Call mode: kept, broken or waiting. Call broken ones the same day.</p><details class="how"><summary>How this works</summary><p>Every promise logged in Call mode, checked against the payments in the latest list: <b>kept</b>, <b>partly kept</b>, <b>broken</b> or still <b>waiting</b>. A broken promise needs a call the same day – agencies treat it as the strongest signal. The status updates each time a new list is loaded.</p></details>
       <div class="tgrid" id="pmSum"></div>
       <div class="tools"><select id="pmF"><option value="follow">Follow up now (due, broken, partly kept)</option><option value="">All promises</option><option value="open">Waiting</option><option value="kept">Kept</option><option value="broken">Broken</option></select></div>
       <div class="tw"><table class="d" id="tblProm"><thead></thead><tbody></tbody></table></div>
     </section>
     <section class="section" data-sub="today" hidden>
       <h2 class="section-title">Who to call today <span class="tag" id="tCallTag">0 users</span></h2>
-      <p>Customers 31+ days late that we keep chasing ourselves (internal and final-notice groups), ranked by how much a call is worth: expected internal recovery, extra weight when they are close to day <span class="kSend">70</span>, less when they paid in the last 7 days or have no phone. <b>Ask</b> is the offer from the collections policy; <b>Accept from</b> is the lowest one-off settlement that still beats both the agency and chasing ourselves – any offer at or above it is a good deal.</p>
+      <p class="lead">Customers we keep chasing ourselves, best first.</p><details class="how"><summary>How this works</summary><p>Customers 31+ days late that we keep chasing ourselves (internal and final-notice groups), ranked by how much a call is worth: expected internal recovery, extra weight when they are close to day <span class="kSend">70</span>, less when they paid in the last 7 days or have no phone. <b>Ask</b> is the offer from the collections policy; <b>Accept from</b> is the lowest one-off settlement that still beats both the agency and chasing ourselves – any offer at or above it is a good deal.</p></details>
       <div class="tools"><input id="tCallQ" type="search" placeholder="Search name, e-mail or phone" style="flex:1;min-width:180px"><select id="tCallN" title="How many"><option value="10">Top 10</option><option value="25" selected>Top 25</option><option value="50">Top 50</option><option value="9999">All</option></select><button type="button" class="btn btn-secondary" id="tCallCsv">Download call list (CSV)</button></div>
       <div class="tw"><table class="d" id="tblCall"><thead></thead><tbody></tbody></table></div>
     </section>
     <section class="section" data-sub="agency" hidden>
       <h2 class="section-title">Coming up for the agency <span class="tag">next 30 days</span></h2>
-      <p>Not paying, balance above the minimum, and the agency already beats handling it ourselves – these customers reach day <span class="kSend">70</span> soon and will move to the Send-to-agency list unless they pay. This is the last window to save them internally, and the fee budget to plan for.</p>
+      <p class="lead">Not paying and close to day 70 – the last chance to save them.</p><details class="how"><summary>How this works</summary><p>Not paying, balance above the minimum, and the agency already beats handling it ourselves – these customers reach day <span class="kSend">70</span> soon and will move to the Send-to-agency list unless they pay. This is the last window to save them internally, and the fee budget to plan for.</p></details>
       <div class="tgrid" id="tPipeK"></div>
       <div class="tools"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tPipeCsv">Download (CSV)</button></div>
       <div class="tw"><table class="d" id="tblPipe"><thead></thead><tbody></tbody></table></div>
     </section>
     <section class="section" data-sub="agency" hidden>
       <h2 class="section-title">Agency budget planner</h2>
-      <p>If the agency fees we can pay this month are limited, send the cases where the agency gains the most over handling it ourselves first. Enter the budget; empty = send everyone on the list.</p>
+      <p class="lead">If agency fees are limited, send the cases where the agency gains the most.</p><details class="how"><summary>How this works</summary><p>If the agency fees we can pay this month are limited, send the cases where the agency gains the most over handling it ourselves first. Enter the budget; empty = send everyone on the list.</p></details>
       <div class="tools"><label for="tBudget" class="hint" style="margin:0">Fee budget this month (Fl)</label><input id="tBudget" type="number" min="0" step="250" style="width:150px"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tBudgetCsv">Download selected (CSV)</button></div>
       <div class="tgrid" id="tBudgetSum"></div>
       <div class="hint" id="tBudgetNote" style="margin:-4px 0 10px"></div>
@@ -494,25 +515,25 @@
     </section>
     <section class="section" data-sub="agency" hidden>
       <h2 class="section-title">What if the agency terms change?</h2>
-      <p>For everyone <span class="kSend">70</span>+ days late who is not paying enough to keep internally: how many cases are worth sending, and the total gain over handling them ourselves, for each combination of agency recovery rate and fee per case. Use it when negotiating with the agency. The outlined cell is today's setting (Logic levers).</p>
+      <p class="lead">How many cases are worth sending for each recovery rate and fee.</p><details class="how"><summary>How this works</summary><p>For everyone <span class="kSend">70</span>+ days late who is not paying enough to keep internally: how many cases are worth sending, and the total gain over handling them ourselves, for each combination of agency recovery rate and fee per case. Use it when negotiating with the agency. The outlined cell is today's setting (Logic levers).</p></details>
       <div id="tWhatIf" style="overflow:auto"></div>
       <p class="hint" id="tWhatIfNote" style="margin-top:10px"></p>
     </section>
     <section class="section" data-sub="insights" hidden>
       <h2 class="section-title">Where the money is</h2>
-      <p>Principal + interest balance by payment history and days late, with the share we expect to collect if we keep chasing. Large balances with a low expected share are where a settlement or the agency makes the biggest difference.</p>
+      <p class="lead">The balance by payment history and days late.</p><details class="how"><summary>How this works</summary><p>Principal + interest balance by payment history and days late, with the share we expect to collect if we keep chasing. Large balances with a low expected share are where a settlement or the agency makes the biggest difference.</p></details>
       <div id="tMatrix" style="overflow:auto"></div>
     </section>
     <section class="section" data-sub="insights" hidden>
       <h2 class="section-title">Can pay / will pay <span class="tag">31+ days late</span></h2>
-      <p>Collection agencies don't treat every late customer the same. They split them on <b>ability</b> to pay (income vs installment, employer, recent payslip, card, recent payments) and <b>willingness</b> to pay (payment history) and give each box its own treatment. Click a box to see who is in it. Hover the "Able" score to see why.</p>
+      <p class="lead">Four groups, four approaches. Click a group to see who is in it.</p><details class="how"><summary>How this works</summary><p>Collection agencies don't treat every late customer the same. They split them on <b>ability</b> to pay (income vs installment, employer, recent payslip, card, recent payments) and <b>willingness</b> to pay (payment history) and give each box its own treatment. Click a box to see who is in it. Hover the "Able" score to see why.</p></details>
       <div id="tQuad"></div>
       <div id="tQuadList" hidden style="margin-top:12px"><div class="tw"><table class="d" id="tblQuad"><thead></thead><tbody></tbody></table></div></div>
       <div class="tools" style="margin-top:10px"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tQuadCsv">Download all boxes (CSV)</button></div>
     </section>
     <section class="section" data-sub="today" hidden>
       <h2 class="section-title">Payday timing – who to contact before payday</h2>
-      <p>A call right before payday works much better than one after the money is spent. The chart shows on which day of the month customers paid last; the list shows late customers whose usual pay day is in the next 3 days, with the day to contact them.</p>
+      <p class="lead">Contact customers the day before their usual payday.</p><details class="how"><summary>How this works</summary><p>A call right before payday works much better than one after the money is spent. The chart shows on which day of the month customers paid last; the list shows late customers whose usual pay day is in the next 3 days, with the day to contact them.</p></details>
       <div class="chart" style="padding:12px"><div id="tPaySvg"></div></div>
       <p class="hint" id="tPayNote" style="margin:8px 0 12px"></p>
       <div class="tools"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tPayCsv">Download (CSV)</button></div>
@@ -520,26 +541,26 @@
     </section>
     <section class="section" data-sub="negotiate" hidden>
       <h2 class="section-title">Negotiation sheet</h2>
-      <p>Before the call: an offer ladder (ask → plan → opening settlement → target → walk-away), which plans the customer can afford against their salary, and answers to the usual objections. Print it or save as PDF.</p>
+      <p class="lead">Everything for one call on one page – print it or save as PDF.</p><details class="how"><summary>How this works</summary><p>Before the call: an offer ladder (ask → plan → opening settlement → target → walk-away), which plans the customer can afford against their salary, and answers to the usual objections. Print it or save as PDF.</p></details>
       <div class="tools"><input id="tNegQ" list="tNegList" placeholder="Type a customer name…" style="flex:1;min-width:220px"><datalist id="tNegList"></datalist></div>
       <div id="tNegOut"></div>
     </section>
     <section class="section" data-sub="insights" hidden>
       <h2 class="section-title">Contact calendar <span class="tag">next 14 days</span></h2>
-      <p>The steps of the collection ladder (days late) and how many customers reach each step on each day if they don't pay – so you can see busy days coming and plan who works when. Customers who are still paying are left out; the agency step only counts customers where the agency gains.</p>
+      <p class="lead">How many customers reach each collection step per day.</p><details class="how"><summary>How this works</summary><p>The steps of the collection ladder (days late) and how many customers reach each step on each day if they don't pay – so you can see busy days coming and plan who works when. Customers who are still paying are left out; the agency step only counts customers where the agency gains.</p></details>
       <div id="tDun" style="overflow:auto"></div>
       <div class="tools" style="margin-top:10px"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tDunCsv">Download all steps (CSV)</button></div>
     </section>
     <section class="section" data-sub="today" hidden>
       <h2 class="section-title">Split the work between collectors</h2>
-      <p>The call list (tool 1) split so every collector gets about the same expected money, not only the same number of cases. Shows each collector's first 10; the CSV has everyone.</p>
+      <p class="lead">The call list shared out fairly between collectors.</p><details class="how"><summary>How this works</summary><p>The call list (tool 1) split so every collector gets about the same expected money, not only the same number of cases. Shows each collector's first 10; the CSV has everyone.</p></details>
       <div class="tools"><label class="hint" for="tSplitN" style="margin:0">Collectors</label><input id="tSplitN" type="number" min="1" max="12" value="2" style="width:80px"><input id="tSplitNames" placeholder="Names, comma separated (optional)" style="flex:1;min-width:200px"><button type="button" class="btn btn-secondary" id="tSplitCsv">Download work lists (CSV)</button></div>
       <div class="tgrid" id="tSplitSum"></div>
       <div class="tw"><table class="d" id="tblSplit"><thead></thead><tbody></tbody></table></div>
     </section>
     <section class="section" data-sub="today" hidden>
       <h2 class="section-title">Fix the data first <span class="tag">skip tracing</span></h2>
-      <p>Agencies first make sure they can reach and charge the customer. Customers 16+ days late with missing or broken contact, card or income data, biggest balance first.</p>
+      <p class="lead">Missing phone, card, payslip or salary – fix it on the next call.</p><details class="how"><summary>How this works</summary><p>Agencies first make sure they can reach and charge the customer. Customers 16+ days late with missing or broken contact, card or income data, biggest balance first.</p></details>
       <div class="tgrid" id="tFixSum"></div>
       <div class="tools"><select id="tFixF"><option value="">All problems</option><option value="phone">No phone</option><option value="email">No e-mail</option><option value="tape">Not in loan tape</option><option value="card">Card can't be charged</option><option value="slip">Payslip old / missing</option><option value="sal">Salary unknown</option></select><span class="sp"></span><button type="button" class="btn btn-secondary" id="tFixCsv">Download (CSV)</button></div>
       <div class="tw"><table class="d" id="tblFix"><thead></thead><tbody></tbody></table></div>
@@ -1842,31 +1863,29 @@ document.addEventListener('click',e=>{
  const p=e.target.closest('[data-prep]'); if(p){ e.preventDefault(); const u=VIS.concat(HIDDEN||[]).find(x=>String(x.id)===p.dataset.prep); if(!u) return; $('tNegQ').value=`${u.name} · ID ${u.id}`; negShow(); openTab('tools'); openSub('negotiate','tNegQ'); }
 });
 function drawGuide(k){
- const calls=callList(k), payT=paydaySoon(k).filter(x=>x.o===1), fix=VIS.filter(u=>u.dpd>15&&fixIssues(u).length), pipe7=pipeline(k).filter(u=>u.toAg<=7),
-  send=VIS.filter(u=>u.act===ACT.send), dun=dunning(k), dunT=dun.filter(x=>x.o===0).length, busy=[...Array(7).keys()].map(o=>[o,dun.filter(x=>x.o===o).length]).sort((a,b)=>b[1]-a[1])[0],
-  ageH=META&&META.at?Math.round((Date.now()-new Date(META.at))/36e5):null, fresh=ageH!==null&&ageH<24, NS=$('tSplitN').value||2;
- const step=(t,txt,num,go,btn,src)=>`<li><div class="rs-t"><b>${t}</b>${num!==''?`<span class="rs-n">${num}</span>`:''}</div><div class="rs-d">${txt}</div>${go?`<a href="#" class="rs-go" data-go="${go}"${src?` data-src="${src}"`:''}>${btn||'Open'} →</a>`:''}</li>`;
- const block=(h,when,items)=>`<div class="rblock"><h3>${h}<span>${when}</span></h3><ol>${items.join('')}</ol></div>`;
- $('tGuide').innerHTML=
-  block('Every morning','about 20 minutes',[
-   step('Update the list',fresh?`Up to date (read ${ageH} hour${ageH===1?'':'s'} ago).`:`The list is ${ageH===null?'not loaded':ageH+' hours old'} – read it again in Suave admin with the Agency Check button, then paste it here.`,fresh?'✓':'!', 'tab|setup','How'),
-   step('Follow up promises due today or broken',`Call the same day a promise is missed – WhatsApp reminder is ready.`,promList().filter(p=>['due','broken','part'].includes(promiseStatus(p)[0])).length,'call|cmCard','Start in Call mode','promises'),
-   step('Contact the customers whose payday is tomorrow',`They have money on the account first – best moment to ask.`,payT.length,'call|cmCard','Start in Call mode','payday'),
-   step('Work the call list in Call mode',`One customer at a time, best first. Click what happened – the next one comes up and the note for Suave admin is copied.`,`${calls.length} · ${flk(calls.reduce((s,u)=>s+u.evI,0))} expected`,'call|cmCard','Start in Call mode','calls'),
-   step('While you have them on the phone: fix their data',`New card, recent payslip, e-mail – so the next charge or reminder works.`,fix.length,'today|tblFix'),
-   step('Paste the notes in Suave admin',`Call mode copies a note after each call – paste it in the customer’s collection notes. Promises are tracked for you under Today → Promises.`,'','today|tblProm','See promises')]) +
-  block('Every Monday','about 30 minutes',[
-   step('Save the ones about to reach the agency',`Reach day ${k.send} within 7 days: final notice, call, last-chance offer.`,pipe7.length,'agency|tblPipe'),
-   step('Share out the work',`Split the call list over ${NS} collector${NS==1?'':'s'} by expected money and send each their CSV.`,'','today|tSplitN'),
-   step('Check the week’s workload',`Steps falling due per day (busiest in the next 7 days: ${busy&&busy[1]?(busy[0]===0?'today':dstr(addDays(busy[0])))+', '+busy[1]:'none'}).`,dunT+' today','insights|tDun'),
-   step('Send the weekly report to management',`Print / PDF or HTML; tick “leave out names” if it goes outside the team.`,'','reports|tRepPrint')]) +
-  block('Once a month','about 1 hour',[
-   step('Decide who goes to the agency',`Enter this month’s fee budget; send the highest-gain cases first, then use the <b>Send to deurwaarder in admin</b> button on the Overview tab.`,`${send.length} · fees ${flk(send.length*k.cost)}`,'agency|tBudget'),
-   step('Review the strategy per group',`Can pay / will pay: firm for “won’t pay”, hardship plans for “can’t pay”, write-off review for both no.`,'','insights|tQuad'),
-   step('See where the money is',`Big balances with a low expected share: settlement or agency.`,'','insights|tMatrix'),
-   step('Check the agency deal',`What-if grid: which recovery rate and fee make the agency worth it.`,'','agency|tWhatIf'),
-   step('Month-end Excel',`Full workbook, one sheet per tool – keep it as the month’s record.`,'','reports|tRepXlsx')]);
- $('tsCall').textContent=VIS.length?cmQueue(k).length:''; $('tsToday').textContent=calls.length; $('tsAgency').textContent=pipe7.length||''; $('tsAgency').classList.toggle('hot',pipe7.length>0);
+ const ageH=META&&META.at?Math.round((Date.now()-new Date(META.at))/36e5):null, fresh=ageH!==null&&ageH<24, td=ymd(new Date());
+ const doneT=CLOG.filter(x=>ymd(x.at)===td).length, S=DAY_STEPS.map(([src,t,d])=>({src,t,d,left:stepLeft(k,src)})), left=S.reduce((s,x)=>s+x.left,0), total=left+doneT, pct=total?Math.round(100*doneT/total):100, next=S.find(x=>x.left);
+ const pipe7=pipeline(k).filter(u=>u.toAg<=7), send=VIS.filter(u=>u.act===ACT.send), calls=callList(k);
+ const st=(no,t,d,state,right)=>`<li class="ds ${state}"><span class="ds-n">${state==='done'?'✓':no}</span><div class="ds-b"><b>${t}</b><div class="rs-d">${d}</div></div><div class="ds-r">${right||''}</div></li>`;
+ const task=(per,id,t,attr,btn)=>{ const key=per+':'+id, on=!!CHK[key]; return `<li class="tk${on?' on':''}"><label><input type="checkbox" data-chk="${key}" ${on?'checked':''}><span>${t}</span></label><a href="#" class="rs-go" ${attr}>${btn||'Open'} →</a></li>`; };
+ const wk='w'+weekNo(), mo='m'+td.slice(0,7);
+ $('tGuide').innerHTML=`<div class="day-h"><div><b>Today</b> · ${n(doneT,'contact')} done · <b>${left}</b> to go</div><div class="pbar"><i style="width:${pct}%"></i></div></div>
+ <ol class="dsteps">${st(1,'Update the list',fresh?`Up to date – read ${ageH} hour${ageH===1?'':'s'} ago.`:`${ageH===null?'No list loaded yet':'The list is '+ageH+' hours old'} – click Agency Check in Suave admin, then paste the list here.`,fresh?'done':'now','<a href="#" class="btn btn-secondary" data-go="tab|setup">How</a>')}
+ ${S.map((x,i)=>st(i+2,x.t,x.d,x.left?(!fresh||x!==next?'todo':'now'):'done',x.left?`<span class="rs-n">${x.left} left</span><a href="#" class="btn ${fresh&&x===next?'btn-primary':'btn-secondary'}" data-step="${x.src}">Start</a>`:'<span class="hint">Nothing left</span>')).join('')}
+ <li class="ds dtip"><span class="ds-n">i</span><div class="ds-b"><b>After every call</b><div class="rs-d">Click what happened in Call mode, then paste the copied note in the customer’s collection notes in Suave admin.</div></div></li></ol>
+ <div class="routine">
+  <div class="rblock"><h3>This week<span>tick when done</span></h3><ul class="tks">
+   ${task(wk,'pipe',`Save the ${n(pipe7.length,'customer')} who reach the agency within 7 days`,'data-step="pipeline"','Start')}
+   ${task(wk,'split','Share the call list out between collectors','data-go="today|tSplitN"')}
+   ${task(wk,'cal','Look at the workload for the week','data-go="insights|tDun"')}
+   ${task(wk,'rep','Send the weekly report to management','data-go="reports|tRepPrint"')}</ul></div>
+  <div class="rblock"><h3>This month<span>tick when done</span></h3><ul class="tks">
+   ${task(mo,'budget',`Decide who goes to the agency (${send.length} on the list)`,'data-go="agency|tBudget"')}
+   ${task(mo,'groups','Review the can pay / will pay groups','data-go="insights|tQuad"')}
+   ${task(mo,'money','Look at where the money is','data-go="insights|tMatrix"')}
+   ${task(mo,'deal','Check the agency deal (what-if)','data-go="agency|tWhatIf"')}
+   ${task(mo,'xl','Save the month-end Excel','data-go="reports|tRepXlsx"')}</ul></div></div>`;
+ $('tsCall').textContent=VIS.length?left:''; $('tsToday').textContent=calls.length; $('tsAgency').textContent=pipe7.length||''; $('tsAgency').classList.toggle('hot',pipe7.length>0);
 }
 try{ openSub(localStorage.getItem(TS_KEY)||'start'); }catch(e){ openSub('start'); }
 // ---------- Call mode, promises and call log ----------
@@ -1897,8 +1916,8 @@ const PST={kept:['Kept','ok'],part:['Partly kept','warn'],broken:['Broken','bad'
 function callbacksDue(){ const td=ymd(new Date()), last={}; CLOG.forEach(x=>{ last[x.id]=x; }); return Object.values(last).filter(x=>x.res==='callback'&&x.date&&x.date<=td); }
 // ---- queue ----
 let CM_I=0, CM_FOCUS='', CM_PICK='', CM_LAST=null;
-function cmQueue(k){
- const src=$('cmSrc').value, td=ymd(new Date()), done=id=>CLOG.some(x=>String(x.id)===String(id)&&ymd(x.at)===td);
+function cmQueue(k,srcO,noFocus){
+ const src=srcO||$('cmSrc').value, td=ymd(new Date()), done=id=>CLOG.some(x=>String(x.id)===String(id)&&ymd(x.at)===td);
  const waiting=new Set(promList().filter(p=>promiseStatus(p)[0]==='open').map(p=>String(p.id)));
  let L=src==='payday'?paydaySoon(k).filter(x=>x.o===1).map(x=>x.u)
   :src==='pipeline'?pipeline(k)
@@ -1907,8 +1926,8 @@ function cmQueue(k){
   :src.startsWith('dec:')?advCases().filter(u=>advDecision(u)===src.slice(4)).sort((a,b)=>b.score-a.score||b.tb-a.tb)
   :callList(k);
  if(src!=='promises') L=L.filter(u=>!waiting.has(String(u.id)));
- if(!$('cmAll').checked) L=L.filter(u=>!done(u.id)||String(u.id)===CM_FOCUS);
- if(CM_FOCUS){ const f=findU(CM_FOCUS); L=L.filter(u=>String(u.id)!==CM_FOCUS); if(f) L.unshift(f); }
+ if(noFocus||!$('cmAll').checked) L=L.filter(u=>!done(u.id)||(!noFocus&&String(u.id)===CM_FOCUS));
+ if(CM_FOCUS&&!noFocus){ const f=findU(CM_FOCUS); L=L.filter(u=>String(u.id)!==CM_FOCUS); if(f) L.unshift(f); }
  return L; }
 function cmSay(u){ const a=ADV[u.id]; return a&&a.say?a.say:policy(u).sayAuto; }
 function drawCallMode(k){
@@ -1917,18 +1936,24 @@ function drawCallMode(k){
  const u=L[CM_I], td=ymd(new Date()), T=CLOG.filter(x=>ymd(x.at)===td);
  $('cmProg').textContent=L.length?`${CM_I+1} of ${L.length}`:'';
  const last=CM_LAST?`<div class="cm-last"><b>Saved:</b> ${esc(CM_LAST.name)} – ${esc(OUT[CM_LAST.res][0])}${CM_LAST.amt?' '+fl(CM_LAST.amt):''}${CM_LAST.date?' on '+dmy(CM_LAST.date):''}. Note copied – paste it in the collection notes in Suave admin.${CM_LAST.res==='promise'&&CM_LAST.wa?` <a href="${esc(CM_LAST.wa)}" target="_blank" rel="noopener">Send confirmation on WhatsApp →</a>`:''} <a href="#" id="cmUndo">Undo</a></div>`:'';
- if(!u){ $('cmCard').innerHTML=last+`<div class="empty">Nobody left in this queue${$('cmAll').checked?'':' (customers you already handled today are hidden)'}. Pick another queue above.</div>`; cmBindLast(); drawCmStats(T); return; }
+ const bar=stepBanner(L);
+ if(!u){ $('cmCard').innerHTML=last+(bar||`<div class="empty">Nobody left in this queue. <a href="#" data-go="start|tGuide">Back to My day</a> or pick another queue above.</div>`); cmBindLast(); drawCmStats(T); return; }
  const {P,floor,open,target}=negLadder(u), prev=logsFor(u.id).slice(-3).reverse(), pday=payDay(u), d=digits(u.phone), np=nextPayDate(u), toAg=k.send-u.dpd;
  const pick=CM_PICK, needAmt=pick==='promise'||pick==='paid', needDate=pick==='promise'||pick==='callback';
- $('cmCard').innerHTML=last+`<div class="cm">
-  <div class="cm-top"><div><div class="cm-name">${esc(u.name)} ${histTag(u)}</div><div class="sub2">ID ${esc(u.id)} · ${esc(u.cty)} · ${esc(u.email||'')}${card(u).k&&card(u).k!=='ok'?' · 💳 '+esc(card(u).l):''}</div></div><span class="pill ${u.grp}">${esc(DEC_NAME[P.dec])}</span></div>
+ $('cmCard').innerHTML=last+bar+`<div class="cm">
+  <div class="cm-top"><div><div class="cm-name">${esc(u.name)} ${histTag(u)}</div><div class="sub2">ID ${esc(u.id)} · ${esc(u.cty)} · ${esc(u.email||'')}${card(u).k&&card(u).k!=='ok'?' · 💳 '+esc(card(u).l):''}</div></div><span class="decision d-${P.dec}">${esc(DEC_NAME[P.dec])}</span></div>
+  <div class="zone"><div class="zh"><span>1</span>Before you call</div>
   <div class="tgrid">${tStat(u.dpd+' days','late'+(toAg>0?` · agency in ${n(toAg,'day')}`:''))}${tStat(fl(u.pd),'past due')}${tStat(fl(u.tb),'balance')}${tStat(Math.round(u.cure*100)+'%','chance they pay')}${tStat(pday?'~'+ord(pday):'?','usual pay day')}${tStat(u.ds===99999?'never':u.ds+' d',u.ds===99999?'paid':'since last payment')}</div>
   ${prev.length?`<div class="cm-prev"><b>Before:</b> ${prev.map(x=>`<span class="oc ${OUT[x.res][1]}">${dmy(x.at)} · ${esc(OUT[x.res][0])}${x.amt?' '+fl(x.amt):''}${x.date?' → '+dmy(x.date):''}</span>${x.note?` <span class="sub2" style="display:inline">“${esc(x.note)}”</span>`:''}`).join(' ')}</div>`:''}
-  <div class="cm-act">${d?`<a class="btn btn-primary" href="tel:+${d}">📞 Call +${d}</a><a class="btn btn-secondary" id="cmWa" data-id="${esc(u.id)}" href="${esc(waLink(u,cmSay(u)))}" target="_blank" rel="noopener">WhatsApp with message</a>`:'<span class="no">No phone number – use e-mail or fix the data</span>'}<button type="button" class="btn btn-secondary" id="cmCopy">Copy message</button><button type="button" class="btn btn-secondary" data-prep="${esc(u.id)}">Full negotiation sheet</button></div>
-  ${aiHtml(u)}
-  <div class="cm-ladder"><div><span>1 · Ask</span><b>${fl(u.pd)}</b><small>full past due</small></div><div><span>2 · Plan</span><b>${esc(offerShort(P))}</b><small>${P.plan.months?'catch-up plan':''}</small></div><div><span>3 · Close – open</span><b>${fl(open)}</b><small>one payment</small></div><div><span>Target</span><b>${fl(target)}</b></div><div class="wa"><span>Walk-away</span><b>${fl(floor)}</b><small>don’t say it</small></div></div>
+  ${aiHtml(u,true)}</div>
+  <div class="zone"><div class="zh"><span>2</span>On the call</div>
+  <div class="cm-act">${d?`<a class="btn btn-primary" href="tel:+${d}">📞 Call +${d}</a><a class="btn btn-secondary" id="cmWa" data-id="${esc(u.id)}" href="${esc(waLink(u,cmSay(u)))}" target="_blank" rel="noopener">WhatsApp with message</a>`:'<span class="no">No phone number – use e-mail or fix the data</span>'}<button type="button" class="btn btn-secondary" id="cmCopy">Copy message</button><button type="button" class="btn btn-secondary" data-prep="${esc(u.id)}">Negotiation sheet</button></div>
+  <div class="cm-say"><span>Message</span><div data-aisay="${esc(u.id)}">${esc(cmSay(u))}</div></div>
+  <div class="hint" style="margin:10px 0 6px">What to ask for – start left, never go below the walk-away:</div>
+  <div class="cm-ladder"><div><span>1 · Ask</span><b>${fl(u.pd)}</b><small>full past due</small></div><div><span>2 · Plan</span><b>${esc(offerShort(P))}</b><small>${P.plan.months?'catch-up plan':''}</small></div><div><span>3 · Close – open</span><b>${fl(open)}</b><small>one payment</small></div><div><span>Target</span><b>${fl(target)}</b></div><div class="wa"><span>Walk-away</span><b>${fl(floor)}</b><small>don’t say it</small></div></div></div>
+  <div class="zone"><div class="zh"><span>3</span>What happened?</div>
   <div class="cm-out">${OUT_KEYS.map((o,i)=>`<button type="button" class="ob ${OUT[o][1]}${pick===o?' on':''}" data-out="${o}"><kbd>${i+1}</kbd> ${OUT[o][0]}</button>`).join('')}</div>
-  ${pick?`<div class="cm-form">${needAmt?`<label>Amount (Fl)<input id="cmAmt" type="number" min="0" step="5" value="${pick==='paid'?Math.round(u.pd):Math.round(P.plan.first||u.pd)}"></label>`:''}${needDate?`<label>${pick==='promise'?'Pay on':'Call back on'}<input id="cmDate" type="date" value="${ymd(pick==='promise'?np:addDays(1))}"></label>`:''}<label style="flex:1;min-width:200px">Note<input id="cmNote" placeholder="${pick==='hardship'?'What happened? (job loss, illness, disputes the amount…)':'Optional'}"></label><button type="button" class="btn btn-primary" id="cmSave">Save &amp; next →</button></div>${pick==='promise'?`<div class="hint" style="margin-top:4px">${pday?`Their payments usually come around the ${ord(pday)} – the date is set to the next one.`:'Pay day unknown – the date is set one week ahead.'} Ask for a date and amount they can really make.</div>`:''}`:''}
+  ${pick?`<div class="cm-form">${needAmt?`<label>Amount (Fl)<input id="cmAmt" type="number" min="0" step="5" value="${pick==='paid'?Math.round(u.pd):Math.round(P.plan.first||u.pd)}"></label>`:''}${needDate?`<label>${pick==='promise'?'Pay on':'Call back on'}<input id="cmDate" type="date" value="${ymd(pick==='promise'?np:addDays(1))}"></label>`:''}<label style="flex:1;min-width:200px">Note<input id="cmNote" placeholder="${pick==='hardship'?'What happened? (job loss, illness, disputes the amount…)':'Optional'}"></label><button type="button" class="btn btn-primary" id="cmSave">Save &amp; next →</button></div>${pick==='promise'?`<div class="hint" style="margin-top:4px">${pday?`Their payments usually come around the ${ord(pday)} – the date is set to the next one.`:'Pay day unknown – the date is set one week ahead.'} Ask for a date and amount they can really make.</div>`:''}`:`<div class="hint" style="margin-top:6px">No answer saves at once. The others ask for an amount, date or note.</div>`}</div>
   <div class="cm-nav"><button type="button" class="btn btn-secondary" id="cmPrev" ${CM_I?'':'disabled'}>← Previous</button><span class="hint">Keys: 1–7 outcome · Enter save · → skip</span><button type="button" class="btn btn-secondary" id="cmSkip">Skip →</button></div></div>`;
  $('cmCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(cmSay(u)); $('cmCopy').textContent='Copied ✓'; }catch(e){} };
  $('cmCard').querySelectorAll('[data-out]').forEach(b=>b.onclick=()=>{ const o=b.dataset.out; if(o==='noanswer'){ cmSave(u,o); return; } CM_PICK=o; drawCallMode(K()); const f=$('cmAmt')||$('cmDate')||$('cmNote'); if(f) f.focus(); });
@@ -1955,7 +1980,7 @@ function drawCmStats(T){
  const prom=T.filter(x=>x.res==='promise'), paid=T.filter(x=>x.res==='paid');
  $('cmStats').innerHTML=tStat(T.length,'contacts logged today')+tStat(prom.length+' · '+fl(prom.reduce((s,x)=>s+x.amt,0)),'promises today')+tStat(fl(paid.reduce((s,x)=>s+x.amt,0)),'paid on the call today')+tStat(T.filter(x=>x.res==='noanswer').length,'no answer – they come back tomorrow')+(Object.keys(by).length&&(Object.keys(by).length>1||!by['–'])?tStat(Object.entries(by).map(([b,c])=>`${esc(b)} ${c}`).join(' · '),'per collector'):'');
 }
-['cmSrc','cmAll'].forEach(id=>$(id).addEventListener('input',()=>{ CM_I=0; CM_PICK=''; CM_FOCUS=''; VIS.length&&drawCallMode(K()); }));
+['cmSrc','cmAll'].forEach(id=>$(id).addEventListener('input',()=>{ if(id==='cmSrc') CM_STEP=''; CM_I=0; CM_PICK=''; CM_FOCUS=''; VIS.length&&drawCallMode(K()); }));
 try{ $('cmBy').value=localStorage.getItem(BY_KEY)||''; $('cmAiAuto').checked=localStorage.getItem(AI_AUTO_KEY)!=='0'; }catch(e){}
 $('cmAiAuto').addEventListener('input',()=>{ try{ localStorage.setItem(AI_AUTO_KEY,$('cmAiAuto').checked?'1':'0'); }catch(e){} if(VIS.length) drawCallMode(K()); });
 document.addEventListener('keydown',e=>{
@@ -1989,12 +2014,14 @@ $('cmImpF').addEventListener('change',async e=>{ const f=e.target.files[0]; if(!
 // (only numbers are sent – no name, e-mail or phone). One customer at a time; the next one is fetched in the background.
 const AI_AUTO_KEY='suave.agencyCheck.aiAuto'; let AI_PENDING={}, AI_ERR='', AI_FAIL={};
 function aiOn(){ return $('cmAiAuto')?$('cmAiAuto').checked:true; }
-function aiHtml(u){ const P=policy(u), a=ADV[u.id], why=a&&a.why?a.why:P.whyAuto, watch=(a&&a.watch?[a.watch]:[]).concat(P.checks);
+function aiHtml(u,compact){ const P=policy(u), a=ADV[u.id], why=a&&a.why?a.why:P.whyAuto, watch=(a&&a.watch?[a.watch]:[]).concat(P.checks);
  const state=a?'<span class="aitag">✦ Claude</span>':AI_PENDING[u.id]?'<span class="hint">✦ Claude is writing…</span>':`<button type="button" class="prep" data-ask="${esc(u.id)}">✦ Ask Claude</button>${AI_FAIL[u.id]?` <span class="hint">${esc(AI_FAIL[u.id])} – policy text shown.</span>`:''}`;
- return `<div class="cm-ai" data-aibox="${esc(u.id)}"><div class="cm-ai-h"><b>Advice</b><span class="decision d-${P.dec}">${DEC_NAME[P.dec]}${P.deadline?' · by '+dstr(P.deadline):' · now'}</span>${state}</div>
- <dl class="plan"><dt>Why</dt><dd>${esc(why)}</dd>${P.offers.length?`<dt>Offer</dt><dd>${P.offers.map((o,i)=>`<div>${P.offers.length>1?`<b>${i+1}.</b> `:''}${esc(o)}</div>`).join('')}</dd>`:''}<dt>Do</dt><dd>${P.steps.map(([w,t])=>`<div>${w==='Today'||w==='Now'?'':`<b>${esc(w)}:</b> `}${esc(t)}</div>`).join('')}</dd><dt>Message</dt><dd class="say"><button type="button" data-copy="${esc(cmSay(u))}">Copy</button>${esc(cmSay(u))}</dd>${P.ifNo?`<dt>Not paid by ${esc(dstr(P.deadline))}</dt><dd>${esc(P.ifNo)}</dd>`:''}${watch.length?`<dt>Check</dt><dd class="chk">${watch.map(c=>`<span>${esc(c)}</span>`).join('')}</dd>`:''}</dl>
+ const offer=P.offers.length?`<dt>Offer</dt><dd>${P.offers.map((o,i)=>`<div>${P.offers.length>1?`<b>${i+1}.</b> `:''}${esc(o)}</div>`).join('')}</dd>`:'', doRows=`<dt>Do</dt><dd>${P.steps.map(([w,t])=>`<div>${w==='Today'||w==='Now'?'':`<b>${esc(w)}:</b> `}${esc(t)}</div>`).join('')}</dd>`, ifNo=P.ifNo?`<dt>Not paid by ${esc(dstr(P.deadline))}</dt><dd>${esc(P.ifNo)}</dd>`:'', chk=watch.length?`<dt>Check</dt><dd class="chk">${watch.map(c=>`<span>${esc(c)}</span>`).join('')}</dd>`:'';
+ const head=`<div class="cm-ai-h"><b>Advice</b>${compact?'':`<span class="decision d-${P.dec}">${DEC_NAME[P.dec]}${P.deadline?' · by '+dstr(P.deadline):' · now'}</span>`}${state}</div>`;
+ if(compact) return `<div class="cm-ai" data-aibox="${esc(u.id)}" data-compact="1">${head}<dl class="plan"><dt>Why</dt><dd>${esc(why)}</dd>${chk}</dl><details class="more"><summary>More advice: offer, steps${P.ifNo?', if not paid':''}</summary><dl class="plan">${offer}${doRows}${ifNo}</dl></details></div>`;
+ return `<div class="cm-ai" data-aibox="${esc(u.id)}">${head}<dl class="plan"><dt>Why</dt><dd>${esc(why)}</dd>${offer}${doRows}<dt>Message</dt><dd class="say"><button type="button" data-copy="${esc(cmSay(u))}">Copy</button>${esc(cmSay(u))}</dd>${ifNo}${chk}</dl>
  ${a?'<div class="src">Why, message and first check written by Claude from the numbers only · decision and offer from Suave policy</div>':''}</div>`; }
-function aiRefresh(u){ document.querySelectorAll(`[data-aibox="${CSS.escape(String(u.id))}"]`).forEach(b=>b.outerHTML=aiHtml(u)); const w=$('cmWa'); if(w&&w.dataset.id===String(u.id)) w.href=waLink(u,cmSay(u)); }
+function aiRefresh(u){ const id=CSS.escape(String(u.id)); document.querySelectorAll(`[data-aibox="${id}"]`).forEach(b=>b.outerHTML=aiHtml(u,b.dataset.compact==='1')); document.querySelectorAll(`[data-aisay="${id}"]`).forEach(b=>b.textContent=cmSay(u)); const w=$('cmWa'); if(w&&w.dataset.id===String(u.id)) w.href=waLink(u,cmSay(u)); }
 async function aiFor(u,force){
  if(!u||ADV[u.id]||AI_PENDING[u.id]||(AI_FAIL[u.id]&&!force)) return; if(!conn.key){ AI_FAIL[u.id]='Log in to get Claude’s advice'; aiRefresh(u); return; }
  AI_PENDING[u.id]=1; delete AI_FAIL[u.id]; aiRefresh(u);
@@ -2003,6 +2030,20 @@ async function aiFor(u,force){
  delete AI_PENDING[u.id]; aiRefresh(u); if(typeof drawCases==='function'&&ADV_ROW===String(u.id)) drawCases();
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-ask]'); if(!b) return; e.preventDefault(); aiFor(findU(b.dataset.ask),true); });
+// ---- "My day": steps for today, weekly and monthly ticks ----
+const DAY_STEPS=[['promises','Follow up broken promises','A missed promise needs a call the same day.'],['callback','Call-backs due','Customers who asked you to call back.'],['payday','Payday tomorrow','They have money tomorrow – the best moment to ask.'],['calls','Work the call list','Best first – the list gets shorter as you go.']];
+const CHK_KEY='suave.agencyCheck.ticks'; let CHK={}; try{ CHK=JSON.parse(localStorage.getItem(CHK_KEY)||'{}')||{}; }catch(e){ CHK={}; }
+function weekNo(){ const d=new Date(TODAY); d.setDate(d.getDate()+3-(d.getDay()+6)%7); const w1=new Date(d.getFullYear(),0,4); return d.getFullYear()+'-'+(1+Math.round(((d-w1)/864e5-3+(w1.getDay()+6)%7)/7)); }
+function stepLeft(k,src){ return cmQueue(k,src,true).length; }
+let CM_STEP='';
+document.addEventListener('change',e=>{ const c=e.target.closest('[data-chk]'); if(!c) return; if(c.checked) CHK[c.dataset.chk]=1; else delete CHK[c.dataset.chk]; try{ localStorage.setItem(CHK_KEY,JSON.stringify(CHK)); }catch(err){} drawGuide(K()); });
+document.addEventListener('click',e=>{ const s=e.target.closest('[data-step]'); if(!s) return; e.preventDefault(); CM_STEP=s.dataset.step; $('cmSrc').value=CM_STEP; CM_I=0; CM_PICK=''; CM_FOCUS=''; openTab('tools'); openSub('call','cmCard'); drawCallMode(K()); });
+function stepBanner(L){
+ const i=DAY_STEPS.findIndex(x=>x[0]===CM_STEP); if(i<0||$('cmSrc').value!==CM_STEP) return '';
+ if(L.length) return `<div class="stepbar"><b>Step ${i+2} of ${DAY_STEPS.length+1}</b> · ${DAY_STEPS[i][1]} · ${L.length} left<a href="#" data-go="start|tGuide">My day</a></div>`;
+ const k=K(), nx=DAY_STEPS.slice(i+1).find(x=>stepLeft(k,x[0]));
+ return `<div class="stepdone">✓ <b>${DAY_STEPS[i][1]}</b> done. ${nx?`<a href="#" class="btn btn-primary" data-step="${nx[0]}">Next: ${nx[1]} →</a>`:`That was the last step for today. <a href="#" class="btn btn-secondary" data-go="start|tGuide">Back to My day</a>`}</div>`;
+}
 function drawTools2(k){ drawQuad(k); drawPayday(k); negFill(); negShow(); drawDunning(k); drawSplit(k); drawFix(); drawPromises(); drawCallMode(k); drawGuide(k); }
 document.addEventListener('click',e=>{ const j=e.target.closest('[data-jump]'); if(!j) return; e.preventDefault(); const t=$(j.dataset.jump); if(t) t.closest('section').scrollIntoView({behavior:'smooth',block:'start'}); });
 // ---------- island filter ----------
