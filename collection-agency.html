@@ -419,18 +419,18 @@
     <button type="button" class="btn btn-primary" id="loginBtn" style="min-height:36px">Log in</button><span id="loginMsg" style="width:100%;font-size:13.5px"></span></div>
 
   <nav class="tabs" role="tablist">
-    <button class="tab" role="tab" data-tab="overview" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lbl">Overview</span></button>
-    <button class="tab" role="tab" data-tab="send" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg><span class="lbl">Send to agency</span> <span class="cnt hot" id="sendCnt">0</span></button>
-    <button class="tab" role="tab" data-tab="all" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 010 8M22 21c0-3-2-5-4-5.5"/></svg><span class="lbl">All users</span> <span class="cnt" id="allCnt">0</span></button>
-    <button class="tab" role="tab" data-tab="suspicious" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg><span class="lbl">Suspicious users</span> <span class="cnt" id="suspCnt">0</span></button>
-    <button class="tab" role="tab" data-tab="tools" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span class="lbl">Decision tools</span></button>
-    <button class="tab" role="tab" data-tab="setup" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span class="lbl">Setup &amp; logic</span></button>
+    <button class="tab" role="tab" data-tab="overview" title="What needs doing now: decision map, to-do list, Intercom" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lbl">Today</span></button>
+    <button class="tab" role="tab" data-tab="tools" title="Call customers one by one, the call list and the negotiation sheet" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8 9.9a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z"/></svg><span class="lbl">Call</span></button>
+    <button class="tab" role="tab" data-tab="send" title="Who to hand over to the agency, who comes next, budget and terms" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg><span class="lbl">Agency</span> <span class="cnt hot" id="sendCnt">0</span></button>
+    <button class="tab" role="tab" data-tab="all" title="Every customer with their decision, the advice per customer and suspicious payslips" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 010 8M22 21c0-3-2-5-4-5.5"/></svg><span class="lbl">Customers</span> <span class="cnt" id="allCnt">0</span></button>
+    <button class="tab" role="tab" data-tab="reports" title="Key findings, charts and the management report" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><span class="lbl">Reports</span></button>
+    <button class="tab" role="tab" data-tab="setup" title="Bookmarks, Intercom connection and how the logic works" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span class="lbl">Setup &amp; logic</span></button>
     <div class="island" role="group" aria-label="Island">
       <button type="button" data-isl="" aria-pressed="true">All islands</button><button type="button" data-isl="AW" aria-pressed="false">Aruba</button><button type="button" data-isl="CW" aria-pressed="false">Curaçao</button><button type="button" data-isl="SX" aria-pressed="false">St. Maarten</button>
     </div>
   </nav>
 
-  <!-- ================= OVERVIEW ================= -->
+  <!-- ================= TODAY ================= -->
   <div data-panel="overview">
     <div class="empty" id="noData">No list loaded yet. In Suave click <b>Agency Check → Read list → Copy for analysis</b>, then click the <b>update icon</b> (↻) above and choose <b>Paste new list</b>. First time? See <a href="#" data-goto="setup">Setup &amp; logic</a>.</div>
     <div id="overview" hidden>
@@ -450,27 +450,105 @@
         <div class="icb" id="icButtons"></div>
         <div class="status" id="icStatus" hidden></div>
       </section>
-      <div class="charts">
-        <div class="chart" id="chartA">
-          <h3>Principal + interest balance by days late</h3><p class="sub">Principal balance + interest balance (loan tape), stacked by what to do</p>
-          <div class="legend" id="legendA"></div>
-          <div id="svgA"></div>
-          <div class="viewtoggle"><a href="#" id="tglA">Show as table</a></div><div id="tblA" hidden></div>
-        </div>
-        <div class="chart" id="chartB">
-          <h3>When did late users last pay?</h3><p class="sub">Users 31+ days late, by days since their last payment</p>
-          <div id="svgB"></div>
-          <div class="viewtoggle"><a href="#" id="tglB">Show as table</a></div><div id="tblB" hidden></div>
-        </div>
+    </div>
+  </div>
+
+  <!-- ================= CALL ================= -->
+  <div data-panel="tools" hidden>
+    <div class="empty" id="toolsEmpty">No list loaded yet – load a list first (update icon ↻ → Paste new list).</div>
+    <div id="toolsBody" hidden>
+    <nav class="tsub" role="tablist" aria-label="Call">
+      <button type="button" data-sub="call">📞 Call mode <span class="cnt" id="tsCall"></span></button><button type="button" data-sub="today">Call list <span class="cnt" id="tsToday"></span></button><button type="button" data-sub="negotiate">Negotiation sheet</button>
+    </nav>
+    <section class="section" data-sub="call" hidden>
+      <h2 class="section-title">Call mode <span class="tag" id="cmProg"></span></h2>
+            <div class="tools"><select id="cmSrc" title="Queue"><option value="calls">Best to call first</option><optgroup label="Intercom"><option value="ic:wait">Waiting for our reply</option><option value="ic:replied">Replied in the last 7 days</option><option value="ic:silent">Messaged, never replied</option><option value="ic:paid">Card charged after the list</option><option value="ic:plan">Payment plan active</option></optgroup><option value="pipeline">Reach the agency within 30 days</option><optgroup label="Advice per customer (46+ days late)"><option value="dec:final">Advice: final notice</option><option value="dec:settle">Advice: offer settlement</option><option value="dec:plan">Advice: payment plan</option><option value="dec:keep">Advice: keep collecting</option><option value="dec:agency">Advice: send to agency (hand-over message)</option></optgroup></select><input id="cmFind" type="search" list="cmFindList" placeholder="Find a customer to call" style="flex:1;min-width:220px"><datalist id="cmFindList"></datalist></div><details class="opts"><summary>Options</summary><label class="hint"><input type="checkbox" id="cmAll"> Show customers already done today</label><label class="hint"><input type="checkbox" id="cmAiAuto" checked> ✦ Claude advice automatically</label></details>
+      <div id="cmCard"></div>
+      <div class="tgrid" id="cmStats" style="margin-top:14px"></div>
+    </section>
+    <section class="section" data-sub="today" hidden>
+      <h2 class="section-title">Call list <span class="tag" id="tCallTag">0 users</span></h2>
+      <p class="lead">Best first. <b>📞 Call now</b> dials straight away.</p><details class="how"><summary>How this works</summary><p>Customers 31+ days late that we keep chasing ourselves (internal and final-notice groups), ranked by how much a call is worth: expected internal recovery, extra weight when they are close to day <span class="kSend">70</span>, less when they paid in the last 7 days or have no phone. From Intercom: first when they are waiting for our reply, higher when they replied in the last 7 days, lower when Suave shows an active payment plan. <b>Ask</b> is the offer from the collections policy; <b>Accept from</b> is the lowest one-off settlement that still beats both the agency and chasing ourselves – any offer at or above it is a good deal.</p></details>
+      <div class="tools"><input id="tCallQ" type="search" placeholder="Search name, e-mail or phone" style="flex:1;min-width:180px"><select id="tCallN" title="How many"><option value="10">Top 10</option><option value="25" selected>Top 25</option><option value="50">Top 50</option><option value="9999">All</option></select><button type="button" class="btn btn-secondary" id="tCallCsv">Download call list (CSV)</button></div>
+      <div class="tw"><table class="d" id="tblCall"><thead></thead><tbody></tbody></table></div>
+    </section>
+    <section class="section" data-sub="today" hidden>
+      <h2 class="section-title">Split the work between collectors</h2>
+      <p class="lead">The call list shared out fairly between collectors.</p><details class="how"><summary>How this works</summary><p>The call list (tool 1) split so every collector gets about the same expected money, not only the same number of cases. Shows each collector's first 10; the CSV has everyone.</p></details>
+      <div class="tools"><label class="hint" for="tSplitN" style="margin:0">Collectors</label><input id="tSplitN" type="number" min="1" max="12" value="2" style="width:80px"><input id="tSplitNames" placeholder="Names, comma separated (optional)" style="flex:1;min-width:200px"><button type="button" class="btn btn-secondary" id="tSplitCsv">Download work lists (CSV)</button></div>
+      <div class="tgrid" id="tSplitSum"></div>
+      <div class="tw"><table class="d" id="tblSplit"><thead></thead><tbody></tbody></table></div>
+    </section>
+    <section class="section" data-sub="today" hidden>
+      <h2 class="section-title">Fix the data first <span class="tag">skip tracing</span></h2>
+      <p class="lead">Missing phone, card, payslip or salary – fix it on the next call.</p><details class="how"><summary>How this works</summary><p>Agencies first make sure they can reach and charge the customer. Customers 16+ days late with missing or broken contact, card or income data, biggest balance first.</p></details>
+      <div class="tgrid" id="tFixSum"></div>
+      <div class="tools"><select id="tFixF"><option value="">All problems</option><option value="phone">No phone</option><option value="email">No e-mail</option><option value="tape">Not in loan tape</option><option value="card">Card can't be charged</option><option value="slip">Payslip old / missing</option><option value="sal">Salary unknown</option></select><span class="sp"></span><button type="button" class="btn btn-secondary" id="tFixCsv">Download (CSV)</button></div>
+      <div class="tw"><table class="d" id="tblFix"><thead></thead><tbody></tbody></table></div>
+    </section>
+    <section class="section" data-sub="negotiate" hidden>
+      <h2 class="section-title">Negotiation sheet</h2>
+      <p class="lead">Everything for one call on one page – print it or save as PDF.</p><details class="how"><summary>How this works</summary><p>Before the call: an offer ladder (ask → plan → opening settlement → target → walk-away), which plans the customer can afford against their salary, and answers to the usual objections. Print it or save as PDF.</p></details>
+      <div class="tools"><input id="tNegQ" list="tNegList" placeholder="Type a customer name…" style="flex:1;min-width:220px"><datalist id="tNegList"></datalist></div>
+      <div id="tNegOut"></div>
+    </section>
+    </div>
+  </div>
+
+  <!-- ================= AGENCY ================= -->
+  <div data-panel="send" hidden>
+    <nav class="tsub vnav" data-vg="agency" aria-label="Views"><button type="button" data-v="now">Send now <span class="cnt hot" id="vSendCnt"></span></button><button type="button" data-v="near">70+ days, not sent <span class="cnt" id="vNearCnt"></span></button><button type="button" data-v="soon">Coming up – 30 days <span class="cnt" id="tsAgency"></span></button><button type="button" data-v="plan">Budget &amp; terms</button></nav>
+    <section class="section" data-vs="agency" data-v="now" hidden>
+      <h2 class="section-title">Send to the collection agency <span class="tag" id="sendTag">0 users</span></h2>
+      <p>Everyone who is <b>70+ days late</b> and meets <b>all</b> criteria below is added to this list automatically. Customers who are 70+ days late but miss a criterion are under <b>70+ days, not sent</b>, with the reason.</p>
+      <details class="how"><summary>The 4 criteria every customer on this list meets</summary><div class="crit" id="crit" style="margin-top:8px"></div></details>
+      <div class="tools"><span class="sp"></span><button type="button" class="btn btn-secondary" id="csvSend">Download list (CSV)</button></div>
+      <div class="tw"><table class="d" id="tblSend"><thead></thead><tbody></tbody></table></div>
+    </section>
+    <section class="section" data-vs="agency" data-v="near" hidden>
+      <h2 class="section-title">70+ days late, but not sent <span class="tag" id="nearTag">0 users</span></h2>
+      <p>These fail at least one criterion (red ✗). Keep chasing them internally; they move to <b>Send now</b> as soon as they meet every criterion.</p>
+      <div class="tw"><table class="d" id="tblNear"><thead></thead><tbody></tbody></table></div>
+    </section>
+    <section class="section" data-vs="agency" data-v="soon" hidden>
+      <h2 class="section-title">Coming up for the agency <span class="tag">next 30 days</span></h2>
+      <p class="lead">Not paying and close to day 70 – the last chance to save them.</p><details class="how"><summary>How this works</summary><p>Not paying, balance above the minimum, and the agency already beats handling it ourselves – these customers reach day <span class="kSend">70</span> soon and will move to the Send-to-agency list unless they pay. This is the last window to save them internally, and the fee budget to plan for.</p></details>
+      <div class="tgrid" id="tPipeK"></div>
+      <div class="tools"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tPipeCsv">Download (CSV)</button></div>
+      <div class="tw"><table class="d" id="tblPipe"><thead></thead><tbody></tbody></table></div>
+    </section>
+    <section class="section" data-vs="agency" data-v="plan" hidden>
+      <h2 class="section-title">Agency budget planner</h2>
+      <p class="lead">If agency fees are limited, send the cases where the agency gains the most.</p><details class="how"><summary>How this works</summary><p>If the agency fees we can pay this month are limited, send the cases where the agency gains the most over handling it ourselves first. Enter the budget; empty = send everyone on the list.</p></details>
+      <div class="tools"><label for="tBudget" class="hint" style="margin:0">Fee budget this month (Fl)</label><input id="tBudget" type="number" min="0" step="250" style="width:150px"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tBudgetCsv">Download selected (CSV)</button></div>
+      <div class="tgrid" id="tBudgetSum"></div>
+      <div class="hint" id="tBudgetNote" style="margin:-4px 0 10px"></div>
+      <div class="tw"><table class="d" id="tblBudget"><thead></thead><tbody></tbody></table></div>
+    </section>
+    <section class="section" data-vs="agency" data-v="plan" hidden>
+      <h2 class="section-title">What if the agency terms change?</h2>
+      <p class="lead">How many cases are worth sending for each recovery rate and fee.</p><details class="how"><summary>How this works</summary><p>For everyone <span class="kSend">70</span>+ days late who is not paying enough to keep internally: how many cases are worth sending, and the total gain over handling them ourselves, for each combination of agency recovery rate and fee per case. Use it when negotiating with the agency. The outlined cell is today's setting (Logic levers).</p></details>
+      <div id="tWhatIf" style="overflow:auto"></div>
+      <p class="hint" id="tWhatIfNote" style="margin-top:10px"></p>
+    </section>
+  </div>
+
+  <!-- ================= CUSTOMERS ================= -->
+  <div data-panel="all" hidden>
+    <nav class="tsub vnav" data-vg="cust" aria-label="Views"><button type="button" data-v="all">All customers</button><button type="button" data-v="adv">Advice per customer</button><button type="button" data-v="susp">Suspicious <span class="cnt" id="suspCnt">0</span></button></nav>
+    <section class="section" data-vs="cust" data-v="all" hidden>
+      <div class="tools">
+        <input id="q" placeholder="Search name, e-mail or phone" style="flex:1;min-width:180px">
+        <select id="fAct"><option value="">All actions</option></select>
+        <select id="fCard" title="Card"><option value="">All cards</option></select>
+        <select id="fCty" hidden><option value=""></option></select>
+        <button type="button" class="btn btn-secondary" id="csv">Download CSV</button>
       </div>
-      <section class="section" style="margin-top:16px">
-        <h2 class="section-title">Key findings <span class="tag" id="islTag">All islands</span> <span class="tag">Claude · 46+ days late</span></h2>
-        <div class="row-btns" style="margin-bottom:6px"><button type="button" class="btn btn-secondary" id="kfBtn">Refresh key findings</button><span class="hint" id="kfAiState"></span></div>
-        <ul class="insight" id="kfAiOut"></ul>
-        <ul class="insight" id="insights"></ul>
-      </section>
-      <section class="section">
-        <h2 class="section-title">Advice per customer <span class="tag">46+ days late</span> <span class="qm" tabindex="0" aria-label="About AI insights">?<span class="qtip"><b>Work it in Call mode</b> (Decision tools tab): one customer at a time with this advice, Claude's message and the call buttons. <b>How the advice works</b>: the page applies Suave's collections policy to every customer more than 45 days late – decision, offer (payment plan or settlement), legal step and deadline. The rules are under Logic levers on the Setup &amp; logic tab. Each card shows why, the offer, what to do today, the WhatsApp message to send (Copy button), what to do if there is no payment by the deadline, and what to check. <b>Team summary</b>: Claude's key findings for the whole list (only numbers are sent – no names, e-mails or phone numbers).</span></span></h2>
+      <div class="hint" id="count" style="margin-bottom:8px"></div>
+      <div class="tw"><table class="d" id="tbl"><thead></thead><tbody></tbody></table></div>
+    </section>
+      <section class="section" data-vs="cust" data-v="adv" hidden>
+        <h2 class="section-title">Advice per customer <span class="tag">46+ days late</span> <span class="qm" tabindex="0" aria-label="About AI insights">?<span class="qtip"><b>Work it in Call mode</b> (Call tab): one customer at a time with this advice, Claude's message and the call buttons. <b>How the advice works</b>: the page applies Suave's collections policy to every customer more than 45 days late – decision, offer (payment plan or settlement), legal step and deadline. The rules are under Logic levers on the Setup &amp; logic tab. Each card shows why, the offer, what to do today, the WhatsApp message to send (Copy button), what to do if there is no payment by the deadline, and what to check. <b>Team summary</b>: Claude's key findings for the whole list (only numbers are sent – no names, e-mails or phone numbers).</span></span></h2>
         <div class="row-btns"><button type="button" class="btn btn-primary" data-go="call|cmCard" data-src="dec:final">Work the advice in Call mode →</button><button type="button" class="btn btn-primary" id="aiCasesBtn">Get advice per case</button><button type="button" class="btn btn-secondary" id="aiBtn">Team summary</button><button type="button" class="btn btn-secondary" id="aiStop" hidden>Stop</button><button type="button" class="btn btn-secondary" id="aiExport" hidden>Export advice (Excel/CSV)</button><button type="button" class="btn btn-primary" id="sdwOpenAdmin" style="background:#ea5455;border-color:#ea5455" title="Open admin with Send-to-agency users (Poor/Average, no payment in 60+ days)">Send to deurwaarder in admin</button><button type="button" class="btn btn-secondary" id="sdwIdCheck" title="Check for every past-due user that the name on the account, the payslip and the ID match (read-only)">ID check</button><button type="button" class="btn btn-secondary" id="sdwId0Check" title="List only the past-due users whose ID nr on the payslip ends in 00 – a real ID nr never does (read-only, uses your admin login)">ID nr check (ends in 00)</button><span class="hint" id="aiState"></span></div>
         <div class="prog-wrap" id="aiProgWrap" hidden><div class="prog-bar" id="aiProg"></div></div>
         <div class="adv-tools" id="advTools" hidden>
@@ -490,43 +568,7 @@
         <div class="acc" id="sentBox" hidden style="margin-top:14px"><button type="button" class="acc-h" id="sentHead"></button><div id="sentList" hidden></div></div>
         <ul class="insight" id="aiOut" style="margin-top:12px"></ul>
       </section>
-    </div>
-  </div>
-
-  <!-- ================= SEND TO AGENCY ================= -->
-  <div data-panel="send" hidden>
-    <section class="section">
-      <h2 class="section-title">Send to the collection agency <span class="tag" id="sendTag">0 users</span></h2>
-      <p>Everyone who is <b>70+ days late</b> and meets <b>all</b> criteria below is added to this list automatically. Users who are 70+ days late but miss a criterion are shown underneath, with the reason.</p>
-      <details class="how"><summary>The 4 criteria every customer on this list meets</summary><div class="crit" id="crit" style="margin-top:8px"></div></details>
-      <div class="tools"><span class="sp"></span><button type="button" class="btn btn-secondary" id="csvSend">Download list (CSV)</button></div>
-      <div class="tw"><table class="d" id="tblSend"><thead></thead><tbody></tbody></table></div>
-    </section>
-    <section class="section">
-      <h2 class="section-title">70+ days late, but not sent <span class="tag" id="nearTag">0 users</span></h2>
-      <p>These fail at least one criterion (red ✗). Keep chasing them internally; they move to the list above as soon as they meet every criterion.</p>
-      <div class="tw"><table class="d" id="tblNear"><thead></thead><tbody></tbody></table></div>
-    </section>
-  </div>
-
-  <!-- ================= ALL USERS ================= -->
-  <div data-panel="all" hidden>
-    <section class="section">
-      <div class="tools">
-        <input id="q" placeholder="Search name, e-mail or phone" style="flex:1;min-width:180px">
-        <select id="fAct"><option value="">All actions</option></select>
-        <select id="fCard" title="Card"><option value="">All cards</option></select>
-        <select id="fCty" hidden><option value=""></option></select>
-        <button type="button" class="btn btn-secondary" id="csv">Download CSV</button>
-      </div>
-      <div class="hint" id="count" style="margin-bottom:8px"></div>
-      <div class="tw"><table class="d" id="tbl"><thead></thead><tbody></tbody></table></div>
-    </section>
-  </div>
-
-  <!-- ================= SUSPICIOUS USERS ================= -->
-  <div data-panel="suspicious" hidden>
-    <section class="section">
+    <section class="section" data-vs="cust" data-v="susp" hidden>
       <h2 class="section-title">Suspicious users <span class="tag">ID nr on payslip ends in 00</span></h2>
       <p class="hint" style="margin:0 0 10px">A real ID nr (birth date + 2 digits, e.g. 1978.05.28.01 or 78.05.28.01) never ends in 00. These past-due users have a payslip whose ID nr does – the payslip may be fake. This counts as a factor in the advice (lower chance to collect internally, higher agency score).</p>
       <div class="row-btns" style="margin-bottom:10px"><button type="button" class="btn btn-primary" id="suspRun">Run ID nr check</button><button type="button" class="btn btn-secondary" id="suspCsv">Download CSV</button><span class="hint" id="suspState"></span></div>
@@ -534,77 +576,40 @@
     </section>
   </div>
 
-  <!-- ================= DECISION TOOLS ================= -->
-  <div data-panel="tools" hidden>
-    <div class="empty" id="toolsEmpty">No list loaded yet – load a list first (update icon ↻ → Paste new list).</div>
-    <div id="toolsBody" hidden>
-    <nav class="tsub" role="tablist" aria-label="Decision tools">
-      <button type="button" data-sub="call">📞 Call mode <span class="cnt" id="tsCall"></span></button><button type="button" data-sub="today">Call list <span class="cnt" id="tsToday"></span></button><button type="button" data-sub="negotiate">Negotiate</button><button type="button" data-sub="agency">Agency <span class="cnt" id="tsAgency"></span></button><button type="button" data-sub="insights">Insights</button><button type="button" data-sub="reports">Reports</button>
-    </nav>
-    <section class="section" data-sub="call" hidden>
-      <h2 class="section-title">Call mode <span class="tag" id="cmProg"></span></h2>
-            <div class="tools"><select id="cmSrc" title="Queue"><option value="calls">Best to call first</option><optgroup label="Intercom"><option value="ic:wait">Waiting for our reply</option><option value="ic:replied">Replied in the last 7 days</option><option value="ic:silent">Messaged, never replied</option><option value="ic:paid">Card charged after the list</option><option value="ic:plan">Payment plan active</option></optgroup><option value="pipeline">Reach the agency within 30 days</option><optgroup label="Advice per customer (46+ days late)"><option value="dec:final">Advice: final notice</option><option value="dec:settle">Advice: offer settlement</option><option value="dec:plan">Advice: payment plan</option><option value="dec:keep">Advice: keep collecting</option><option value="dec:agency">Advice: send to agency (hand-over message)</option></optgroup></select><input id="cmFind" type="search" list="cmFindList" placeholder="Find a customer to call" style="flex:1;min-width:220px"><datalist id="cmFindList"></datalist></div><details class="opts"><summary>Options</summary><label class="hint"><input type="checkbox" id="cmAll"> Show customers already done today</label><label class="hint"><input type="checkbox" id="cmAiAuto" checked> ✦ Claude advice automatically</label></details>
-      <div id="cmCard"></div>
-      <div class="tgrid" id="cmStats" style="margin-top:14px"></div>
+  <!-- ================= REPORTS ================= -->
+  <div data-panel="reports" hidden>
+    <div class="empty" id="repEmpty">No list loaded yet – load a list first (update icon ↻ → Paste new list).</div>
+    <div id="repBody" hidden>
+      <section class="section" style="margin-top:16px">
+        <h2 class="section-title">Key findings <span class="tag" id="islTag">All islands</span> <span class="tag">Claude · 46+ days late</span></h2>
+        <div class="row-btns" style="margin-bottom:6px"><button type="button" class="btn btn-secondary" id="kfBtn">Refresh key findings</button><span class="hint" id="kfAiState"></span></div>
+        <ul class="insight" id="kfAiOut"></ul>
+        <ul class="insight" id="insights"></ul>
+      </section>
+      <div class="charts">
+        <div class="chart" id="chartA">
+          <h3>Principal + interest balance by days late</h3><p class="sub">Principal balance + interest balance (loan tape), stacked by what to do</p>
+          <div class="legend" id="legendA"></div>
+          <div id="svgA"></div>
+          <div class="viewtoggle"><a href="#" id="tglA">Show as table</a></div><div id="tblA" hidden></div>
+        </div>
+        <div class="chart" id="chartB">
+          <h3>When did late users last pay?</h3><p class="sub">Users 31+ days late, by days since their last payment</p>
+          <div id="svgB"></div>
+          <div class="viewtoggle"><a href="#" id="tglB">Show as table</a></div><div id="tblB" hidden></div>
+        </div>
+      </div>
+    <section class="section">
+      <h2 class="section-title">Where the money is</h2>
+      <p class="lead">The balance by payment history and days late.</p><details class="how"><summary>How this works</summary><p>Principal + interest balance by payment history and days late, with the share we expect to collect if we keep chasing. Large balances with a low expected share are where a settlement or the agency makes the biggest difference.</p></details>
+      <div id="tMatrix" style="overflow:auto"></div>
     </section>
-    <section class="section" data-sub="reports" hidden>
+    <section class="section">
       <h2 class="section-title">Reports</h2>
       <p class="lead">The weekly report for management, or the full Excel for the month.</p><details class="how"><summary>How this works</summary><p>One click for a management report of everything on this tab (key findings, agency list, pipeline, call list, segments, money matrix, agency terms, data to fix) for the island selected above. Print it or save it as PDF, download it as a web page to e-mail, or get the full Excel workbook with one sheet per tool.</p></details>
       <div class="tools"><button type="button" class="btn btn-primary" id="tRepPrint">Report – print / PDF</button><button type="button" class="btn btn-secondary" id="tRepHtml">Report – download (HTML)</button><button type="button" class="btn btn-secondary" id="tRepXlsx">Full workbook (Excel)</button>
         <label class="hint" style="margin:0"><input type="checkbox" id="tRepAnon"> Leave out names and phone numbers</label>
         <label class="hint" style="margin:0">Rows per list <select id="tRepTop"><option>10</option><option selected>25</option><option>50</option></select></label></div>
-    </section>
-    <section class="section" data-sub="today" hidden>
-      <h2 class="section-title">Call list <span class="tag" id="tCallTag">0 users</span></h2>
-      <p class="lead">Best first. <b>📞 Call now</b> dials straight away.</p><details class="how"><summary>How this works</summary><p>Customers 31+ days late that we keep chasing ourselves (internal and final-notice groups), ranked by how much a call is worth: expected internal recovery, extra weight when they are close to day <span class="kSend">70</span>, less when they paid in the last 7 days or have no phone. From Intercom: first when they are waiting for our reply, higher when they replied in the last 7 days, lower when Suave shows an active payment plan. <b>Ask</b> is the offer from the collections policy; <b>Accept from</b> is the lowest one-off settlement that still beats both the agency and chasing ourselves – any offer at or above it is a good deal.</p></details>
-      <div class="tools"><input id="tCallQ" type="search" placeholder="Search name, e-mail or phone" style="flex:1;min-width:180px"><select id="tCallN" title="How many"><option value="10">Top 10</option><option value="25" selected>Top 25</option><option value="50">Top 50</option><option value="9999">All</option></select><button type="button" class="btn btn-secondary" id="tCallCsv">Download call list (CSV)</button></div>
-      <div class="tw"><table class="d" id="tblCall"><thead></thead><tbody></tbody></table></div>
-    </section>
-    <section class="section" data-sub="agency" hidden>
-      <h2 class="section-title">Coming up for the agency <span class="tag">next 30 days</span></h2>
-      <p class="lead">Not paying and close to day 70 – the last chance to save them.</p><details class="how"><summary>How this works</summary><p>Not paying, balance above the minimum, and the agency already beats handling it ourselves – these customers reach day <span class="kSend">70</span> soon and will move to the Send-to-agency list unless they pay. This is the last window to save them internally, and the fee budget to plan for.</p></details>
-      <div class="tgrid" id="tPipeK"></div>
-      <div class="tools"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tPipeCsv">Download (CSV)</button></div>
-      <div class="tw"><table class="d" id="tblPipe"><thead></thead><tbody></tbody></table></div>
-    </section>
-    <section class="section" data-sub="agency" hidden>
-      <h2 class="section-title">Agency budget planner</h2>
-      <p class="lead">If agency fees are limited, send the cases where the agency gains the most.</p><details class="how"><summary>How this works</summary><p>If the agency fees we can pay this month are limited, send the cases where the agency gains the most over handling it ourselves first. Enter the budget; empty = send everyone on the list.</p></details>
-      <div class="tools"><label for="tBudget" class="hint" style="margin:0">Fee budget this month (Fl)</label><input id="tBudget" type="number" min="0" step="250" style="width:150px"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tBudgetCsv">Download selected (CSV)</button></div>
-      <div class="tgrid" id="tBudgetSum"></div>
-      <div class="hint" id="tBudgetNote" style="margin:-4px 0 10px"></div>
-      <div class="tw"><table class="d" id="tblBudget"><thead></thead><tbody></tbody></table></div>
-    </section>
-    <section class="section" data-sub="agency" hidden>
-      <h2 class="section-title">What if the agency terms change?</h2>
-      <p class="lead">How many cases are worth sending for each recovery rate and fee.</p><details class="how"><summary>How this works</summary><p>For everyone <span class="kSend">70</span>+ days late who is not paying enough to keep internally: how many cases are worth sending, and the total gain over handling them ourselves, for each combination of agency recovery rate and fee per case. Use it when negotiating with the agency. The outlined cell is today's setting (Logic levers).</p></details>
-      <div id="tWhatIf" style="overflow:auto"></div>
-      <p class="hint" id="tWhatIfNote" style="margin-top:10px"></p>
-    </section>
-    <section class="section" data-sub="insights" hidden>
-      <h2 class="section-title">Where the money is</h2>
-      <p class="lead">The balance by payment history and days late.</p><details class="how"><summary>How this works</summary><p>Principal + interest balance by payment history and days late, with the share we expect to collect if we keep chasing. Large balances with a low expected share are where a settlement or the agency makes the biggest difference.</p></details>
-      <div id="tMatrix" style="overflow:auto"></div>
-    </section>
-    <section class="section" data-sub="negotiate" hidden>
-      <h2 class="section-title">Negotiation sheet</h2>
-      <p class="lead">Everything for one call on one page – print it or save as PDF.</p><details class="how"><summary>How this works</summary><p>Before the call: an offer ladder (ask → plan → opening settlement → target → walk-away), which plans the customer can afford against their salary, and answers to the usual objections. Print it or save as PDF.</p></details>
-      <div class="tools"><input id="tNegQ" list="tNegList" placeholder="Type a customer name…" style="flex:1;min-width:220px"><datalist id="tNegList"></datalist></div>
-      <div id="tNegOut"></div>
-    </section>
-    <section class="section" data-sub="today" hidden>
-      <h2 class="section-title">Split the work between collectors</h2>
-      <p class="lead">The call list shared out fairly between collectors.</p><details class="how"><summary>How this works</summary><p>The call list (tool 1) split so every collector gets about the same expected money, not only the same number of cases. Shows each collector's first 10; the CSV has everyone.</p></details>
-      <div class="tools"><label class="hint" for="tSplitN" style="margin:0">Collectors</label><input id="tSplitN" type="number" min="1" max="12" value="2" style="width:80px"><input id="tSplitNames" placeholder="Names, comma separated (optional)" style="flex:1;min-width:200px"><button type="button" class="btn btn-secondary" id="tSplitCsv">Download work lists (CSV)</button></div>
-      <div class="tgrid" id="tSplitSum"></div>
-      <div class="tw"><table class="d" id="tblSplit"><thead></thead><tbody></tbody></table></div>
-    </section>
-    <section class="section" data-sub="today" hidden>
-      <h2 class="section-title">Fix the data first <span class="tag">skip tracing</span></h2>
-      <p class="lead">Missing phone, card, payslip or salary – fix it on the next call.</p><details class="how"><summary>How this works</summary><p>Agencies first make sure they can reach and charge the customer. Customers 16+ days late with missing or broken contact, card or income data, biggest balance first.</p></details>
-      <div class="tgrid" id="tFixSum"></div>
-      <div class="tools"><select id="tFixF"><option value="">All problems</option><option value="phone">No phone</option><option value="email">No e-mail</option><option value="tape">Not in loan tape</option><option value="card">Card can't be charged</option><option value="slip">Payslip old / missing</option><option value="sal">Salary unknown</option></select><span class="sp"></span><button type="button" class="btn btn-secondary" id="tFixCsv">Download (CSV)</button></div>
-      <div class="tw"><table class="d" id="tblFix"><thead></thead><tbody></tbody></table></div>
     </section>
     </div>
   </div>
@@ -638,13 +643,13 @@
     </section>
     <section class="section">
       <h2 class="section-title">3. Sending in Intercom <span class="tag">Once</span></h2>
-      <p>On the <a href="herinneringen.html">Reminders</a> page, drag <b>2 · Intercom Versturen</b> to your bookmarks bar (again, if you already had it). The buttons under <b>Send messages via Intercom</b> (Overview tab) open Intercom; click that bookmark there and sending starts by itself. The first time, Chrome asks to allow pasting – choose <b>Allow</b>.</p>
+      <p>On the <a href="herinneringen.html">Reminders</a> page, drag <b>2 · Intercom Versturen</b> to your bookmarks bar (again, if you already had it). The buttons under <b>Send messages via Intercom</b> (Today tab) open Intercom; click that bookmark there and sending starts by itself. The first time, Chrome asks to allow pasting – choose <b>Allow</b>.</p>
     </section>
     <section class="section">
       <h2 class="section-title">4. Deurwaarder bookmark <span class="tag">Once</span></h2>
       <p>Drag this button to the <b>bookmarks bar</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> shows the bar). Already have it? Delete the old one and drag it again after an update.</p>
       <p><a id="sdwBookmark2" class="btn btn-secondary" href="#" draggable="true" title="Drag me to your bookmarks bar" style="cursor:grab;border:2px dashed #ea5455;color:#ea5455">Suave → Deurwaarder</a></p>
-      <p><b>How to use it:</b> on the Overview tab, under <b>Advice per customer</b>, click <b>Send to deurwaarder in admin</b>. In the admin tab that opens, click the bookmark, choose the Curaçao office and click <b>Check users</b>. Review the table, tick who to send and click <b>Send ticked</b>. Nothing is sent before that.</p>
+      <p><b>How to use it:</b> on the Customers tab, under <b>Advice per customer</b>, click <b>Send to deurwaarder in admin</b>. In the admin tab that opens, click the bookmark, choose the Curaçao office and click <b>Check users</b>. Review the table, tick who to send and click <b>Send ticked</b>. Nothing is sent before that.</p>
       <p><b>ID check:</b> click <b>ID check</b> (next to that button). In the admin tab that opens, click the same bookmark, then <b>Start check</b>. For every past-due user it compares the name on the account, the latest payslip and the ID (Statement → Account overview) and shows the problems. It never sends or changes anything. Use <b>Only problems</b> and <b>Download Excel</b> (with links to each account, payslip and ID) to work through the list.</p>
     </section>
     <section class="section">
@@ -654,7 +659,7 @@
         <li>In Intercom: <b>Settings → Integrations → Developer Hub → New app</b> (internal), name it <i>Suave tools</i>. Under <b>Authentication</b> copy the <b>Access token</b>. Under <b>Permissions</b> tick <b>Read and list users and companies</b> and <b>Read conversations</b> (read-only is enough).</li>
         <li>In Cloudflare: <b>Workers &amp; Pages → suave-fraude → Settings → Variables and Secrets → Add</b>: type <b>Secret</b>, name <code>INTERCOM_TOKEN</code>, paste the token, <b>Deploy</b>.</li>
         <li>Paste the latest <code>fraude-worker.js</code> from GitHub into the worker and <b>Deploy</b> (it has the Intercom lookup).</li>
-        <li>Back here click <b>Refresh from Intercom</b> on the Overview tab. It refreshes by itself every time the page opens.</li>
+        <li>Back here click <b>Refresh from Intercom</b> on the Today tab. It refreshes by itself every time the page opens.</li>
       </ol>
       <p class="hint" id="icSetupState"></p>
     </section>
@@ -833,7 +838,14 @@ function openTab(t){
  try{ localStorage.setItem('suave.agencyCheck.tab',t); }catch(e){}
 }
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>openTab(b.dataset.tab)));
-document.addEventListener('click',e=>{ const g=e.target.closest('[data-goto]'); if(g){ e.preventDefault(); openTab(g.dataset.goto); } });
+document.addEventListener('click',e=>{ const g=e.target.closest('[data-goto]'); if(g){ e.preventDefault(); openTab(g.dataset.goto); if(g.dataset.view){ const [vg,v]=g.dataset.view.split(':'); openView(vg,v); } } });
+// views inside a tab (Agency, Customers): small switch bar, remembered per tab
+const VIEW_DEF={agency:'now',cust:'all'};
+function openView(grp,v){ const bs=[...document.querySelectorAll(`[data-vg="${grp}"] [data-v]`)]; if(!bs.some(b=>b.dataset.v===v)) v=VIEW_DEF[grp];
+ bs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v))); document.querySelectorAll(`section[data-vs="${grp}"]`).forEach(x=>x.hidden=x.dataset.v!==v);
+ try{ localStorage.setItem('suave.agencyCheck.view.'+grp,v); }catch(e){} }
+document.querySelectorAll('[data-vg]').forEach(nv=>{ const grp=nv.dataset.vg; nv.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>openView(grp,b.dataset.v)));
+ let v=VIEW_DEF[grp]; try{ v=localStorage.getItem('suave.agencyCheck.view.'+grp)||v; }catch(e){} openView(grp,v); });
 
 // ---------- levers ----------
 const L=[
@@ -1084,11 +1096,11 @@ function drawDecisionMap(k){
  const send=L.filter(u=>u.act===ACT.send), calls=L.filter(u=>u.grp!=='send'), callExp=calls.reduce((s,u)=>s+u.evI,0);
  const todo=[];
  if(wait.length) todo.push(`<li class="hot"><b class="n">${wait.length}</b>${wait.length===1?'customer is':'customers are'} waiting for our reply in Intercom – answer before anything else.<br><button type="button" class="go" data-go="call|cmCard" data-src="ic:wait">Answer them in Call mode →</button></li>`);
- if(send.length) todo.push(`<li><b class="n">${send.length}</b>to hand over to the agency – ${fl(send.reduce((s,u)=>s+u.tb,0))} balance, ${fl(send.reduce((s,u)=>s+Math.max(0,u.evA),0))} expected back.<br><button type="button" class="go" data-goto="send">Open the hand-over list →</button></li>`);
+ if(send.length) todo.push(`<li><b class="n">${send.length}</b>to hand over to the agency – ${fl(send.reduce((s,u)=>s+u.tb,0))} balance, ${fl(send.reduce((s,u)=>s+Math.max(0,u.evA),0))} expected back.<br><button type="button" class="go" data-goto="send" data-view="agency:now">Open the hand-over list →</button></li>`);
  if(calls.length) todo.push(`<li><b class="n">${calls.length}</b>to call ourselves – ${fl(callExp)} expected if we keep chasing.<br><button type="button" class="go" data-go="call|cmCard" data-src="calls">Start calling →</button></li>`);
  if(low.length) todo.push(`<li><b class="n">${low.length}</b>agency / final-notice decisions with <b>low confidence</b> – check the missing data first (shown in each scorecard).<br><button type="button" class="go" data-lowconf="1">Show them →</button></li>`);
  $('dmTodo').innerHTML=todo.join('')||'<li class="done">Nothing urgent – all clear.</li>';
- const lc=document.querySelector('[data-lowconf]'); if(lc) lc.onclick=()=>{ window.__conf='Low'; $('fAct').value=''; window.__grp=''; openTab('all'); drawTable(); };
+ const lc=document.querySelector('[data-lowconf]'); if(lc) lc.onclick=()=>{ window.__conf='Low'; $('fAct').value=''; window.__grp=''; openTab('all'); openView('cust','all'); drawTable(); };
  // chart
  const W=720,H=440,ml=44,mr=14,mt=14,mb=40,iw=W-ml-mr,ih=H-mt-mb, X=v=>ml+v/100*iw, Y=v=>mt+ih-v/100*ih;
  const maxTb=Math.max(1,...L.map(u=>u.tb)), R=u=>3+11*Math.sqrt(u.tb/maxTb);
@@ -1125,7 +1137,7 @@ function render(){
  $('sendCnt').textContent=send.length; $('allCnt').textContent=VIS.length;
  const kpiOrder=['send','final','internal'], kpiTab={send:'send',final:'all',internal:'all'}, kpiSub={send:`70+ days late, all criteria met`,final:`31–${k.send-1} days, agency better than internal`,internal:'reminders, still paying, better internally'};
  $('kpis').innerHTML=kpiOrder.map(g=>`<button class="kpi" style="--c:${GCOL[g]}" data-g="${g}"><div class="ic"><i></i></div><span class="l">${GNAME[g]}</span><div class="v">${G[g].n}</div><div class="s">${fl(G[g].p)} principal + interest balance · ${kpiSub[g]}</div></button>`).join('');
- document.querySelectorAll('.kpi').forEach(b=>b.onclick=()=>{ const g=b.dataset.g; if(g==='send'){openTab('send');return;} $('fAct').value=''; window.__grp=g; openTab('all'); drawTable(); });
+ document.querySelectorAll('.kpi').forEach(b=>b.onclick=()=>{ const g=b.dataset.g; if(g==='send'){openTab('send');openView('agency','now');return;} $('fAct').value=''; window.__grp=g; openTab('all'); openView('cust','all'); drawTable(); });
  if(has){ chartA(k); chartB(k); drawDecisionMap(k); }
  // findings
  const late=VIS.filter(u=>u.dpd>30), late30=late.filter(u=>u.ds<=30).length;
@@ -1140,6 +1152,7 @@ function render(){
  // criteria cards
  $('crit').innerHTML=[[`${k.send}+ days late`,'on the past due list'],[`≥ ${fl(k.min)} principal + interest balance`,'loan tape'],[`Stopped paying`,`in the last ${k.recent} days less than ${k.pay30}% of an installment paid, and in the last ${k.grace} days less than ${k.pay90}% of 3 installments`],['Not better internally',`we expect to collect more via the agency (after its ${fl(k.cost)} fee) than by handling it ourselves`]].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
  $('sendTag').textContent=`${n(send.length,'user')} · ${fl(G.send.p)}`; $('nearTag').textContent=n(near.length,'user');
+ $('vSendCnt').textContent=send.length||''; $('vNearCnt').textContent=near.length||''; $('repEmpty').hidden=has; $('repBody').hidden=!has;
  $('islTag').textContent={'':'All islands',AW:'Aruba',CW:'Curaçao',SX:'St. Maarten'}[island()]||'All islands';
  drawIc(); drawIcLive(); setTimeout(icAuto,300); drawAccuracy(k); loadAiStore(); showAi(); drawCases(); showKf(); autoKf();
  drawCrit('tblSend',send); drawCrit('tblNear',near.sort(byPastDue));
@@ -1787,7 +1800,7 @@ function drawIcLive(msg){
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-icload]'); if(b){ e.preventDefault(); IC_TRIED=false; icLoad(true); return; }
  const q=e.target.closest('[data-icq]'); if(q){ e.preventDefault(); $('cmSrc').value=q.dataset.icq; CM_I=0; CM_FOCUS=''; openTab('tools'); openSub('call','cmCard'); drawCallMode(K()); } });
-// ---------- decision tools (tab "Decision tools") ----------
+// ---------- call tools (tab "Call") ----------
 // Everything here uses the numbers already worked out per customer in evaluate() (loan tape balance, chance to pay,
 // expected internal / agency recovery) – nothing new is read from Suave.
 const T_HIST=['Good','Average','Weak','Poor'];
@@ -2030,7 +2043,7 @@ $('tRepXlsx').onclick=()=>{
  add('Fix data',[['ID','Name','Days late','Balance','Issues','What to do']].concat(R.fixAll.sort((a,b)=>b.tb-a.tb).map(u=>[u.id,nm(u),u.dpd,r0(u.tb),u.fix.map(x=>x[1]).join('; '),u.fix.map(x=>x[2]).join('; ')])));
  XLSX.writeFile(wb,'collections-report-'+(island()||'all')+'-'+new Date().toISOString().slice(0,10)+'.xlsx');
 };
-// ---------- organisation of the Decision tools tab: sub-tabs, "Start here" routines, Prepare call ----------
+// ---------- organisation of the Call tab: sub-tabs, "Start here" routines, Prepare call ----------
 const TS_KEY='suave.agencyCheck.toolsSub';
 function openSub(sub,target){
  document.querySelectorAll('.tsub [data-sub]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sub===sub)));
@@ -2047,7 +2060,7 @@ function drawGuide(k){
  const pipe7=pipeline(k).filter(u=>u.toAg<=7), calls=callList(k);
  $('tsCall').textContent=VIS.length?cmQueue(k,'calls',true).length:''; $('tsToday').textContent=calls.length; $('tsAgency').textContent=pipe7.length||''; $('tsAgency').classList.toggle('hot',pipe7.length>0);
 }
-try{ const v=localStorage.getItem(TS_KEY); openSub(['call','today','negotiate','agency','insights','reports'].includes(v)?v:'call'); }catch(e){ openSub('call'); }
+try{ const v=localStorage.getItem(TS_KEY); openSub(['call','today','negotiate'].includes(v)?v:'call'); }catch(e){ openSub('call'); }
 // ---------- Call mode, promises and call log ----------
 // Outcomes are kept in this browser (the Suave tools server only stores the list itself); share them with Export / Import.
 const LOG_KEY='suave.agencyCheck.callLog.v1', BY_KEY='suave.agencyCheck.collector';
