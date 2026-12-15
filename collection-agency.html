@@ -256,6 +256,24 @@
   .neg-h{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:10px; }
   .ladder{ margin:0; padding-left:20px; line-height:1.8; color:var(--ink-soft); }
   @media (max-width:640px){ .qgrid{ grid-template-columns:1fr; } }
+  .tsub{ display:flex; flex-wrap:wrap; gap:6px; margin:0 0 1.5rem; padding:6px; background:#fff; border-radius:.5rem; box-shadow:0 4px 25px 0 rgba(0,0,0,.1); }
+  .tsub button{ border:0; background:none; font:inherit; font-family:"Montserrat",sans-serif; font-size:14px; font-weight:600; color:#626262; padding:9px 16px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+  .tsub button:hover{ color:#347AF0; }
+  .tsub button[aria-pressed="true"]{ background:#EEF4FE; color:#347AF0; }
+  .tsub .cnt{ min-width:20px; padding:0 6px; border-radius:99px; font-size:11.5px; background:rgba(52,122,240,.12); color:#347AF0; }
+  .tsub .cnt:empty{ display:none; } .tsub .cnt.hot{ background:#EA5455; color:#fff; }
+  .routine{ display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
+  .rblock{ background:#F8F8F8; border-radius:10px; padding:14px 16px; }
+  .rblock h3{ margin:0 0 8px; font-size:15.5px; display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .rblock h3 span{ font-size:12px; font-weight:500; color:var(--ink-soft); }
+  .rblock ol{ margin:0; padding-left:20px; }
+  .rblock li{ padding:8px 0; border-top:1px solid #E8E8E8; } .rblock li:first-child{ border-top:0; }
+  .rs-t{ display:flex; justify-content:space-between; gap:8px; align-items:baseline; } .rs-t b{ font-size:14px; }
+  .rs-n{ font-size:12px; font-weight:700; color:#347AF0; background:#EEF4FE; border-radius:99px; padding:1px 8px; white-space:nowrap; }
+  .rs-d{ font-size:12.5px; color:var(--ink-soft); line-height:1.45; margin:2px 0 4px; }
+  .rs-go{ font-size:12.5px; font-weight:600; color:#347AF0; text-decoration:none; }
+  .prep{ margin-top:4px; border:1px solid #347AF0; background:#fff; color:#347AF0; border-radius:99px; font:inherit; font-size:11.5px; font-weight:600; padding:2px 10px; cursor:pointer; }
+  .prep:hover{ background:#EEF4FE; }
 </style>
 </head>
 <body data-tool="collection-agency">
@@ -397,82 +415,89 @@
   <div data-panel="tools" hidden>
     <div class="empty" id="toolsEmpty">No list loaded yet – load a list first (update icon ↻ → Paste new list).</div>
     <div id="toolsBody" hidden>
-    <nav class="ttoc"><b>Jump to:</b> <a href="#" data-jump="tblCall">Who to call</a><a href="#" data-jump="tPipeK">Coming up for agency</a><a href="#" data-jump="tBudget">Budget planner</a><a href="#" data-jump="tWhatIf">Agency terms</a><a href="#" data-jump="tMatrix">Where the money is</a><a href="#" data-jump="tQuad">Can pay / will pay</a><a href="#" data-jump="tPaySvg">Payday timing</a><a href="#" data-jump="tNegQ">Negotiation sheet</a><a href="#" data-jump="tDun">Contact calendar</a><a href="#" data-jump="tSplitN">Split the work</a><a href="#" data-jump="tFixF">Fix the data first</a></nav>
-    <section class="section">
+    <nav class="tsub" role="tablist" aria-label="Decision tools">
+      <button type="button" data-sub="start">Start here</button><button type="button" data-sub="today">Today <span class="cnt" id="tsToday"></span></button><button type="button" data-sub="negotiate">Negotiate</button><button type="button" data-sub="agency">Agency <span class="cnt" id="tsAgency"></span></button><button type="button" data-sub="insights">Insights</button><button type="button" data-sub="reports">Reports</button>
+    </nav>
+    <section class="section" data-sub="start" hidden>
+      <h2 class="section-title">How to use the decision tools</h2>
+      <p>Work through these routines. Each step shows how many customers it is about right now; click <b>Open</b> to go straight to the tool. On any list, <b>Prepare call</b> opens the negotiation sheet for that customer.</p>
+      <div class="routine" id="tGuide"></div>
+    </section>
+    <section class="section" data-sub="reports" hidden>
       <h2 class="section-title">Reports</h2>
       <p>One click for a management report of everything on this tab (key findings, agency list, pipeline, call list, segments, money matrix, agency terms, calendar, data to fix) for the island selected above. Print it or save it as PDF, download it as a web page to e-mail, or get the full Excel workbook with one sheet per tool.</p>
       <div class="tools"><button type="button" class="btn btn-primary" id="tRepPrint">Report – print / PDF</button><button type="button" class="btn btn-secondary" id="tRepHtml">Report – download (HTML)</button><button type="button" class="btn btn-secondary" id="tRepXlsx">Full workbook (Excel)</button>
         <label class="hint" style="margin:0"><input type="checkbox" id="tRepAnon"> Leave out names and phone numbers</label>
         <label class="hint" style="margin:0">Rows per list <select id="tRepTop"><option>10</option><option selected>25</option><option>50</option></select></label></div>
     </section>
-    <section class="section">
-      <h2 class="section-title">1. Who to call today <span class="tag" id="tCallTag">0 users</span></h2>
+    <section class="section" data-sub="today" hidden>
+      <h2 class="section-title">Who to call today <span class="tag" id="tCallTag">0 users</span></h2>
       <p>Customers 31+ days late that we keep chasing ourselves (internal and final-notice groups), ranked by how much a call is worth: expected internal recovery, extra weight when they are close to day <span class="kSend">70</span>, less when they paid in the last 7 days or have no phone. <b>Ask</b> is the offer from the collections policy; <b>Accept from</b> is the lowest one-off settlement that still beats both the agency and chasing ourselves – any offer at or above it is a good deal.</p>
       <div class="tools"><input id="tCallQ" type="search" placeholder="Search name, e-mail or phone" style="flex:1;min-width:180px"><select id="tCallN" title="How many"><option value="10">Top 10</option><option value="25" selected>Top 25</option><option value="50">Top 50</option><option value="9999">All</option></select><button type="button" class="btn btn-secondary" id="tCallCsv">Download call list (CSV)</button></div>
       <div class="tw"><table class="d" id="tblCall"><thead></thead><tbody></tbody></table></div>
     </section>
-    <section class="section">
-      <h2 class="section-title">2. Coming up for the agency <span class="tag">next 30 days</span></h2>
+    <section class="section" data-sub="agency" hidden>
+      <h2 class="section-title">Coming up for the agency <span class="tag">next 30 days</span></h2>
       <p>Not paying, balance above the minimum, and the agency already beats handling it ourselves – these customers reach day <span class="kSend">70</span> soon and will move to the Send-to-agency list unless they pay. This is the last window to save them internally, and the fee budget to plan for.</p>
       <div class="tgrid" id="tPipeK"></div>
       <div class="tools"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tPipeCsv">Download (CSV)</button></div>
       <div class="tw"><table class="d" id="tblPipe"><thead></thead><tbody></tbody></table></div>
     </section>
-    <section class="section">
-      <h2 class="section-title">3. Agency budget planner</h2>
+    <section class="section" data-sub="agency" hidden>
+      <h2 class="section-title">Agency budget planner</h2>
       <p>If the agency fees we can pay this month are limited, send the cases where the agency gains the most over handling it ourselves first. Enter the budget; empty = send everyone on the list.</p>
       <div class="tools"><label for="tBudget" class="hint" style="margin:0">Fee budget this month (Fl)</label><input id="tBudget" type="number" min="0" step="250" style="width:150px"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tBudgetCsv">Download selected (CSV)</button></div>
       <div class="tgrid" id="tBudgetSum"></div>
       <div class="hint" id="tBudgetNote" style="margin:-4px 0 10px"></div>
       <div class="tw"><table class="d" id="tblBudget"><thead></thead><tbody></tbody></table></div>
     </section>
-    <section class="section">
-      <h2 class="section-title">4. What if the agency terms change?</h2>
+    <section class="section" data-sub="agency" hidden>
+      <h2 class="section-title">What if the agency terms change?</h2>
       <p>For everyone <span class="kSend">70</span>+ days late who is not paying enough to keep internally: how many cases are worth sending, and the total gain over handling them ourselves, for each combination of agency recovery rate and fee per case. Use it when negotiating with the agency. The outlined cell is today's setting (Logic levers).</p>
       <div id="tWhatIf" style="overflow:auto"></div>
       <p class="hint" id="tWhatIfNote" style="margin-top:10px"></p>
     </section>
-    <section class="section">
-      <h2 class="section-title">5. Where the money is</h2>
+    <section class="section" data-sub="insights" hidden>
+      <h2 class="section-title">Where the money is</h2>
       <p>Principal + interest balance by payment history and days late, with the share we expect to collect if we keep chasing. Large balances with a low expected share are where a settlement or the agency makes the biggest difference.</p>
       <div id="tMatrix" style="overflow:auto"></div>
     </section>
-    <section class="section">
-      <h2 class="section-title">6. Can pay / will pay <span class="tag">31+ days late</span></h2>
+    <section class="section" data-sub="insights" hidden>
+      <h2 class="section-title">Can pay / will pay <span class="tag">31+ days late</span></h2>
       <p>Collection agencies don't treat every late customer the same. They split them on <b>ability</b> to pay (income vs installment, employer, recent payslip, card, recent payments) and <b>willingness</b> to pay (payment history) and give each box its own treatment. Click a box to see who is in it. Hover the "Able" score to see why.</p>
       <div id="tQuad"></div>
       <div id="tQuadList" hidden style="margin-top:12px"><div class="tw"><table class="d" id="tblQuad"><thead></thead><tbody></tbody></table></div></div>
       <div class="tools" style="margin-top:10px"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tQuadCsv">Download all boxes (CSV)</button></div>
     </section>
-    <section class="section">
-      <h2 class="section-title">7. Payday timing</h2>
+    <section class="section" data-sub="today" hidden>
+      <h2 class="section-title">Payday timing – who to contact before payday</h2>
       <p>A call right before payday works much better than one after the money is spent. The chart shows on which day of the month customers paid last; the list shows late customers whose usual pay day is in the next 3 days, with the day to contact them.</p>
       <div class="chart" style="padding:12px"><div id="tPaySvg"></div></div>
       <p class="hint" id="tPayNote" style="margin:8px 0 12px"></p>
       <div class="tools"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tPayCsv">Download (CSV)</button></div>
       <div class="tw"><table class="d" id="tblPay"><thead></thead><tbody></tbody></table></div>
     </section>
-    <section class="section">
-      <h2 class="section-title">8. Negotiation sheet</h2>
+    <section class="section" data-sub="negotiate" hidden>
+      <h2 class="section-title">Negotiation sheet</h2>
       <p>Before the call: an offer ladder (ask → plan → opening settlement → target → walk-away), which plans the customer can afford against their salary, and answers to the usual objections. Print it or save as PDF.</p>
       <div class="tools"><input id="tNegQ" list="tNegList" placeholder="Type a customer name…" style="flex:1;min-width:220px"><datalist id="tNegList"></datalist></div>
       <div id="tNegOut"></div>
     </section>
-    <section class="section">
-      <h2 class="section-title">9. Contact calendar <span class="tag">next 14 days</span></h2>
+    <section class="section" data-sub="insights" hidden>
+      <h2 class="section-title">Contact calendar <span class="tag">next 14 days</span></h2>
       <p>The steps of the collection ladder (days late) and how many customers reach each step on each day if they don't pay – so you can see busy days coming and plan who works when. Customers who are still paying are left out; the agency step only counts customers where the agency gains.</p>
       <div id="tDun" style="overflow:auto"></div>
       <div class="tools" style="margin-top:10px"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tDunCsv">Download all steps (CSV)</button></div>
     </section>
-    <section class="section">
-      <h2 class="section-title">10. Split the work between collectors</h2>
+    <section class="section" data-sub="today" hidden>
+      <h2 class="section-title">Split the work between collectors</h2>
       <p>The call list (tool 1) split so every collector gets about the same expected money, not only the same number of cases. Shows each collector's first 10; the CSV has everyone.</p>
       <div class="tools"><label class="hint" for="tSplitN" style="margin:0">Collectors</label><input id="tSplitN" type="number" min="1" max="12" value="2" style="width:80px"><input id="tSplitNames" placeholder="Names, comma separated (optional)" style="flex:1;min-width:200px"><button type="button" class="btn btn-secondary" id="tSplitCsv">Download work lists (CSV)</button></div>
       <div class="tgrid" id="tSplitSum"></div>
       <div class="tw"><table class="d" id="tblSplit"><thead></thead><tbody></tbody></table></div>
     </section>
-    <section class="section">
-      <h2 class="section-title">11. Fix the data first <span class="tag">skip tracing</span></h2>
+    <section class="section" data-sub="today" hidden>
+      <h2 class="section-title">Fix the data first <span class="tag">skip tracing</span></h2>
       <p>Agencies first make sure they can reach and charge the customer. Customers 16+ days late with missing or broken contact, card or income data, biggest balance first.</p>
       <div class="tgrid" id="tFixSum"></div>
       <div class="tools"><select id="tFixF"><option value="">All problems</option><option value="phone">No phone</option><option value="email">No e-mail</option><option value="tape">Not in loan tape</option><option value="card">Card can't be charged</option><option value="slip">Payslip old / missing</option><option value="sal">Salary unknown</option></select><span class="sp"></span><button type="button" class="btn btn-secondary" id="tFixCsv">Download (CSV)</button></div>
@@ -1481,7 +1506,7 @@ async function copyIc(k){
 const T_HIST=['Good','Average','Weak','Poor'];
 // Lowest one-off settlement that beats both the agency (after fee and waiting) and chasing ourselves.
 function settleFloor(u){ return Math.min(u.tb, Math.max(0, Math.ceil(Math.max(u.evA,u.evI,0)/10)*10)); }
-function contactCell(u){ const d=digits(u.phone); return d?`<a href="tel:+${d}">+${d}</a><div class="sub2"><a href="https://wa.me/${d}" target="_blank" rel="noopener">WhatsApp</a></div>`:'<span class="no">no phone</span>'; }
+function contactCell(u){ const d=digits(u.phone); return (d?`<a href="tel:+${d}">+${d}</a><div class="sub2"><a href="https://wa.me/${d}" target="_blank" rel="noopener">WhatsApp</a></div>`:'<span class="no">no phone</span>')+`<div><button type="button" class="prep" data-prep="${esc(u.id)}">Prepare call</button></div>`; }
 function tStat(v,l){ return `<div class="tstat"><b>${v}</b>${l}</div>`; }
 function lastShort(u){ return u.ds===99999?'never paid':u.ds===0?'paid today':`paid ${u.ds} days ago`; }
 function drawTools(){
@@ -1517,7 +1542,7 @@ function drawPipeline(k){
  $('tPipeK').innerHTML=B.map(([l,a,b])=>{ const us=L.filter(u=>u.toAg>=a&&u.toAg<=b); return tStat(n(us.length,'user'),`${l}<br>${fl(us.reduce((s,u)=>s+u.tb,0))} balance · fees ${fl(us.length*k.cost)}`); }).join('')+
   tStat(fl(L.reduce((s,u)=>s+u.evI,0)),`still expected if we save them internally (vs ${fl(L.reduce((s,u)=>s+Math.max(0,u.evA),0))} via the agency)`);
  $('tblPipe').tHead.innerHTML='<tr><th>Customer</th><th class="r">Days late</th><th>Reaches day '+k.send+'</th><th class="r">Balance</th><th>Last payment</th><th>Last chance offer</th></tr>';
- $('tblPipe').tBodies[0].innerHTML=L.length?L.map(u=>`<tr><td data-l="Customer">${nameCell(u)}${histTag(u)}</td><td class="n" data-l="Days late"><b>${u.dpd}</b></td><td data-l="Reaches day ${k.send}"><b>${dstr(addDays(u.toAg))}</b><div class="sub2">in ${n(u.toAg,'day')}</div></td><td class="n" data-l="Balance"><b>${fl(u.tb)}</b><div class="sub2">past due ${fl(u.pd)}</div></td><td data-l="Last payment">${lastCell(u)}</td><td data-l="Offer">${esc(offerShort(policy(u)))}<div class="sub2">lowest acceptable one-off: ${fl(settleFloor(u))}</div></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Nobody reaches the agency in the next 30 days.</td></tr>';
+ $('tblPipe').tBodies[0].innerHTML=L.length?L.map(u=>`<tr><td data-l="Customer">${nameCell(u)}${histTag(u)}</td><td class="n" data-l="Days late"><b>${u.dpd}</b></td><td data-l="Reaches day ${k.send}"><b>${dstr(addDays(u.toAg))}</b><div class="sub2">in ${n(u.toAg,'day')}</div></td><td class="n" data-l="Balance"><b>${fl(u.tb)}</b><div class="sub2">past due ${fl(u.pd)}</div></td><td data-l="Last payment">${lastCell(u)}</td><td data-l="Offer">${esc(offerShort(policy(u)))}<div class="sub2">lowest acceptable one-off: ${fl(settleFloor(u))}</div><button type="button" class="prep" data-prep="${esc(u.id)}">Prepare call</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Nobody reaches the agency in the next 30 days.</td></tr>';
 }
 $('tPipeCsv').onclick=()=>{ const k=K(); csvDownload('coming-up-for-agency',['ID','Name','Island','Phone','Days late','Reaches agency day on','Days until','Principal + interest balance','Past due','Last payment','Expected internal','Expected agency','Offer','Accept settlement from'],
  pipeline(k).map(u=>[u.id,u.name,u.cty,u.phone||'',u.dpd,addDays(u.toAg).toISOString().slice(0,10),u.toAg,u.tb.toFixed(2),u.pd.toFixed(2),u.lastShow,u.evI.toFixed(0),u.evA.toFixed(0),offerShort(policy(u)),settleFloor(u)])); };
@@ -1668,7 +1693,7 @@ function drawSplit(k){ const A=splitWork(k);
  $('tblSplit').tHead.innerHTML='<tr><th>Collector</th><th>#</th><th>Customer</th><th class="r">Days late</th><th class="r">Past due</th><th>Ask</th><th>Contact</th></tr>';
  $('tblSplit').tBodies[0].innerHTML=A.map(a=>a.L.slice(0,10).map((u,i)=>`<tr><td data-l="Collector">${i?'':`<b>${esc(a.name)}</b>`}</td><td data-l="#"><span class="rank">${i+1}</span></td><td data-l="Customer">${nameCell(u)}</td><td class="n" data-l="Days late"><b>${u.dpd}</b></td><td class="n" data-l="Past due">${fl(u.pd)}</td><td data-l="Ask">${esc(offerShort(policy(u)))}</td><td data-l="Contact">${contactCell(u)}</td></tr>`).join('')).join('');
 }
-['tSplitN','tSplitNames'].forEach(id=>$(id).addEventListener('input',()=>VIS.length&&drawSplit(K())));
+['tSplitN','tSplitNames'].forEach(id=>$(id).addEventListener('input',()=>{ if(VIS.length){ drawSplit(K()); drawGuide(K()); } }));
 $('tSplitCsv').onclick=()=>csvDownload('work-split',['Collector','Order','ID','Name','Island','Phone','E-mail','Days late','Past due','Principal + interest balance','Expected internal','Ask','Accept settlement from'],splitWork(K()).flatMap(a=>a.L.map((u,i)=>[a.name,i+1,u.id,u.name,u.cty,u.phone||'',u.email||'',u.dpd,u.pd.toFixed(2),u.tb.toFixed(2),u.evI.toFixed(0),offerShort(policy(u)),settleFloor(u)])));
 // 11. Fix the data first (skip tracing) – agencies first make sure they can reach the customer and charge them.
 const FIXT={phone:'No phone',email:'No e-mail',tape:'Not in loan tape',card:'Card can’t be charged',slip:'Payslip old / missing',sal:'Salary unknown'};
@@ -1757,7 +1782,47 @@ $('tRepXlsx').onclick=()=>{
  add('Fix data',[['ID','Name','Days late','Balance','Issues','What to do']].concat(R.fixAll.sort((a,b)=>b.tb-a.tb).map(u=>[u.id,nm(u),u.dpd,r0(u.tb),u.fix.map(x=>x[1]).join('; '),u.fix.map(x=>x[2]).join('; ')])));
  XLSX.writeFile(wb,'collections-report-'+(island()||'all')+'-'+new Date().toISOString().slice(0,10)+'.xlsx');
 };
-function drawTools2(k){ drawQuad(k); drawPayday(k); negFill(); negShow(); drawDunning(k); drawSplit(k); drawFix(); }
+// ---------- organisation of the Decision tools tab: sub-tabs, "Start here" routines, Prepare call ----------
+const TS_KEY='suave.agencyCheck.toolsSub';
+function openSub(sub,target){
+ document.querySelectorAll('.tsub [data-sub]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sub===sub)));
+ document.querySelectorAll('#toolsBody section[data-sub]').forEach(x=>x.hidden=x.dataset.sub!==sub);
+ try{ localStorage.setItem(TS_KEY,sub); }catch(e){}
+ const t=target&&$(target); if(t) setTimeout(()=>t.closest('section').scrollIntoView({behavior:'smooth',block:'start'}),30);
+}
+document.querySelectorAll('.tsub [data-sub]').forEach(b=>b.addEventListener('click',()=>openSub(b.dataset.sub)));
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]'); if(g){ e.preventDefault(); const [sub,t]=g.dataset.go.split('|'); if(sub==='tab') openTab(t); else openSub(sub,t); return; }
+ const p=e.target.closest('[data-prep]'); if(p){ e.preventDefault(); const u=VIS.concat(HIDDEN||[]).find(x=>String(x.id)===p.dataset.prep); if(!u) return; $('tNegQ').value=`${u.name} · ID ${u.id}`; negShow(); openSub('negotiate','tNegQ'); }
+});
+function drawGuide(k){
+ const calls=callList(k), payT=paydaySoon(k).filter(x=>x.o===1), fix=VIS.filter(u=>u.dpd>15&&fixIssues(u).length), pipe7=pipeline(k).filter(u=>u.toAg<=7),
+  send=VIS.filter(u=>u.act===ACT.send), dun=dunning(k), dunT=dun.filter(x=>x.o===0).length, busy=[...Array(7).keys()].map(o=>[o,dun.filter(x=>x.o===o).length]).sort((a,b)=>b[1]-a[1])[0],
+  ageH=META&&META.at?Math.round((Date.now()-new Date(META.at))/36e5):null, fresh=ageH!==null&&ageH<24, NS=$('tSplitN').value||2;
+ const step=(t,txt,num,go,btn)=>`<li><div class="rs-t"><b>${t}</b>${num!==''?`<span class="rs-n">${num}</span>`:''}</div><div class="rs-d">${txt}</div>${go?`<a href="#" class="rs-go" data-go="${go}">${btn||'Open'} →</a>`:''}</li>`;
+ const block=(h,when,items)=>`<div class="rblock"><h3>${h}<span>${when}</span></h3><ol>${items.join('')}</ol></div>`;
+ $('tGuide').innerHTML=
+  block('Every morning','about 20 minutes',[
+   step('Update the list',fresh?`Up to date (read ${ageH} hour${ageH===1?'':'s'} ago).`:`The list is ${ageH===null?'not loaded':ageH+' hours old'} – read it again in Suave admin with the Agency Check button, then paste it here.`,fresh?'✓':'!', 'tab|setup','How'),
+   step('Contact the customers whose payday is tomorrow',`They have money on the account first – best moment to ask.`,payT.length,'today|tblPay'),
+   step('Work the call list',`Top of the list first. Click <b>Prepare call</b> for the offer ladder and the lowest amount to accept.`,`${calls.length} · ${flk(calls.reduce((s,u)=>s+u.evI,0))} expected`,'today|tblCall'),
+   step('While you have them on the phone: fix their data',`New card, recent payslip, e-mail – so the next charge or reminder works.`,fix.length,'today|tblFix'),
+   step('Log every promise',`Amount + date in the collection notes in Suave admin; call the day after if it doesn’t arrive.`,'','')]) +
+  block('Every Monday','about 30 minutes',[
+   step('Save the ones about to reach the agency',`Reach day ${k.send} within 7 days: final notice, call, last-chance offer.`,pipe7.length,'agency|tblPipe'),
+   step('Share out the work',`Split the call list over ${NS} collector${NS==1?'':'s'} by expected money and send each their CSV.`,'','today|tSplitN'),
+   step('Check the week’s workload',`Steps falling due per day (busiest in the next 7 days: ${busy&&busy[1]?(busy[0]===0?'today':dstr(addDays(busy[0])))+', '+busy[1]:'none'}).`,dunT+' today','insights|tDun'),
+   step('Send the weekly report to management',`Print / PDF or HTML; tick “leave out names” if it goes outside the team.`,'','reports|tRepPrint')]) +
+  block('Once a month','about 1 hour',[
+   step('Decide who goes to the agency',`Enter this month’s fee budget; send the highest-gain cases first, then use the <b>Send to deurwaarder in admin</b> button on the Overview tab.`,`${send.length} · fees ${flk(send.length*k.cost)}`,'agency|tBudget'),
+   step('Review the strategy per group',`Can pay / will pay: firm for “won’t pay”, hardship plans for “can’t pay”, write-off review for both no.`,'','insights|tQuad'),
+   step('See where the money is',`Big balances with a low expected share: settlement or agency.`,'','insights|tMatrix'),
+   step('Check the agency deal',`What-if grid: which recovery rate and fee make the agency worth it.`,'','agency|tWhatIf'),
+   step('Month-end Excel',`Full workbook, one sheet per tool – keep it as the month’s record.`,'','reports|tRepXlsx')]);
+ $('tsToday').textContent=calls.length; $('tsAgency').textContent=pipe7.length||''; $('tsAgency').classList.toggle('hot',pipe7.length>0);
+}
+try{ openSub(localStorage.getItem(TS_KEY)||'start'); }catch(e){ openSub('start'); }
+function drawTools2(k){ drawQuad(k); drawPayday(k); negFill(); negShow(); drawDunning(k); drawSplit(k); drawFix(); drawGuide(k); }
 document.addEventListener('click',e=>{ const j=e.target.closest('[data-jump]'); if(!j) return; e.preventDefault(); const t=$(j.dataset.jump); if(t) t.closest('section').scrollIntoView({behavior:'smooth',block:'start'}); });
 // ---------- island filter ----------
 function island(){ const b=document.querySelector('.island [aria-pressed="true"]'); return b?b.dataset.isl:''; }
