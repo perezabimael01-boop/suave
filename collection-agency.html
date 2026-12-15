@@ -339,6 +339,22 @@
   .cm-ic .m small{ display:block; color:#777; font-size:11px; }
   .cm-big{ font-size:17px !important; min-height:48px; padding:10px 24px !important; }
   .cm-next{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+  details.opts{ margin:-4px 0 12px; } details.opts summary{ cursor:pointer; color:#347AF0; font-size:13.5px; font-weight:600; } details.opts label{ display:block; margin:6px 0 0; }
+  @media (max-width:640px){
+    .page-head h1{ font-size:30px; } .page-head p{ font-size:15px; }
+    #callNow{ width:100%; justify-content:center; }
+    p.lead, details.how, .qm, .charts, .hint.keys{ display:none !important; }
+    .tsub{ flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; } .tsub button{ white-space:nowrap; padding:9px 12px; }
+    .tools > input, .tools > select, .tools > .btn, .tools > label{ width:100% !important; flex:1 1 100% !important; max-width:100%; min-width:0 !important; }
+    .section{ padding:16px 14px !important; }
+    .cm{ padding:12px; } .cm-top{ flex-wrap:wrap; } .cm-name{ font-size:18px; }
+    .cm-act .btn, .cm-act a{ flex:1 1 100%; justify-content:center; text-align:center; } .cm-big{ font-size:18px !important; }
+    .cm .tgrid{ grid-template-columns:1fr 1fr; gap:8px; } .cm .tstat{ padding:8px 10px; } .cm .tstat b{ font-size:17px; }
+    .cm-next{ display:grid; grid-template-columns:1fr 1fr 1fr; } .cm-next .ob{ min-height:48px; } .cm-next .sp{ display:none; } .cm-next .btn{ grid-column:span 1; }
+    .cm-next #cmSkip{ grid-column:span 2; }
+    .icl{ grid-template-columns:1fr 1fr; } .icl b{ font-size:20px; }
+    .callbtn{ padding:9px 16px; font-size:15px; }
+  }
 </style>
 </head>
 <body data-tool="collection-agency">
@@ -351,8 +367,8 @@
 <main class="page admin">
   <div class="page-head">
     <h1>Collection Agency Check</h1>
-    <p>Who to send to the collection agency (Fl 250 per case) and who to keep chasing – based on the <b>past due list</b>, every user's loans and the <b>last time we collected money</b>.</p>
-    <div class="callnow-row"><button type="button" class="btn btn-primary" id="callNow">📞 Call now</button><span class="hint" id="callNowHint">Opens the best customer to call right away.</span></div>
+    <p>Who to call, and who to send to the agency.</p>
+    <div class="callnow-row"><button type="button" class="btn btn-primary" id="callNow">📞 Call now</button><span class="hint" id="callNowHint"></span></div>
   </div>
 
   <div class="bar-row none" id="updated"><span class="dot"></span><span id="updatedTxt"><b>Last update:</b> loading…</span><span class="sp"></span>
@@ -488,8 +504,7 @@
     </nav>
     <section class="section" data-sub="call" hidden>
       <h2 class="section-title">Call mode <span class="tag" id="cmProg"></span></h2>
-      <p class="lead">One customer at a time, best first. Press <b>Call now</b>, then <b>Next</b>. The list itself is refreshed every day, so nothing has to be planned or written down here.</p>
-      <div class="tools"><select id="cmSrc" title="Queue"><option value="calls">Best to call first</option><optgroup label="Intercom"><option value="ic:wait">Waiting for our reply</option><option value="ic:replied">Replied in the last 7 days</option><option value="ic:silent">Messaged, never replied</option><option value="ic:paid">Card charged after the list</option><option value="ic:plan">Payment plan active</option></optgroup><option value="pipeline">Reach the agency within 30 days</option><optgroup label="Advice per customer (46+ days late)"><option value="dec:final">Advice: final notice</option><option value="dec:settle">Advice: offer settlement</option><option value="dec:plan">Advice: payment plan</option><option value="dec:keep">Advice: keep collecting</option><option value="dec:agency">Advice: send to agency (hand-over message)</option></optgroup></select><input id="cmFind" type="search" list="cmFindList" placeholder="Call someone now – type a name, phone or ID" style="flex:1;min-width:220px"><datalist id="cmFindList"></datalist><label class="hint" style="margin:0"><input type="checkbox" id="cmAll"> Show customers already done today</label><label class="hint" style="margin:0"><input type="checkbox" id="cmAiAuto" checked> ✦ Claude advice automatically</label></div>
+            <div class="tools"><select id="cmSrc" title="Queue"><option value="calls">Best to call first</option><optgroup label="Intercom"><option value="ic:wait">Waiting for our reply</option><option value="ic:replied">Replied in the last 7 days</option><option value="ic:silent">Messaged, never replied</option><option value="ic:paid">Card charged after the list</option><option value="ic:plan">Payment plan active</option></optgroup><option value="pipeline">Reach the agency within 30 days</option><optgroup label="Advice per customer (46+ days late)"><option value="dec:final">Advice: final notice</option><option value="dec:settle">Advice: offer settlement</option><option value="dec:plan">Advice: payment plan</option><option value="dec:keep">Advice: keep collecting</option><option value="dec:agency">Advice: send to agency (hand-over message)</option></optgroup></select><input id="cmFind" type="search" list="cmFindList" placeholder="Find a customer to call" style="flex:1;min-width:220px"><datalist id="cmFindList"></datalist></div><details class="opts"><summary>Options</summary><label class="hint"><input type="checkbox" id="cmAll"> Show customers already done today</label><label class="hint"><input type="checkbox" id="cmAiAuto" checked> ✦ Claude advice automatically</label></details>
       <div id="cmCard"></div>
       <div class="tgrid" id="cmStats" style="margin-top:14px"></div>
     </section>
@@ -502,7 +517,7 @@
     </section>
     <section class="section" data-sub="today" hidden>
       <h2 class="section-title">Call list <span class="tag" id="tCallTag">0 users</span></h2>
-      <p class="lead">Customers we keep chasing ourselves, best first. <b>📞 Call</b> dials straight away.</p><details class="how"><summary>How this works</summary><p>Customers 31+ days late that we keep chasing ourselves (internal and final-notice groups), ranked by how much a call is worth: expected internal recovery, extra weight when they are close to day <span class="kSend">70</span>, less when they paid in the last 7 days or have no phone. From Intercom: first when they are waiting for our reply, higher when they replied in the last 7 days, lower when Suave shows an active payment plan. <b>Ask</b> is the offer from the collections policy; <b>Accept from</b> is the lowest one-off settlement that still beats both the agency and chasing ourselves – any offer at or above it is a good deal.</p></details>
+      <p class="lead">Best first. <b>📞 Call now</b> dials straight away.</p><details class="how"><summary>How this works</summary><p>Customers 31+ days late that we keep chasing ourselves (internal and final-notice groups), ranked by how much a call is worth: expected internal recovery, extra weight when they are close to day <span class="kSend">70</span>, less when they paid in the last 7 days or have no phone. From Intercom: first when they are waiting for our reply, higher when they replied in the last 7 days, lower when Suave shows an active payment plan. <b>Ask</b> is the offer from the collections policy; <b>Accept from</b> is the lowest one-off settlement that still beats both the agency and chasing ourselves – any offer at or above it is a good deal.</p></details>
       <div class="tools"><input id="tCallQ" type="search" placeholder="Search name, e-mail or phone" style="flex:1;min-width:180px"><select id="tCallN" title="How many"><option value="10">Top 10</option><option value="25" selected>Top 25</option><option value="50">Top 50</option><option value="9999">All</option></select><button type="button" class="btn btn-secondary" id="tCallCsv">Download call list (CSV)</button></div>
       <div class="tw"><table class="d" id="tblCall"><thead></thead><tbody></tbody></table></div>
     </section>
@@ -1602,11 +1617,11 @@ function icBox(u){ const I=icOf(u);
  const R=IC.users&&IC.users[String(u.id)]; if(R&&R.unchecked) return `<div class="cm-ic"><b>Intercom</b> <span class="hint">not in the daily Intercom match (only customers 31+ days late are matched).</span></div>`;
  if(!I) return `<div class="cm-ic"><b>Intercom</b> <span class="hint">no contact found for ID ${esc(u.id)}${u.email?' or '+esc(u.email):''}.</span></div>`;
  const C=I.conv||[], main=I.waitConv||I.latest, line=[];
- if(I.waitAt) line.push(`<b class="no">Waiting for our reply – they wrote ${icAgo(I.waitAt)}</b> – answer this before (or while) you call.`);
- line.push(`Last reply from them: <b>${I.lastReplied?icAgo(I.lastReplied):'never'}</b> · last message from us: <b>${I.lastOut?icAgo(I.lastOut):'–'}</b> · ${n(C.length,'conversation')} in 60 days${I.silent?` (${I.silent} from us without reply)`:''}`);
+ if(I.waitAt) line.push(`<b class="no">Waiting for our reply · they wrote ${icAgo(I.waitAt)}</b>`);
+ line.push(`They replied: <b>${I.lastReplied?icAgo(I.lastReplied):'never'}</b> · we wrote: <b>${I.lastOut?icAgo(I.lastOut):'–'}</b>`);
  const ex=[]; if(I.plan) ex.push('payment plan active'); if(I.card!=null) ex.push(I.card?'card valid':'no valid card'); if(I.charge) ex.push(`last card charge ${icAgo(I.charge.at)}${icPaidSince(I)?' (after the list)':''}`); if(I.bounced) ex.push('e-mail bounces'); if(I.unsub) ex.push('unsubscribed from e-mail');
- if(ex.length) line.push('Suave in Intercom: '+ex.join(' · '));
- return `<div class="cm-ic" data-icbox="${esc(u.id)}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Intercom</b>${main?`<a href="${icConvUrl(main.id)}" target="_blank" rel="noopener">Open conversation →</a>`:''}${I.main?`<a href="${icUserUrl(I.main)}" target="_blank" rel="noopener">All conversations →</a>`:''}</div>
+ if(ex.length) line.push(ex.join(' · '));
+ return `<div class="cm-ic" data-icbox="${esc(u.id)}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Intercom</b>${main?`<a href="${icConvUrl(main.id)}" target="_blank" rel="noopener">Open →</a>`:''}</div>
   <div class="sub2" style="margin-top:4px">${line.join('<br>')}</div>${main?`<div class="msgs" id="icMsgs">${IC_CONV[main.id]?icMsgsHtml(IC_CONV[main.id]):`<div class="hint">${esc(main.text||main.subj||'Loading the last messages…')}</div>`}</div>`:''}</div>`; }
 function icMsgsHtml(c){ if(c.err) return `<div class="hint">${esc(c.err)}</div>`; return (c.parts||[]).slice(-6).map(p=>`<div class="m ${p.note?'n':p.who==='customer'?'c':'s'}"><small>${p.note?'Internal note · ':''}${esc(p.who==='customer'?'Customer':p.who)} · ${esc(fmtDate(p.at))}</small>${esc(p.text)}</div>`).join('')||'<div class="hint">No messages.</div>'; }
 async function icConvLoad(u){ const I=icOf(u), main=I&&(I.waitConv||I.latest); if(!main||IC_CONV[main.id]) return;
@@ -1950,16 +1965,16 @@ function drawCallMode(k){
  $('cmCard').innerHTML=last+`<div class="cm">
   <div class="cm-top"><div><div class="cm-name">${esc(u.name)} ${histTag(u)}</div><div class="sub2">ID ${esc(u.id)} · ${esc(u.cty)} · ${esc(u.email||'')}${card(u).k&&card(u).k!=='ok'?' · 💳 '+esc(card(u).l):''}</div>${icChips(u)}</div><span class="decision d-${P.dec}">${esc(DEC_NAME[P.dec])}</span></div>
   <div class="cm-act">${d?`<a class="btn btn-primary cm-big" href="tel:+${d}" data-called="${esc(u.id)}">📞 Call now · +${d}</a><a class="btn btn-secondary" id="cmWa" data-id="${esc(u.id)}" href="${esc(waLink(u,cmSay(u)))}" target="_blank" rel="noopener">WhatsApp with message</a>`:'<span class="no">No phone number – use e-mail or Intercom</span>'}<button type="button" class="btn btn-secondary" id="cmCopy">Copy message</button><button type="button" class="btn btn-secondary" data-prep="${esc(u.id)}">Negotiation sheet</button></div>
-  <div class="zone"><div class="zh"><span>1</span>Know before you dial</div>
+  <div class="zone"><div class="zh"><span>1</span>Know</div>
   <div class="tgrid">${tStat(u.dpd+' days','late'+(toAg>0?` · agency at day ${k.send}`:''))}${tStat(fl(u.pd),'past due')}${tStat(fl(u.tb),'balance')}${tStat(Math.round(u.cure*100)+'%','chance they pay')}${tStat(u.ds===99999?'never':u.ds+' d',u.ds===99999?'paid':'since last payment')}</div>
   ${icBox(u)}
   ${aiHtml(u,true)}</div>
-  <div class="zone"><div class="zh"><span>2</span>What to say and ask</div>
+  <div class="zone"><div class="zh"><span>2</span>Say and ask</div>
   <div class="cm-say"><span>Message</span><div data-aisay="${esc(u.id)}">${esc(cmSay(u))}</div></div>
-  <div class="hint" style="margin:10px 0 6px">What to ask for – start left, never go below the walk-away:</div>
+  <div class="hint" style="margin:10px 0 6px">Start left. Never go below the walk-away.</div>
   <div class="cm-ladder"><div><span>1 · Ask</span><b>${fl(u.pd)}</b><small>full past due</small></div><div><span>2 · Plan</span><b>${esc(offerShort(P))}</b><small>${P.plan.months?'catch-up plan':''}</small></div><div><span>3 · Close – open</span><b>${fl(open)}</b><small>one payment</small></div><div><span>Target</span><b>${fl(target)}</b></div><div class="wa"><span>Walk-away</span><b>${fl(floor)}</b><small>don’t say it</small></div></div></div>
-  <div class="cm-next">${OUT_KEYS.map((o,i)=>`<button type="button" class="ob ${OUT[o][1]}" data-out="${o}"><kbd>${i+1}</kbd> ${OUT[o][0]} → next</button>`).join('')}<span class="sp" style="flex:1"></span><button type="button" class="btn btn-secondary" id="cmPrev" ${CM_I?'':'disabled'}>← Previous</button><button type="button" class="btn btn-secondary" id="cmSkip">Skip →</button></div>
-  <div class="hint" style="margin-top:6px">Keys: 1–3 · → skip · ← previous. Customers marked here leave the queue for today only.</div></div>`;
+  <div class="cm-next">${OUT_KEYS.map((o,i)=>`<button type="button" class="ob ${OUT[o][1]}" data-out="${o}"><kbd>${i+1}</kbd> ${OUT[o][0]}</button>`).join('')}<span class="sp" style="flex:1"></span><button type="button" class="btn btn-secondary" id="cmPrev" ${CM_I?'':'disabled'}>←</button><button type="button" class="btn btn-secondary" id="cmSkip">Skip →</button></div>
+  <div class="hint keys" style="margin-top:6px">Keys 1–3 · → skip · ← back</div></div>`;
  $('cmCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(cmSay(u)); $('cmCopy').textContent='Copied ✓'; }catch(e){} };
  $('cmCard').querySelectorAll('[data-out]').forEach(b=>b.onclick=()=>cmSave(u,b.dataset.out));
  $('cmPrev').onclick=()=>{ CM_I=Math.max(0,CM_I-1); CM_FOCUS=''; drawCallMode(K()); };
