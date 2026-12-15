@@ -12,6 +12,9 @@
 //      ANTHROPIC_API_KEY (Secret, optional) Claude API key for "AI insights" on the Agency Check page
 //      ANTHROPIC_MODEL  (Text, optional) e.g. a Claude Sonnet model id; if empty the newest Sonnet is picked
 //      READ_MODEL       (Text, optional) model for reading payslips/IDs; if empty the newest Haiku is picked (fast)
+//      INTERCOM_TOKEN   (Secret, optional) Intercom access token (Developer Hub → your app → Authentication) with
+//                       "Read and list users and companies" + "Read conversations". Used by the Agency Check page
+//                       to show per customer: waiting for our reply, last reply, messages without reply, payment plan.
 // The table is created automatically on the first request.
 //
 // Also stores the latest "Collection Agency Check" list (collection-agency.html) in
@@ -317,6 +320,92 @@ function upsertStmt(env, r, now){
       updated_at = excluded.updated_at`).bind(r.email, r.name, r.phone, r.monthly, now, r._setMonthly ? 1 : 0);
 }
 
+// ---------- Intercom (read-only) for the Collection Agency Check ----------
+// Customers are matched on the Intercom contact's external_id (= Suave user id), and on e-mail as a fallback.
+const IC_API = "https://api.intercom.io";
+const icToken = env => String(env.INTERCOM_TOKEN || "").trim();
+async function icCall(env, path, body){
+  const r = await fetch(IC_API + path, { method: body ? "POST" : "GET", headers: { "Authorization": "Bearer " + icToken(env), "Accept": "application/json", "Content-Type": "application/json", "Intercom-Version": "2.11" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("Intercom " + r.status + ": " + ((j.errors && j.errors[0] && j.errors[0].message) || j.message || "error"));
+  return j;
+}
+const icChunks = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+const icText = h => String(h || "").replace(/<br\s*\/?>|<\/p>/gi, " ").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+async function icSearchAll(env, path, query, max){
+  const out = []; let after = null;
+  for (let p = 0; p < max; p++){
+    const j = await icCall(env, path, { query, pagination: Object.assign({ per_page: 150 }, after ? { starting_after: after } : {}) });
+    out.push(...(j.data || j.conversations || []));
+    after = j.pages && j.pages.next && j.pages.next.starting_after; if (!after) break;
+  }
+  return out;
+}
+// users: [{id, email}] (max 100). Returns { users: { [id]: summary } } – only users found in Intercom.
+async function icLookup(env, users){
+  const ids = [...new Set(users.map(u => String(u.id || "").trim()).filter(Boolean))].slice(0, 100);
+  const emails = [...new Set(users.map(u => String(u.email || "").trim().toLowerCase()).filter(e => /^\S+@\S+\.\S+$/.test(e)))].slice(0, 100);
+  const byEmail = {}; users.forEach(u => { const e = String(u.email || "").trim().toLowerCase(); if (e) byEmail[e] = String(u.id); });
+  const filters = icChunks(ids, 15).map(v => ({ field: "external_id", operator: "IN", value: v }))
+    .concat(icChunks(emails, 15).map(v => ({ field: "email", operator: "IN", value: v }))).slice(0, 15);
+  if (!filters.length) return { users: {} };
+  const contacts = await icSearchAll(env, "/contacts/search", { operator: "OR", value: filters }, 3);
+  const owner = {};   // contact id -> suave user id
+  const out = {};
+  const sec = t => t ? new Date(t * 1000).toISOString() : null;
+  contacts.forEach(c => {
+    const uid = ids.includes(String(c.external_id || "")) ? String(c.external_id) : byEmail[String(c.email || "").toLowerCase()];
+    if (!uid) return; owner[c.id] = uid;
+    const a = c.custom_attributes || {}, o = out[uid] || (out[uid] = { cids: [], conv: [] });
+    o.cids.push(c.id);
+    if (!o.main || (String(c.external_id || "") === uid && c.role === "user")) o.main = c.id;
+    const later = (x, y) => (!x || (y && y > x)) ? y : x;
+    o.lastReplied = later(o.lastReplied, sec(c.last_replied_at));
+    o.lastContacted = later(o.lastContacted, sec(c.last_contacted_at));
+    if (a.suave_has_active_payment_plan != null) o.plan = !!a.suave_has_active_payment_plan;
+    if (a.suave_has_valid_payment_method != null) o.card = !!a.suave_has_valid_payment_method;
+    if (a.suave_days_past_due != null) o.dpd = Number(a.suave_days_past_due);
+    if (a.suave_amount_due != null) o.due = Number(a.suave_amount_due);
+    if (a.suave_synced_at) o.synced = sec(a.suave_synced_at);
+    if (a.stripe_last_charge_at){ const t = sec(a.stripe_last_charge_at); if (!o.charge || t > o.charge.at) o.charge = { at: t, amt: Number(a.stripe_last_charge_amount || 0) }; }
+    if (c.has_hard_bounced) o.bounced = true;
+    if (c.unsubscribed_from_emails) o.unsub = true;
+    if (c.phone && !o.phone) o.phone = c.phone;
+  });
+  const cids = Object.keys(owner);
+  if (cids.length){
+    const since = Math.floor(Date.now() / 1000) - 60 * 86400;
+    const groups = icChunks(icChunks(cids, 15), 14);   // ≤14 IN-filters of ≤15 contacts per search
+    for (const g of groups){
+      const convs = await icSearchAll(env, "/conversations/search", { operator: "AND", value: [
+        { field: "updated_at", operator: ">", value: since },
+        { operator: "OR", value: g.map(v => ({ field: "contact_ids", operator: "IN", value: v })) } ] }, 2);
+      convs.forEach(cv => {
+        const cid = ((cv.contacts && cv.contacts.contacts) || []).map(x => x.id).find(x => owner[x]); if (!cid) return;
+        const st = cv.statistics || {}, src = cv.source || {}, by = src.author && src.author.type;
+        const lastIn = st.last_contact_reply_at || null, lastOut = Math.max(st.last_admin_reply_at || 0, (by === "admin" || by === "bot") ? cv.created_at : 0) || null;
+        out[owner[cid]].conv.push({ id: String(cv.id), at: sec(cv.updated_at), created: sec(cv.created_at), open: cv.state === "open", state: cv.state,
+          byUs: by === "admin" || by === "bot", ch: src.type || "", subj: icText(src.subject).slice(0, 80), text: icText(src.body).slice(0, 160),
+          lastIn: sec(lastIn), lastOut: sec(lastOut), waiting: cv.state !== "closed" && !!lastIn && lastIn > (st.last_admin_reply_at || 0) ? sec(cv.waiting_since || lastIn) : null,
+          admin: cv.admin_assignee_id || null, fin: !!cv.ai_agent_participated });
+      });
+    }
+  }
+  Object.values(out).forEach(o => { o.conv.sort((a, b) => String(b.at).localeCompare(String(a.at))); o.conv = o.conv.slice(0, 12); });
+  return { users: out };
+}
+// The last messages of one conversation (for Call mode).
+async function icConversation(env, id){
+  if (!/^\d+$/.test(String(id))) throw new Error("Bad conversation id");
+  const c = await icCall(env, "/conversations/" + id + "?display_as=plaintext");
+  const parts = ((c.conversation_parts && c.conversation_parts.conversation_parts) || [])
+    .filter(p => p.body)
+    .map(p => { const t = p.author && p.author.type; return { at: new Date(p.created_at * 1000).toISOString(), who: t === "user" || t === "lead" ? "customer" : t === "bot" ? "Fin" : (p.author && p.author.name) || "Suave", note: p.part_type === "note", text: icText(p.body).slice(0, 500) }; })
+    .filter(p => p.text);
+  const src = c.source || {}, first = { at: new Date(c.created_at * 1000).toISOString(), who: src.author && (src.author.type === "user" || src.author.type === "lead") ? "customer" : (src.author && src.author.name) || "Suave", note: false, text: icText(src.body).slice(0, 500) };
+  return { id: String(c.id), state: c.state, parts: [first].concat(parts).slice(-10) };
+}
+
 export default {
   async fetch(request, env){
     const origin = request.headers.get("Origin") || "";
@@ -325,7 +414,7 @@ export default {
 
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/"){
-      return json({ status: "Fraude worker is running.", database: !!env.DB, key: !!env.FRAUDE_KEY, claudeKey: apiKey(env) ? "set (" + apiKey(env).length + " chars, starts " + apiKey(env).slice(0, 7) + ")" : "missing", allowedOrigins: env.ALLOWED_ORIGINS || "(default)" }, 200, { "Access-Control-Allow-Origin": "*" });
+      return json({ status: "Fraude worker is running.", database: !!env.DB, key: !!env.FRAUDE_KEY, claudeKey: apiKey(env) ? "set (" + apiKey(env).length + " chars, starts " + apiKey(env).slice(0, 7) + ")" : "missing", intercom: icToken(env) ? "set" : "missing", allowedOrigins: env.ALLOWED_ORIGINS || "(default)" }, 200, { "Access-Control-Allow-Origin": "*" });
     }
     if (h["Access-Control-Allow-Origin"] === "null") return json({ error: "Website not allowed: " + (origin || "(unknown)") }, 403, h);
     if (!env.DB || !env.FRAUDE_KEY) return json({ error: "Worker niet ingesteld: D1-binding DB en secret FRAUDE_KEY zijn nodig." }, 500, h);
@@ -408,6 +497,13 @@ export default {
         if (!apiKey(env)) return json({ error: "No Claude API key yet: add the secret ANTHROPIC_API_KEY to this worker in Cloudflare." }, 400, h);
         try { return json({ ok: true, ...(await aiInsights(env, body.summary || {})), at: now }, 200, h); }
         catch (e){ return json({ error: String(e && e.message || e) }, 502, h); }
+      }
+      if (url.pathname === "/agency/intercom" || url.pathname === "/agency/intercom/conv"){
+        if (!icToken(env)) return json({ error: "NO_TOKEN", message: "Intercom is not connected yet: add the secret INTERCOM_TOKEN to this worker in Cloudflare." }, 400, h);
+        try {
+          if (url.pathname === "/agency/intercom") return json({ ok: true, at: now, ...(await icLookup(env, Array.isArray(body.users) ? body.users : [])) }, 200, h);
+          return json({ ok: true, ...(await icConversation(env, body.id)) }, 200, h);
+        } catch (e){ return json({ error: String(e && e.message || e) }, 502, h); }
       }
       if (url.pathname === "/payslip/read"){
         if (!apiKey(env)) return json({ error: "No Claude API key yet: add the secret ANTHROPIC_API_KEY to this worker in Cloudflare." }, 400, h);
