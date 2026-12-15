@@ -1277,12 +1277,14 @@ function policy(u){
   plan:`${u.dpd} days late, ${last}, ${col}. Chasing ourselves is expected to bring in ${fl(u.evI)}, the agency only ${fl(u.evA)} after its fee${plus.length?` – and the customer ${plus.slice(0,2).join(', ')}`:''}.`,
   keep:`Still paying: ${last}, ${fl(u.a30||0)} collected in the last 30 days. Keep them on track and clear the rest of the past due.`}[dec];
  const D=dl(), hi='Hi, this is Suave. ';
+ // History line: only call them a good payer when the payment history says so.
+ const H=(u.histTxt==='Good'||u.histTxt==='Average')?(num(u.paid)>=2?`You have been a good payer with us – ${num(u.paid)} installments paid – but your recent payments have stopped. `:'You have always been a good payer with us, but your recent payments have stopped. '):'Your recent payments have stopped. ';
  const sayAuto={
-  agency:`${hi}Despite our earlier reminders and final notice, your account is still ${u.dpd} days late with ${fl(pd)} past due. Your file has now been handed to our collection agency, who will contact you about the payment.`,
-  final:`${hi}Following our final notice: your account is ${u.dpd} days late with ${fl(pd)} past due. You can bring it up to date by paying ${planSay}`+(settleOk?`, or close it for ${fl(settle)} in one payment`:'')+`. If we receive nothing by ${D}, your file goes to a collection agency.`,
-  settle:`${hi}Your account is ${u.dpd} days late. We can close it for ${fl(settle)} in one payment by ${D} – that is ${fl(u.tb-settle)} less than your full balance of ${fl(u.tb)}. Or, if you prefer, pay ${planSay}. Please reply by ${D}.`,
-  plan:`${hi}Your account is ${u.dpd} days late with ${fl(pd)} past due. To bring it up to date you can pay ${planSay}. Please reply by ${D} so we can confirm the plan.`,
-  keep:`${hi}Thank you for your recent payment. You still have ${fl(pd)} past due – you can clear it by paying ${planSay}. Please confirm by ${D}.`}[dec];
+  agency:`${hi}${H}Despite our reminders and final notice, your account is still ${u.dpd} days late with ${fl(pd)} past due. Your file has now been handed to our collection agency, who will contact you about the payment.`,
+  final:`${hi}${H}Your account is now ${u.dpd} days late with ${fl(pd)} past due. We want to help you get back on track: reply to this message or call us to agree a payment. If we have not heard from you by ${D}, your file goes to a collection agency.`,
+  settle:`${hi}${H}Your account is ${u.dpd} days late with ${fl(pd)} past due. We can offer you a payment to close your account at a reduced amount. Reply to this message or call us by ${D} and we will make you an offer.`,
+  plan:`${hi}${H}Your account is ${u.dpd} days late with ${fl(pd)} past due. Let’s get you back on track – reply to this message or call us by ${D} to agree a payment that works for you.`,
+  keep:`${hi}Thank you for your recent payment. You still have ${fl(pd)} past due – reply to this message or call us by ${D} to agree a payment for the rest.`}[dec];
  return {dec,steps,ifNo,deadline,offer:offerTxt(),offers:offers(),settle:settleOk&&dec!=='agency'?settle:0,plan:{first,months,extra,inst},checks,whyAuto,sayAuto};
 }
 function advDecision(u){ return policy(u).dec; }
@@ -1293,7 +1295,7 @@ function caseFacts(u){ const P=policy(u); return {
  installments_paid:u.paid+' of '+u.tot, last_payment_days_ago:u.ds===99999?'never':u.ds, last_payment_pct_of_past_due:u.pctLast>=0?Math.round(u.pctLast*100):null,
  collected_last_30_days:Math.round(u.a30||0), collected_last_90_days:Math.round(u.a90||0), collection_notes_logged:u.notes||0,
  chance_pays_if_we_keep_chasing_pct:Math.round(u.cure*100), expected_internal:Math.round(u.evI), expected_via_agency_after_fee:Math.round(u.evA), signals:(u.sigs||[]).map(x=>x[0]+' '+x[1]), intercom:(I=>I?{waiting_for_our_reply:!!I.waitAt,last_reply_days_ago:I.lastReplied?Math.round(icDays(I.lastReplied)):'never',our_messages_without_reply_60d:I.silent,active_payment_plan:!!I.plan,card_charged_after_list:!!icPaidSince(I)}:'not loaded')(icOf(u)) }; }
-const ADV_Q='You are a senior credit-risk and collections specialist at Suave (consumer loans, Aruba/Curaçao/St. Maarten, amounts in Fl). For each case the DECISION, OFFER and DEADLINE are fixed by Suave policy – do not change or question them. For "Send to agency" there is no offer and no deadline: the customer was already informed several times, so SAY only tells them the file has been handed to the collection agency – never give more time. Write exactly one line per case in this format: "C1 | WHY: <max 25 words: the 2–3 facts from the data that justify the decision> | SAY: <WhatsApp message to the customer, max 40 words, polite and firm, with the exact offer amounts and the deadline date, no name, no greeting placeholder> | WATCH: <one risk or thing to verify, max 12 words, or ->". Use only facts in the data. Never guess about the customer\'s life, job or intentions. No markdown.';
+const ADV_Q='You are a senior credit-risk and collections specialist at Suave (consumer loans, Aruba/Curaçao/St. Maarten, amounts in Fl). For each case the DECISION, OFFER and DEADLINE are fixed by Suave policy – do not change or question them. For "Send to agency" there is no offer and no deadline: the customer was already informed several times, so SAY only tells them the file has been handed to the collection agency – never give more time. Write exactly one line per case in this format: "C1 | WHY: <max 25 words: the 2–3 facts from the data that justify the decision> | SAY: <WhatsApp message to the customer, max 50 words, polite and firm, starting \"Hi, this is Suave.\": first their payment history from the data (only if payment_history is Good or Average: they have been a good payer with us, with the installments paid, but their recent payments have stopped; otherwise only that their recent payments have stopped), then days late and past due amount, then invite them to reply or call us to agree a payment, and the deadline date. NEVER mention plan amounts, months, installment sizes or settlement amounts – only offer a payment. No name, no greeting placeholder> | WATCH: <one risk or thing to verify, max 12 words, or ->". Use only facts in the data. Never guess about the customer\'s life, job or intentions. No markdown.';
 function parseAdv(text,n){ const out={}; String(text||'').split(/\n+/).forEach(l=>{ const m=l.replace(/\*/g,'').match(/^\s*[-•]?\s*C(\d+)\s*[|:.\-–]\s*(.*)$/); if(!m||+m[1]<1||+m[1]>n) return;
   const part=(key)=>{ const r=new RegExp(key+'\\s*:\\s*([^|]*)','i').exec(m[2]); return r?r[1].trim():''; };
   const why=part('WHY'), say=part('SAY').replace(/^["“]|["”]$/g,''), watch=part('WATCH');
@@ -1470,7 +1472,7 @@ function allData(){
 }
 var KF={}, kfBusy=false, KF_TRIED={};
 // Claude's key findings and advice are kept in this browser for the current list, so a reload does not ask Claude again.
-const AISTORE='suave.agencyCheck.ai.v3';
+const AISTORE='suave.agencyCheck.ai.v4';
 function loadAiStore(){ if(!META||!META.at||loadAiStore.at===META.at) return; loadAiStore.at=META.at;
  try{ const j=JSON.parse(localStorage.getItem(AISTORE)||'null'); if(j&&j.at===META.at){ KF=j.kf||{}; Object.keys(KF).forEach(x=>{ if(!KF[x]||!String(KF[x].text||'').trim()) delete KF[x]; }); Object.assign(ADV,j.adv||{}); } else { KF={}; } }catch(e){} }
 function saveAiStore(){ if(!META||!META.at) return; try{ localStorage.setItem(AISTORE,JSON.stringify({at:META.at,kf:KF,adv:ADV})); }catch(e){} }
