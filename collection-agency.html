@@ -295,6 +295,10 @@
   .oc{ display:inline-block; padding:1px 8px; border-radius:99px; font-size:11.5px; font-weight:600; background:#EEE; color:#555; white-space:nowrap; }
   .oc.ok{ background:#E3F4EC; color:#22704F; } .oc.bad{ background:#FDEDEB; color:#B42318; } .oc.warn{ background:#FFF1E0; color:#9A5B0B; } .oc.info{ background:#EEF4FE; color:#347AF0; }
   @media (max-width:700px){ .cm-ladder{ grid-template-columns:1fr 1fr; } }
+  .cm-ai{ border:1px solid #DCE6F7; background:#FAFCFF; border-radius:10px; padding:12px 14px; margin:0 0 14px; }
+  .cm-ai-h{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; } .cm-ai-h b{ font-size:14.5px; }
+  .aitag{ font-size:11.5px; font-weight:700; color:#7B3FE4; background:#F2EBFD; border-radius:99px; padding:1px 8px; }
+  .cm-ai .src{ margin-top:6px; font-size:11.5px; color:var(--ink-soft); }
 </style>
 </head>
 <body data-tool="collection-agency">
@@ -368,8 +372,8 @@
         <ul class="insight" id="insights"></ul>
       </section>
       <section class="section">
-        <h2 class="section-title">Advice per customer <span class="tag">46+ days late</span> <span class="qm" tabindex="0" aria-label="About AI insights">?<span class="qtip"><b>How the advice works</b>: the page applies Suave's collections policy to every customer more than 45 days late – decision, offer (payment plan or settlement), legal step and deadline. The rules are under Logic levers on the Setup &amp; logic tab. Each card shows why, the offer, what to do today, the WhatsApp message to send (Copy button), what to do if there is no payment by the deadline, and what to check. <b>Team summary</b>: Claude's key findings for the whole list (only numbers are sent – no names, e-mails or phone numbers).</span></span></h2>
-        <div class="row-btns"><button type="button" class="btn btn-primary" id="aiCasesBtn">Get advice per case</button><button type="button" class="btn btn-secondary" id="aiBtn">Team summary</button><button type="button" class="btn btn-secondary" id="aiStop" hidden>Stop</button><button type="button" class="btn btn-secondary" id="aiExport" hidden>Export advice (Excel/CSV)</button><button type="button" class="btn btn-primary" id="sdwOpenAdmin" style="background:#ea5455;border-color:#ea5455" title="Open admin with Send-to-agency users (Poor/Average, no payment in 60+ days)">Send to deurwaarder in admin</button><button type="button" class="btn btn-secondary" id="sdwIdCheck" title="Check for every past-due user that the name on the account, the payslip and the ID match (read-only)">ID check</button><button type="button" class="btn btn-secondary" id="sdwId0Check" title="List only the past-due users whose ID nr on the payslip ends in 00 – a real ID nr never does (read-only, uses your admin login)">ID nr check (ends in 00)</button><span class="hint" id="aiState"></span></div>
+        <h2 class="section-title">Advice per customer <span class="tag">46+ days late</span> <span class="qm" tabindex="0" aria-label="About AI insights">?<span class="qtip"><b>Work it in Call mode</b> (Decision tools tab): one customer at a time with this advice, Claude's message and the call buttons. <b>How the advice works</b>: the page applies Suave's collections policy to every customer more than 45 days late – decision, offer (payment plan or settlement), legal step and deadline. The rules are under Logic levers on the Setup &amp; logic tab. Each card shows why, the offer, what to do today, the WhatsApp message to send (Copy button), what to do if there is no payment by the deadline, and what to check. <b>Team summary</b>: Claude's key findings for the whole list (only numbers are sent – no names, e-mails or phone numbers).</span></span></h2>
+        <div class="row-btns"><button type="button" class="btn btn-primary" data-go="call|cmCard" data-src="dec:final">Work the advice in Call mode →</button><button type="button" class="btn btn-primary" id="aiCasesBtn">Get advice per case</button><button type="button" class="btn btn-secondary" id="aiBtn">Team summary</button><button type="button" class="btn btn-secondary" id="aiStop" hidden>Stop</button><button type="button" class="btn btn-secondary" id="aiExport" hidden>Export advice (Excel/CSV)</button><button type="button" class="btn btn-primary" id="sdwOpenAdmin" style="background:#ea5455;border-color:#ea5455" title="Open admin with Send-to-agency users (Poor/Average, no payment in 60+ days)">Send to deurwaarder in admin</button><button type="button" class="btn btn-secondary" id="sdwIdCheck" title="Check for every past-due user that the name on the account, the payslip and the ID match (read-only)">ID check</button><button type="button" class="btn btn-secondary" id="sdwId0Check" title="List only the past-due users whose ID nr on the payslip ends in 00 – a real ID nr never does (read-only, uses your admin login)">ID nr check (ends in 00)</button><span class="hint" id="aiState"></span></div>
         <div class="prog-wrap" id="aiProgWrap" hidden><div class="prog-bar" id="aiProg"></div></div>
         <div class="adv-tools" id="advTools" hidden>
           <span class="adv-search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg><input id="aQ" class="adv-q" type="search" placeholder="Search name, e-mail or phone"></span>
@@ -447,7 +451,7 @@
     <section class="section" data-sub="call" hidden>
       <h2 class="section-title">Call mode <span class="tag" id="cmProg"></span></h2>
       <p>One customer at a time: call or WhatsApp with the message already written, use the offer ladder, click what happened, and the next customer comes up. A note for the collection notes in Suave admin is copied automatically. Customers you handled today, and customers with a promise that is not due yet, are left out.</p>
-      <div class="tools"><select id="cmSrc" title="Queue"><option value="calls">Queue: call list (best first)</option><option value="promises">Queue: promises due or broken</option><option value="callback">Queue: call-backs due</option><option value="payday">Queue: payday tomorrow</option><option value="pipeline">Queue: reach the agency within 30 days</option></select><input id="cmBy" placeholder="Your name" style="width:150px"><label class="hint" style="margin:0"><input type="checkbox" id="cmAll"> Also show customers done today</label></div>
+      <div class="tools"><select id="cmSrc" title="Queue"><option value="calls">Queue: call list (best first)</option><option value="promises">Queue: promises due or broken</option><option value="callback">Queue: call-backs due</option><option value="payday">Queue: payday tomorrow</option><option value="pipeline">Queue: reach the agency within 30 days</option><optgroup label="Advice per customer (46+ days late)"><option value="dec:final">Advice: final notice</option><option value="dec:settle">Advice: offer settlement</option><option value="dec:plan">Advice: payment plan</option><option value="dec:keep">Advice: keep collecting</option><option value="dec:agency">Advice: send to agency (hand-over message)</option></optgroup></select><input id="cmBy" placeholder="Your name" style="width:150px"><label class="hint" style="margin:0"><input type="checkbox" id="cmAll"> Also show customers done today</label><label class="hint" style="margin:0"><input type="checkbox" id="cmAiAuto" checked> ✦ Claude advice automatically</label></div>
       <div id="cmCard"></div>
       <h3 style="margin:18px 0 8px;font-size:15px">Today’s results</h3>
       <div class="tgrid" id="cmStats"></div>
@@ -1286,6 +1290,7 @@ function caseBody(u){
  const facts=[`Principal balance ${fl(u.op)}`,`Interest balance ${u.interest!=null?fl(u.interest):'–'}`,lt.ia?`Interest amount ${fl(lt.ia)}`:'',lt.months?`Paid ${lt.paid}/${lt.months} installments${lt.n>1?` (${lt.n} loans)`:''}`:`Paid ${u.paid}/${u.tot} installments`,lt.done?`${lt.done} repaid`:'',lt.first?`Since ${lt.first.slice(0,7)}`:'',`Collected 30/90 d: ${fl(u.a30||0)} / ${fl(u.a90||0)}`,card(u).k?card(u).l:''].filter(Boolean);
  return `<div class="cb-h"><span class="decision d-${P.dec}">${DEC_NAME[P.dec]}${P.deadline?' · by '+dstr(P.deadline):' · now'}</span>${histTag(u)}<span class="cb-f">${facts.map(esc).join(' · ')}${lt.src==='tape'?' <span class="src2">loan tape</span>':lt.src==='missing'?' <span class="src2 no">not in loan tape</span>':''}</span></div>`
   +factTags(u)
+  +`<div class="sendcol"><button type="button" class="btn btn-primary" data-cm="${esc(u.id)}" data-src="dec:${P.dec}">Work this customer in Call mode</button><button type="button" class="btn btn-secondary" data-prep="${esc(u.id)}">Negotiation sheet</button></div>`
   +`<div class="sendcol"><button type="button" class="btn btn-danger" data-sendcol="${esc(u.id)}">Sent to collections – delete from list</button><span class="hint">Use this once the case is handed over to the agency. The customer is deleted from the saved list for everyone. A new list from Suave admin brings them back if they are still past due.</span></div>`
   +`<dl class="plan"><dt>Why</dt><dd>${esc(why)}</dd>`
   +(P.offers.length?`<dt>Offer</dt><dd>${P.offers.map((o,i)=>`<div>${P.offers.length>1?`<b>${i+1}.</b> `:''}${esc(o)}</div>`).join('')}</dd>`:'')
@@ -1543,7 +1548,7 @@ async function copyIc(k){
 const T_HIST=['Good','Average','Weak','Poor'];
 // Lowest one-off settlement that beats both the agency (after fee and waiting) and chasing ourselves.
 function settleFloor(u){ return Math.min(u.tb, Math.max(0, Math.ceil(Math.max(u.evA,u.evI,0)/10)*10)); }
-function contactCell(u){ const d=digits(u.phone); return (d?`<a href="tel:+${d}">+${d}</a><div class="sub2"><a href="https://wa.me/${d}?text=${encodeURIComponent(policy(u).sayAuto)}" target="_blank" rel="noopener">WhatsApp with message</a></div>`:'<span class="no">no phone</span>')+`<div><button type="button" class="prep" data-prep="${esc(u.id)}">Prepare call</button> <button type="button" class="prep" data-cm="${esc(u.id)}">Log call</button></div>`; }
+function contactCell(u){ const d=digits(u.phone); return (d?`<a href="tel:+${d}">+${d}</a><div class="sub2"><a href="https://wa.me/${d}?text=${encodeURIComponent(cmSay(u))}" target="_blank" rel="noopener">WhatsApp with message</a></div>`:'<span class="no">no phone</span>')+`<div><button type="button" class="prep" data-prep="${esc(u.id)}">Prepare call</button> <button type="button" class="prep" data-cm="${esc(u.id)}">Log call</button></div>`; }
 function tStat(v,l){ return `<div class="tstat"><b>${v}</b>${l}</div>`; }
 function lastShort(u){ return u.ds===99999?'never paid':u.ds===0?'paid today':`paid ${u.ds} days ago`; }
 function drawTools(){
@@ -1686,6 +1691,7 @@ function negHtml(u,k){
  const by=dstr(addDays(7));
  return `<div class="neg"><div class="neg-h"><div><b style="font-size:17px">${esc(u.name)}</b> ${histTag(u)}<div class="sub2">ID ${esc(u.id)} · ${esc(u.cty)} · ${esc(u.phone||'no phone')} · ${esc(u.email||'')}</div></div><button type="button" class="btn btn-secondary" id="tNegPrint">Print / PDF</button></div>
  <div class="tgrid">${tStat(u.dpd+' days','late'+(toAg>0?` · agency in ${n(toAg,'day')}`:' · agency stage'))}${tStat(fl(u.pd),'past due')}${tStat(fl(u.tb),`balance (principal ${fl(u.op)} + interest ${fl(u.interest||0)})`)}${tStat(Math.round(u.cure*100)+'%','chance they pay if we keep chasing')}${tStat(pday?'~'+ord(pday):'unknown','usual pay day')}</div>
+ ${aiHtml(u)}
  <h4>Offer ladder – start at the top, never go below the walk-away</h4>
  <ol class="ladder"><li><b>Ask first:</b> the full past due ${fl(u.pd)} today – the account is up to date again.</li><li><b>Then:</b> ${P.dec==='agency'?`only if they pay today: ${esc(offerShort(P))} – otherwise the file goes to the agency`:`${esc(offerShort(P))} – ${esc(P.offer)}`}.</li><li><b>If they want to close the loan:</b> opening offer <b>${fl(open)}</b> in one payment by ${by} (instead of ${fl(u.tb)}).</li><li><b>Target:</b> ${fl(target)}.</li><li><b>Walk-away (don’t say it):</b> ${fl(floor)} – below this the agency or chasing it ourselves brings in more.</li></ol>
  <h4>What they can afford – catching up the past due</h4><table class="hm" style="min-width:0"><tr><th>Plan</th><th>Per month</th><th>Affordable?</th></tr>${plans}</table>
@@ -1698,12 +1704,12 @@ function negHtml(u,k){
  <li><b>“My card doesn’t work.”</b> – bank transfer or a new card now, while on the phone.</li>
  <li><b>“I don’t owe this.”</b> – send the customer statement and the lease agreement; do not argue the amount on the phone.</li></ul>
  ${minus.length||plus.length?`<h4>Keep in mind</h4><div class="sigs">${plus.map(x=>`<span class="chip ok">▲ ${esc(x)}</span>`).join('')}${minus.map(x=>`<span class="chip bad">▼ ${esc(x)}</span>`).join('')}</div>`:''}
- <h4>Message to confirm the agreement</h4><p style="background:#F8F8F8;border-radius:8px;padding:10px 12px;max-width:none">${esc(P.sayAuto)}</p></div>`;
+ </div>`;
 }
 function negFill(){ const L=VIS.filter(u=>u.dpd>30).sort((a,b)=>b.tb-a.tb); $('tNegList').innerHTML=L.map(u=>`<option value="${esc(u.name)} · ID ${esc(u.id)}"></option>`).join(''); }
 function negShow(){ const m=String($('tNegQ').value).match(/ID (\d+)\s*$/), u=m&&VIS.find(x=>String(x.id)===m[1]);
  if(!u){ $('tNegOut').innerHTML='<div class="hint">Type a name and pick the customer from the list.</div>'; return; }
- $('tNegOut').innerHTML=negHtml(u,K());
+ $('tNegOut').innerHTML=negHtml(u,K()); aiFor(u);
  $('tNegPrint').onclick=()=>{ const w=window.open('','_blank'); if(!w) return; w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Negotiation sheet – ${esc(u.name)}</title><style>body{font:14px/1.5 system-ui,sans-serif;color:#222;max-width:820px;margin:24px auto;padding:0 16px}.tgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.tstat{background:#f4f4f4;border-radius:6px;padding:8px;font-size:12px}.tstat b{display:block;font-size:17px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:6px 8px;text-align:left}.sub2{font-size:12px;color:#666}.chip{display:inline-block;margin:2px;padding:1px 8px;border-radius:99px;background:#eee;font-size:12px}.yes{color:#22704F}.no{color:#B42318}button{display:none}h4{margin:18px 0 6px}.hg{font-size:12px;border:1px solid #ccc;border-radius:99px;padding:0 6px}</style></head><body>${$('tNegOut').innerHTML}</body></html>`); w.document.close(); w.focus(); w.print(); };
 }
 $('tNegQ').addEventListener('input',negShow);
@@ -1832,8 +1838,8 @@ function openSub(sub,target){
 }
 document.querySelectorAll('.tsub [data-sub]').forEach(b=>b.addEventListener('click',()=>openSub(b.dataset.sub)));
 document.addEventListener('click',e=>{
- const g=e.target.closest('[data-go]'); if(g){ e.preventDefault(); const [sub,t]=g.dataset.go.split('|'); if(g.dataset.src&&$('cmSrc')){ $('cmSrc').value=g.dataset.src; CM_I=0; CM_PICK=''; CM_FOCUS=''; if(VIS.length) drawCallMode(K()); } if(sub==='tab') openTab(t); else openSub(sub,t); return; }
- const p=e.target.closest('[data-prep]'); if(p){ e.preventDefault(); const u=VIS.concat(HIDDEN||[]).find(x=>String(x.id)===p.dataset.prep); if(!u) return; $('tNegQ').value=`${u.name} · ID ${u.id}`; negShow(); openSub('negotiate','tNegQ'); }
+ const g=e.target.closest('[data-go]'); if(g){ e.preventDefault(); const [sub,t]=g.dataset.go.split('|'); if(g.dataset.src&&$('cmSrc')){ $('cmSrc').value=g.dataset.src; CM_I=0; CM_PICK=''; CM_FOCUS=''; if(VIS.length) drawCallMode(K()); } if(sub==='tab') openTab(t); else { openTab('tools'); openSub(sub,t); } return; }
+ const p=e.target.closest('[data-prep]'); if(p){ e.preventDefault(); const u=VIS.concat(HIDDEN||[]).find(x=>String(x.id)===p.dataset.prep); if(!u) return; $('tNegQ').value=`${u.name} · ID ${u.id}`; negShow(); openTab('tools'); openSub('negotiate','tNegQ'); }
 });
 function drawGuide(k){
  const calls=callList(k), payT=paydaySoon(k).filter(x=>x.o===1), fix=VIS.filter(u=>u.dpd>15&&fixIssues(u).length), pipe7=pipeline(k).filter(u=>u.toAg<=7),
@@ -1898,12 +1904,13 @@ function cmQueue(k){
   :src==='pipeline'?pipeline(k)
   :src==='promises'?promList().filter(p=>['broken','due','part'].includes(promiseStatus(p)[0])).map(p=>findU(p.id)).filter(Boolean)
   :src==='callback'?callbacksDue().map(x=>findU(x.id)).filter(Boolean)
+  :src.startsWith('dec:')?advCases().filter(u=>advDecision(u)===src.slice(4)).sort((a,b)=>b.score-a.score||b.tb-a.tb)
   :callList(k);
  if(src!=='promises') L=L.filter(u=>!waiting.has(String(u.id)));
  if(!$('cmAll').checked) L=L.filter(u=>!done(u.id)||String(u.id)===CM_FOCUS);
  if(CM_FOCUS){ const f=findU(CM_FOCUS); L=L.filter(u=>String(u.id)!==CM_FOCUS); if(f) L.unshift(f); }
  return L; }
-function cmSay(u){ return policy(u).sayAuto; }
+function cmSay(u){ const a=ADV[u.id]; return a&&a.say?a.say:policy(u).sayAuto; }
 function drawCallMode(k){
  if(!$('cmCard')) return;
  const L=cmQueue(k); if(CM_I>=L.length) CM_I=Math.max(0,L.length-1);
@@ -1917,7 +1924,8 @@ function drawCallMode(k){
   <div class="cm-top"><div><div class="cm-name">${esc(u.name)} ${histTag(u)}</div><div class="sub2">ID ${esc(u.id)} · ${esc(u.cty)} · ${esc(u.email||'')}${card(u).k&&card(u).k!=='ok'?' · 💳 '+esc(card(u).l):''}</div></div><span class="pill ${u.grp}">${esc(DEC_NAME[P.dec])}</span></div>
   <div class="tgrid">${tStat(u.dpd+' days','late'+(toAg>0?` · agency in ${n(toAg,'day')}`:''))}${tStat(fl(u.pd),'past due')}${tStat(fl(u.tb),'balance')}${tStat(Math.round(u.cure*100)+'%','chance they pay')}${tStat(pday?'~'+ord(pday):'?','usual pay day')}${tStat(u.ds===99999?'never':u.ds+' d',u.ds===99999?'paid':'since last payment')}</div>
   ${prev.length?`<div class="cm-prev"><b>Before:</b> ${prev.map(x=>`<span class="oc ${OUT[x.res][1]}">${dmy(x.at)} · ${esc(OUT[x.res][0])}${x.amt?' '+fl(x.amt):''}${x.date?' → '+dmy(x.date):''}</span>${x.note?` <span class="sub2" style="display:inline">“${esc(x.note)}”</span>`:''}`).join(' ')}</div>`:''}
-  <div class="cm-act">${d?`<a class="btn btn-primary" href="tel:+${d}">📞 Call +${d}</a><a class="btn btn-secondary" href="${esc(waLink(u,cmSay(u)))}" target="_blank" rel="noopener">WhatsApp with message</a>`:'<span class="no">No phone number – use e-mail or fix the data</span>'}<button type="button" class="btn btn-secondary" id="cmCopy">Copy message</button><button type="button" class="btn btn-secondary" data-prep="${esc(u.id)}">Full negotiation sheet</button></div>
+  <div class="cm-act">${d?`<a class="btn btn-primary" href="tel:+${d}">📞 Call +${d}</a><a class="btn btn-secondary" id="cmWa" data-id="${esc(u.id)}" href="${esc(waLink(u,cmSay(u)))}" target="_blank" rel="noopener">WhatsApp with message</a>`:'<span class="no">No phone number – use e-mail or fix the data</span>'}<button type="button" class="btn btn-secondary" id="cmCopy">Copy message</button><button type="button" class="btn btn-secondary" data-prep="${esc(u.id)}">Full negotiation sheet</button></div>
+  ${aiHtml(u)}
   <div class="cm-ladder"><div><span>1 · Ask</span><b>${fl(u.pd)}</b><small>full past due</small></div><div><span>2 · Plan</span><b>${esc(offerShort(P))}</b><small>${P.plan.months?'catch-up plan':''}</small></div><div><span>3 · Close – open</span><b>${fl(open)}</b><small>one payment</small></div><div><span>Target</span><b>${fl(target)}</b></div><div class="wa"><span>Walk-away</span><b>${fl(floor)}</b><small>don’t say it</small></div></div>
   <div class="cm-out">${OUT_KEYS.map((o,i)=>`<button type="button" class="ob ${OUT[o][1]}${pick===o?' on':''}" data-out="${o}"><kbd>${i+1}</kbd> ${OUT[o][0]}</button>`).join('')}</div>
   ${pick?`<div class="cm-form">${needAmt?`<label>Amount (Fl)<input id="cmAmt" type="number" min="0" step="5" value="${pick==='paid'?Math.round(u.pd):Math.round(P.plan.first||u.pd)}"></label>`:''}${needDate?`<label>${pick==='promise'?'Pay on':'Call back on'}<input id="cmDate" type="date" value="${ymd(pick==='promise'?np:addDays(1))}"></label>`:''}<label style="flex:1;min-width:200px">Note<input id="cmNote" placeholder="${pick==='hardship'?'What happened? (job loss, illness, disputes the amount…)':'Optional'}"></label><button type="button" class="btn btn-primary" id="cmSave">Save &amp; next →</button></div>${pick==='promise'?`<div class="hint" style="margin-top:4px">${pday?`Their payments usually come around the ${ord(pday)} – the date is set to the next one.`:'Pay day unknown – the date is set one week ahead.'} Ask for a date and amount they can really make.</div>`:''}`:''}
@@ -1928,6 +1936,7 @@ function drawCallMode(k){
  $('cmPrev').onclick=()=>{ CM_I=Math.max(0,CM_I-1); CM_PICK=''; CM_FOCUS=''; drawCallMode(K()); };
  $('cmSkip').onclick=()=>{ CM_I++; CM_PICK=''; CM_FOCUS=''; drawCallMode(K()); };
  cmBindLast(); drawCmStats(T);
+ if(aiOn()){ aiFor(u); if(L[CM_I+1]) setTimeout(()=>aiFor(L[CM_I+1]),1500); }
 }
 function cmBindLast(){ if($('cmUndo')) $('cmUndo').onclick=e=>{ e.preventDefault(); const i=CLOG.lastIndexOf(CM_LAST); if(i>=0) CLOG.splice(i,1); saveLog(); CM_FOCUS=String(CM_LAST.id); CM_LAST=null; drawCallMode(K()); drawPromises(); drawGuide(K()); }; }
 async function cmSave(u,res){
@@ -1947,7 +1956,8 @@ function drawCmStats(T){
  $('cmStats').innerHTML=tStat(T.length,'contacts logged today')+tStat(prom.length+' · '+fl(prom.reduce((s,x)=>s+x.amt,0)),'promises today')+tStat(fl(paid.reduce((s,x)=>s+x.amt,0)),'paid on the call today')+tStat(T.filter(x=>x.res==='noanswer').length,'no answer – they come back tomorrow')+(Object.keys(by).length&&(Object.keys(by).length>1||!by['–'])?tStat(Object.entries(by).map(([b,c])=>`${esc(b)} ${c}`).join(' · '),'per collector'):'');
 }
 ['cmSrc','cmAll'].forEach(id=>$(id).addEventListener('input',()=>{ CM_I=0; CM_PICK=''; CM_FOCUS=''; VIS.length&&drawCallMode(K()); }));
-try{ $('cmBy').value=localStorage.getItem(BY_KEY)||''; }catch(e){}
+try{ $('cmBy').value=localStorage.getItem(BY_KEY)||''; $('cmAiAuto').checked=localStorage.getItem(AI_AUTO_KEY)!=='0'; }catch(e){}
+$('cmAiAuto').addEventListener('input',()=>{ try{ localStorage.setItem(AI_AUTO_KEY,$('cmAiAuto').checked?'1':'0'); }catch(e){} if(VIS.length) drawCallMode(K()); });
 document.addEventListener('keydown',e=>{
  const sec=$('cmCard')&&$('cmCard').closest('section'); if(!sec||sec.hidden||$('toolsBody').hidden||document.querySelector('[data-panel="tools"]').hidden) return;
  const typing=/INPUT|TEXTAREA|SELECT/.test((e.target.tagName||''));
@@ -1957,7 +1967,7 @@ document.addEventListener('keydown',e=>{
  else if(e.key==='ArrowRight'&&$('cmSkip')){ e.preventDefault(); $('cmSkip').click(); }
  else if(e.key==='ArrowLeft'&&$('cmPrev')&&!$('cmPrev').disabled){ e.preventDefault(); $('cmPrev').click(); }
 });
-document.addEventListener('click',e=>{ const c=e.target.closest('[data-cm]'); if(!c) return; e.preventDefault(); CM_FOCUS=String(c.dataset.cm); CM_I=0; CM_PICK=''; if(c.dataset.src) $('cmSrc').value=c.dataset.src; openSub('call','cmCard'); drawCallMode(K()); });
+document.addEventListener('click',e=>{ const c=e.target.closest('[data-cm]'); if(!c) return; e.preventDefault(); CM_FOCUS=String(c.dataset.cm); CM_I=0; CM_PICK=''; if(c.dataset.src) $('cmSrc').value=c.dataset.src; openTab('tools'); openSub('call','cmCard'); drawCallMode(K()); });
 // ---- promises tracker ----
 function drawPromises(){
  if(!$('tblProm')) return;
@@ -1974,6 +1984,25 @@ $('pmF').addEventListener('input',drawPromises);
 $('cmExp').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify({kind:'suave-call-log',at:new Date().toISOString(),log:CLOG})],{type:'application/json'})); a.download='call-log-'+ymd(new Date())+'.json'; a.click(); };
 $('cmCsv').onclick=()=>csvDownload('call-log',['Date','Time','Collector','ID','Name','Island','Outcome','Amount','Pay / call back on','Note','Days late then','Past due then','Promise status'],CLOG.slice().reverse().map(x=>[ymd(x.at),new Date(x.at).toTimeString().slice(0,5),x.by||'',x.id,x.name,x.cty||'',OUT[x.res]?OUT[x.res][0]:x.res,x.amt||'',x.date||'',x.note||'',x.dpd??'',x.pd??'',x.res==='promise'?PST[promiseStatus(x)[0]][0]:'']));
 $('cmImpF').addEventListener('change',async e=>{ const f=e.target.files[0]; if(!f) return; try{ const j=JSON.parse(await f.text()); if(j.kind!=='suave-call-log'||!Array.isArray(j.log)) throw 0; const seen=new Set(CLOG.map(x=>x.id+'|'+x.at)); let n0=0; j.log.forEach(x=>{ if(x&&x.id&&x.at&&OUT[x.res]&&!seen.has(x.id+'|'+x.at)){ CLOG.push(x); n0++; } }); CLOG.sort((a,b)=>a.at.localeCompare(b.at)); saveLog(); alert(`${n0} new entries added from ${f.name}.`); drawCallMode(K()); drawPromises(); drawGuide(K()); }catch(err){ alert('This is not a call log file from this page.'); } e.target.value=''; });
+// ---- AI advice per customer inside Call mode / negotiation sheet ----
+// Decision, offer, steps and deadline come from Suave policy; Claude writes the why, the WhatsApp message and what to check
+// (only numbers are sent – no name, e-mail or phone). One customer at a time; the next one is fetched in the background.
+const AI_AUTO_KEY='suave.agencyCheck.aiAuto'; let AI_PENDING={}, AI_ERR='', AI_FAIL={};
+function aiOn(){ return $('cmAiAuto')?$('cmAiAuto').checked:true; }
+function aiHtml(u){ const P=policy(u), a=ADV[u.id], why=a&&a.why?a.why:P.whyAuto, watch=(a&&a.watch?[a.watch]:[]).concat(P.checks);
+ const state=a?'<span class="aitag">✦ Claude</span>':AI_PENDING[u.id]?'<span class="hint">✦ Claude is writing…</span>':`<button type="button" class="prep" data-ask="${esc(u.id)}">✦ Ask Claude</button>${AI_FAIL[u.id]?` <span class="hint">${esc(AI_FAIL[u.id])} – policy text shown.</span>`:''}`;
+ return `<div class="cm-ai" data-aibox="${esc(u.id)}"><div class="cm-ai-h"><b>Advice</b><span class="decision d-${P.dec}">${DEC_NAME[P.dec]}${P.deadline?' · by '+dstr(P.deadline):' · now'}</span>${state}</div>
+ <dl class="plan"><dt>Why</dt><dd>${esc(why)}</dd>${P.offers.length?`<dt>Offer</dt><dd>${P.offers.map((o,i)=>`<div>${P.offers.length>1?`<b>${i+1}.</b> `:''}${esc(o)}</div>`).join('')}</dd>`:''}<dt>Do</dt><dd>${P.steps.map(([w,t])=>`<div>${w==='Today'||w==='Now'?'':`<b>${esc(w)}:</b> `}${esc(t)}</div>`).join('')}</dd><dt>Message</dt><dd class="say"><button type="button" data-copy="${esc(cmSay(u))}">Copy</button>${esc(cmSay(u))}</dd>${P.ifNo?`<dt>Not paid by ${esc(dstr(P.deadline))}</dt><dd>${esc(P.ifNo)}</dd>`:''}${watch.length?`<dt>Check</dt><dd class="chk">${watch.map(c=>`<span>${esc(c)}</span>`).join('')}</dd>`:''}</dl>
+ ${a?'<div class="src">Why, message and first check written by Claude from the numbers only · decision and offer from Suave policy</div>':''}</div>`; }
+function aiRefresh(u){ document.querySelectorAll(`[data-aibox="${CSS.escape(String(u.id))}"]`).forEach(b=>b.outerHTML=aiHtml(u)); const w=$('cmWa'); if(w&&w.dataset.id===String(u.id)) w.href=waLink(u,cmSay(u)); }
+async function aiFor(u,force){
+ if(!u||ADV[u.id]||AI_PENDING[u.id]||(AI_FAIL[u.id]&&!force)) return; if(!conn.key){ AI_FAIL[u.id]='Log in to get Claude’s advice'; aiRefresh(u); return; }
+ AI_PENDING[u.id]=1; delete AI_FAIL[u.id]; aiRefresh(u);
+ try{ await adviseBatch([u]); saveAiStore(); if(!ADV[u.id]) AI_FAIL[u.id]='Claude gave no usable answer'; }
+ catch(e){ AI_FAIL[u.id]=e.message==='LOGIN'?'Log in to get Claude’s advice':'Claude not reachable'; }
+ delete AI_PENDING[u.id]; aiRefresh(u); if(typeof drawCases==='function'&&ADV_ROW===String(u.id)) drawCases();
+}
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-ask]'); if(!b) return; e.preventDefault(); aiFor(findU(b.dataset.ask),true); });
 function drawTools2(k){ drawQuad(k); drawPayday(k); negFill(); negShow(); drawDunning(k); drawSplit(k); drawFix(); drawPromises(); drawCallMode(k); drawGuide(k); }
 document.addEventListener('click',e=>{ const j=e.target.closest('[data-jump]'); if(!j) return; e.preventDefault(); const t=$(j.dataset.jump); if(t) t.closest('section').scrollIntoView({behavior:'smooth',block:'start'}); });
 // ---------- island filter ----------
