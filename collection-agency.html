@@ -439,7 +439,7 @@
         <h2 class="section-title">Decision map <span class="tag" id="dmTag"></span> <span class="qm" tabindex="0" aria-label="How to read the decision map">?<span class="qtip">Every customer <b>31+ days late</b> is one dot. <b>Left → right</b>: willingness to pay (payment history, still paying, Intercom replies, payment plan). <b>Bottom → top</b>: ability to pay (installment vs salary, payslip, card, recent payments). <b>Size</b> = principal + interest balance. <b>Colour</b> = the decision. Hover a dot for the facts, click it to work the customer in Call mode. Click a legend item to hide that group. Scores are the same as in each customer's decision scorecard.</span></span></h2>
         <div class="pf" id="pfStrip"></div>
         <div class="dm-wrap">
-          <div class="chart dm-chart" id="dmChart"><div class="legend" id="dmLegend"></div><div id="dmSvg"></div><div class="viewtoggle"><a href="#" id="tglDm">Show as table</a></div><div id="tblDm" hidden></div></div>
+          <div class="chart dm-chart" id="dmChart"><div class="legend" id="dmLegend"></div><div id="dmSvg"></div><div class="viewtoggle"><a href="#" id="tglDm">Show as table</a> · <a href="#" id="tQuadCsv">Download all customers by quadrant (CSV)</a></div><div id="tblDm" hidden></div></div>
           <aside class="dm-side"><h3>Do today</h3><ol class="todo" id="dmTodo"></ol></aside>
         </div>
       </section>
@@ -586,13 +586,6 @@
       <p class="lead">The balance by payment history and days late.</p><details class="how"><summary>How this works</summary><p>Principal + interest balance by payment history and days late, with the share we expect to collect if we keep chasing. Large balances with a low expected share are where a settlement or the agency makes the biggest difference.</p></details>
       <div id="tMatrix" style="overflow:auto"></div>
     </section>
-    <section class="section" data-sub="insights" hidden>
-      <h2 class="section-title">Can pay / will pay <span class="tag">31+ days late</span></h2>
-      <p class="lead">Four groups, four approaches. Click a group to see who is in it.</p><details class="how"><summary>How this works</summary><p>Collection agencies don't treat every late customer the same. They split them on <b>ability</b> to pay (income vs installment, employer, recent payslip, card, recent payments) and <b>willingness</b> to pay (payment history) and give each box its own treatment. Click a box to see who is in it. Hover the "Able" score to see why.</p></details>
-      <div id="tQuad"></div>
-      <div id="tQuadList" hidden style="margin-top:12px"><div class="tw"><table class="d" id="tblQuad"><thead></thead><tbody></tbody></table></div></div>
-      <div class="tools" style="margin-top:10px"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tQuadCsv">Download all boxes (CSV)</button></div>
-    </section>
     <section class="section" data-sub="negotiate" hidden>
       <h2 class="section-title">Negotiation sheet</h2>
       <p class="lead">Everything for one call on one page – print it or save as PDF.</p><details class="how"><summary>How this works</summary><p>Before the call: an offer ladder (ask → plan → opening settlement → target → walk-away), which plans the customer can afford against their salary, and answers to the usual objections. Print it or save as PDF.</p></details>
@@ -667,7 +660,17 @@
     </section>
     <section class="section">
       <h2 class="section-title">How the logic works</h2>
-      <p><b>Expected recovery internally</b> = (principal balance + interest balance) × chance the user pays on their own (by days late; ×0.5 if they paid &lt;10% of installments; ×0.75 with 2+ collection notes; ×1.5 if they paid in the last 30 days; ×0.5 if no payment in 90+ days).<br>
+      <ol class="steps">
+        <li><span class="pill internal">Keep internal – reminders</span> 0–30 days late.</li>
+        <li><span class="pill internal">Small balance</span> less than Fl 300 principal balance + interest balance: hidden from the lists – not worth the agency. Keep reminding; write off from day 120.</li>
+        <li><span class="pill internal">Keep internal – still paying</span> late, but in the last 30 days paid at least 50% of one monthly installment, or a last payment of at least 20% of the past due (a smaller token payment doesn't count).</li>
+        <li><span class="pill final">Final notice – paid lately</span> 70+ days late but paid at least a quarter of 3 installments in the last 90 days, with the last payment within 45 days: one last chance with a short deadline instead of going straight to the agency.</li>
+        <li><span class="pill internal">Keep internal – better internally</span> when we expect to collect more by handling it ourselves than via the agency after its Fl 250 fee.</li>
+        <li><span class="pill hold">Hold – answer the customer first</span> would go to the agency or a final notice, but the customer is waiting for our reply in Intercom or has an active payment plan in Suave.</li>
+        <li><span class="pill send">Send to agency NOW</span> 70+ days late and all criteria met.</li>
+        <li><span class="pill final">Final notice – agency at day 70</span> 31–69 days late and the agency would come out ahead.</li>
+      </ol>
+      <details class="how" style="margin-top:12px"><summary>Full model details: chances, signals, Intercom, scorecard, agency score</summary><p><b>Expected recovery internally</b> = (principal balance + interest balance) × chance the user pays on their own (by days late; ×0.5 if they paid &lt;10% of installments; ×0.75 with 2+ collection notes; ×1.5 if they paid in the last 30 days; ×0.5 if no payment in 90+ days).<br>
       <b>Extra signals</b> change the chance they pay if we keep chasing: ▲ paid off loans before, pays on time, employer known, customer for 2+ years, paying more lately, paid recently · ▲ installments a small part of salary · ▼ installments 50%+ of salary, payslip older than 4 months, no phone, no or expired card, card declined, new customer (&lt;6 months), pays late most of the time, paid &lt;10% of installments, contacted 2+ times without payment, token payment, no payment in a long time.<br>
       <b>More factors</b>: ▼ never paid the first installment of the open loan (possible fraud, strong) · ▼ 3+ installments behind · ▼ 3+ failed card charges in 90 days · ▼ paid 30+ days late 3+ times before · ▼ 2+ loans open at once · ▼ card subscription stopped / account blocked · ▼ 80%+ of the balance already past due · ▲ only ~1 installment behind · ▲ only 1–2 installments left on the loan · ▲ paid in 4+ of the last 6 months · ▲ recent payslip + employer known · ▲ paid off earlier loans (loan tape) · info: 40%+ of the balance is interest (room for a settlement). New factors need a list read with the new Agency Check button.<br>
       <b>Payment momentum</b>: what the customer paid in the last 30 and 90 days is compared with their monthly installment – the more they paid lately, the higher the chance they pay if we keep chasing (up to ×1.3).<br>
@@ -675,16 +678,7 @@
       <b>Intercom</b> (daily match or live lookup) is part of the decision: ▲ replied in the last 7 days (×1.25) or 30 days (×1.1) · ▲ payment plan active in Suave (×1.3) · ▲ card charged after the list was read (×1.3) · ▼ 2+ messages from us without any reply (×0.85) · ▼ e-mail bounces. In the agency score: +4 when they never reply, −4/−8 when they are talking to us.<br>
       <b>Hold rule</b>: a customer who is <b>waiting for our reply</b> in Intercom, or who has an <b>active payment plan</b> in Suave, is never sent to the agency or a final notice – they get <span class="pill internal">Hold – answer the customer first</span> until that is cleared.<br>
       <b>Decision scorecard</b> (in every customer's details): five dimensions from 0 to 100 – <b>Ability to pay</b> (installment vs salary, payslip, card, recent payments, installments behind) · <b>Willingness to pay</b> (payment history, still paying, contacts without payment, Intercom replies, payment plan) · <b>Reachability</b> (phone, employer, e-mail, Intercom contact) · <b>Fraud / risk</b> (first installment never paid, suspicious payslip, several open loans, failed charges, new customer) · <b>Agency advantage</b> (agency result after fee vs chasing ourselves, relative to the balance). <b>Confidence</b>: High when the two expected results are at least 15% of the balance apart and at most one variable is unknown; Medium at 5% apart and at most three unknown; otherwise Low. Unknown variables (loan tape, Intercom, salary, card status, on-time history) are listed so you know what to check before deciding.<br>
-      <b>Expected recovery via the agency</b> = (principal balance + interest balance) × 45% (what the agency is expected to collect), worth a bit less because it arrives ~13 months later, − Fl 250 agency fee. If the internal number is higher, we keep it internally.</p>
-      <ol class="steps">
-        <li><span class="pill internal">Keep internal – reminders</span> 0–30 days late.</li>
-        <li><span class="pill internal">Small balance</span> less than Fl 300 principal balance + interest balance: hidden from the lists – not worth the agency. Keep reminding; write off from day 120.</li>
-        <li><span class="pill internal">Keep internal – still paying</span> late, but in the last 30 days paid at least 50% of one monthly installment, or a last payment of at least 20% of the past due (a smaller token payment doesn't count).</li>
-        <li><span class="pill final">Final notice – paid lately</span> 70+ days late but paid at least a quarter of 3 installments in the last 90 days, with the last payment within 45 days: one last chance with a short deadline instead of going straight to the agency.</li>
-        <li><span class="pill internal">Keep internal – better internally</span> when we expect to collect more by handling it ourselves than via the agency after its Fl 250 fee.</li>
-        <li><span class="pill send">Send to agency NOW</span> 70+ days late and all criteria met.</li>
-        <li><span class="pill final">Final notice – agency at day 70</span> 31–69 days late and the agency would come out ahead.</li>
-      </ol>
+      <b>Expected recovery via the agency</b> = (principal balance + interest balance) × 45% (what the agency is expected to collect), worth a bit less because it arrives ~13 months later, − Fl 250 agency fee. If the internal number is higher, we keep it internally.</p></details>
       <h3 style="margin:18px 0 6px;font-size:15px">How accurate is it? <span class="hint" style="font-weight:400">– measured from your own updates</span></h3>
       <div id="accuracy" class="hint"></div>
       <details>
@@ -1897,18 +1891,10 @@ const QUAD={cw:['Can pay · willing','Keep them on track: fix the card, small ca
  cn:['Can pay · won’t pay','Be firm: final notice with a deadline, Bevel tot betaling, employer letter if the contract allows, then the agency. No interest waiver.','#ea5455'],
  nw:['Can’t pay · willing','Hardship plan: lower monthly amount over more months, ask for a new payslip, keep the relationship. These customers cure if the plan fits.','#347AF0'],
  nn:['Can’t pay · won’t pay','Limit the cost: one settlement offer at the floor; the agency only if it gains, otherwise block and propose write-off.','#7b8794']};
-let QSEL='';
-function drawQuad(k){
- const L=VIS.filter(u=>u.dpd>30); L.forEach(u=>{ u.abl={v:u.scard?u.scard.ability:ability(u).v,parts:ability(u).parts}; u.wil=u.scard?u.scard.willing:willing(u); u.quad=(u.abl.v>=50?'c':'n')+(u.wil>=50?'w':'n'); });
- const box=q=>{ const us=L.filter(u=>u.quad===q), [t,tx,c]=QUAD[q]; return `<button type="button" class="quad${QSEL===q?' on':''}" data-q="${q}" style="--c:${c}"><b>${t}</b><span class="qv">${n(us.length,'user')} · ${fl(us.reduce((s,u)=>s+u.tb,0))}</span><small>${tx}</small></button>`; };
- $('tQuad').innerHTML=`<div class="qhead"><span>↑ Willing to pay (payment history)</span><span>Able to pay (income, payslip, card) →</span></div><div class="qgrid">${box('nw')}${box('cw')}${box('nn')}${box('cn')}</div>`;
- $('tQuad').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{ QSEL=QSEL===b.dataset.q?'':b.dataset.q; drawQuad(K()); });
- const S=QSEL?L.filter(u=>u.quad===QSEL).sort((a,b)=>b.tb-a.tb):[];
- $('tQuadList').hidden=!QSEL;
- $('tblQuad').tHead.innerHTML='<tr><th>Customer</th><th class="r">Days late</th><th class="r">Balance</th><th class="r">Able</th><th class="r">Willing</th><th>Policy decision</th></tr>';
- $('tblQuad').tBodies[0].innerHTML=S.map(u=>`<tr><td data-l="Customer">${nameCell(u)}</td><td class="n" data-l="Days late"><b>${u.dpd}</b></td><td class="n" data-l="Balance"><b>${fl(u.tb)}</b><div class="sub2">past due ${fl(u.pd)}</div></td><td class="n" data-l="Able" title="${esc(u.abl.parts.join('\n'))}"><b>${u.abl.v}</b><div class="sub2">${esc(u.abl.parts.slice(0,2).join(', '))}</div></td><td class="n" data-l="Willing">${histTag({hist:u.wil,histTxt:u.histTxt})}</td><td data-l="Decision">${esc(DEC_NAME[policy(u).dec])}<div class="sub2">${esc(offerShort(policy(u)))}</div></td></tr>`).join('');
+function drawQuad(k){ // segments used by Reports, Excel export and the decision-map CSV – the same scores as the decision map
+ VIS.filter(u=>u.dpd>30).forEach(u=>{ u.abl={v:u.scard?u.scard.ability:ability(u).v,parts:ability(u).parts}; u.wil=u.scard?u.scard.willing:willing(u); u.quad=(u.abl.v>=50?'c':'n')+(u.wil>=50?'w':'n'); });
 }
-$('tQuadCsv').onclick=()=>{ csvDownload('can-pay-will-pay',['ID','Name','Island','Phone','Days late','Principal + interest balance','Past due','Box','Able to pay (0-100)','Why','Willing to pay (0-100)','Treatment','Policy decision','Offer'],
+$('tQuadCsv').onclick=e=>{ e.preventDefault(); drawQuad(K()); csvDownload('can-pay-will-pay',['ID','Name','Island','Phone','Days late','Principal + interest balance','Past due','Box','Able to pay (0-100)','Why','Willing to pay (0-100)','Treatment','Policy decision','Offer'],
  VIS.filter(u=>u.dpd>30&&u.quad).sort((a,b)=>a.quad.localeCompare(b.quad)||b.tb-a.tb).map(u=>[u.id,u.name,u.cty,u.phone||'',u.dpd,u.tb.toFixed(2),u.pd.toFixed(2),QUAD[u.quad][0],u.abl.v,u.abl.parts.join('; '),u.wil,QUAD[u.quad][1],DEC_NAME[policy(u).dec],offerShort(policy(u))])); };
 // 7. Payday timing – agencies call just before the money comes in, not after it is spent.
 const ord=d=>{ const s=['th','st','nd','rd'], v=d%100; return d+(s[(v-20)%10]||s[v]||s[0]); };
