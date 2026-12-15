@@ -444,7 +444,7 @@
         </div>
       </section>
       <section class="section ic" style="margin-top:1.5rem">
-        <h2 class="section-title">Intercom <span class="tag" id="icTag">not loaded</span> <span class="qm" tabindex="0" aria-label="What comes from Intercom?">?<span class="qtip">For every customer on the list the page looks them up in Intercom (by Suave user id, or e-mail): conversations of the last 60 days, whether they are <b>waiting for our reply</b>, when they last replied, messages we sent that got no reply, and what Suave synced to Intercom (active payment plan, working card, last card charge). Read-only – nothing is changed in Intercom. Needs the INTERCOM_TOKEN secret on the worker (Setup &amp; logic → 1d).</span></span></h2>
+        <h2 class="section-title">Intercom <span class="tag" id="icTag">not loaded</span> <span class="qm" tabindex="0" aria-label="What comes from Intercom?">?<span class="qtip">For every customer on the list the page looks them up in Intercom (by Suave user id, or e-mail): conversations of the last 60 days, whether they are <b>waiting for our reply</b>, when they last replied, messages we sent that got no reply, and what Suave synced to Intercom (active payment plan, working card, last card charge). Read-only – nothing is changed in Intercom. Needs the INTERCOM_TOKEN secret on the worker (Setup &amp; logic → 5).</span></span></h2>
         <div id="icLive"></div>
         <h3 class="ic-sub">Send messages via Intercom <span class="qm" tabindex="0" aria-label="How does sending work?">?<span class="qtip">Press a group and confirm: Intercom opens in a new tab. There click your <b>2 · Intercom Versturen</b> bookmark once – sending starts by itself, with the same WhatsApp templates (or e-mail) as the Reminders tool. Anyone who got the same message in the last 7 days is skipped, and the list goes from most past due to least.</span></span></h3>
         <div class="icb" id="icButtons"></div>
@@ -619,7 +619,15 @@
   <!-- ================= SETUP ================= -->
   <div data-panel="setup" hidden>
     <section class="section">
-      <h2 class="section-title">1. Put the button in your bookmarks bar <span class="tag">Once</span></h2>
+      <h2 class="section-title">1. Update the list <span class="tag">Every time</span></h2>
+      <ol class="steps">
+        <li>Open <b>admin.paywithsuave.com</b> (logged in) and click <b>Agency Check</b> in your bookmarks bar, then <b>Read list</b> (about 5–8 minutes for ~470 users).</li>
+        <li>Click <b>Copy for analysis</b> in the panel.</li>
+        <li>Come back here, click the <b>update icon</b> (↻) at the top and choose <b>Paste new list</b>. The new list replaces the old one.</li>
+      </ol>
+    </section>
+    <section class="section">
+      <h2 class="section-title">2. Put the button in your bookmarks bar <span class="tag">Once</span></h2>
       <p>Drag this button with your mouse to the <b>bookmarks bar</b> at the top of Chrome. Don't see the bar? Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>.</p>
       <a class="bm" id="bm1" href="#">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4.5H19V19.5H5V4.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 9H15.5M8.5 12.5H15.5M8.5 16H12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -636,11 +644,18 @@
       </details>
     </section>
     <section class="section">
-      <h2 class="section-title">1b. Sending in Intercom <span class="tag">Once</span></h2>
+      <h2 class="section-title">3. Sending in Intercom <span class="tag">Once</span></h2>
       <p>On the <a href="herinneringen.html">Reminders</a> page, drag <b>2 · Intercom Versturen</b> to your bookmarks bar (again, if you already had it). The buttons under <b>Send messages via Intercom</b> (Overview tab) open Intercom; click that bookmark there and sending starts by itself. The first time, Chrome asks to allow pasting – choose <b>Allow</b>.</p>
     </section>
     <section class="section">
-      <h2 class="section-title">1d. Connect Intercom <span class="tag">Once</span></h2>
+      <h2 class="section-title">4. Deurwaarder bookmark <span class="tag">Once</span></h2>
+      <p>Drag this button to the <b>bookmarks bar</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> shows the bar). Already have it? Delete the old one and drag it again after an update.</p>
+      <p><a id="sdwBookmark2" class="btn btn-secondary" href="#" draggable="true" title="Drag me to your bookmarks bar" style="cursor:grab;border:2px dashed #ea5455;color:#ea5455">Suave → Deurwaarder</a></p>
+      <p><b>How to use it:</b> on the Overview tab, under <b>Advice per customer</b>, click <b>Send to deurwaarder in admin</b>. In the admin tab that opens, click the bookmark, choose the Curaçao office and click <b>Check users</b>. Review the table, tick who to send and click <b>Send ticked</b>. Nothing is sent before that.</p>
+      <p><b>ID check:</b> click <b>ID check</b> (next to that button). In the admin tab that opens, click the same bookmark, then <b>Start check</b>. For every past-due user it compares the name on the account, the latest payslip and the ID (Statement → Account overview) and shows the problems. It never sends or changes anything. Use <b>Only problems</b> and <b>Download Excel</b> (with links to each account, payslip and ID) to work through the list.</p>
+    </section>
+    <section class="section">
+      <h2 class="section-title">5. Connect Intercom <span class="tag">Once</span></h2>
       <p>So the page can see who is waiting for a reply, who replied and who has a payment plan:</p>
       <ol class="steps">
         <li>In Intercom: <b>Settings → Integrations → Developer Hub → New app</b> (internal), name it <i>Suave tools</i>. Under <b>Authentication</b> copy the <b>Access token</b>. Under <b>Permissions</b> tick <b>Read and list users and companies</b> and <b>Read conversations</b> (read-only is enough).</li>
@@ -649,21 +664,6 @@
         <li>Back here click <b>Refresh from Intercom</b> on the Overview tab. It refreshes by itself every time the page opens.</li>
       </ol>
       <p class="hint" id="icSetupState"></p>
-    </section>
-    <section class="section">
-      <h2 class="section-title">2. Update the list <span class="tag">Every time</span></h2>
-      <ol class="steps">
-        <li>Open <b>admin.paywithsuave.com</b> (logged in) and click <b>Agency Check</b> in your bookmarks bar, then <b>Read list</b> (about 5–8 minutes for ~470 users).</li>
-        <li>Click <b>Copy for analysis</b> in the panel.</li>
-        <li>Come back here, click the <b>update icon</b> (↻) at the top and choose <b>Paste new list</b>. The new list replaces the old one.</li>
-      </ol>
-    </section>
-    <section class="section">
-      <h2 class="section-title">1c. Deurwaarder bookmark <span class="tag">Once</span></h2>
-      <p>Drag this button to the <b>bookmarks bar</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> shows the bar). Already have it? Delete the old one and drag it again after an update.</p>
-      <p><a id="sdwBookmark2" class="btn btn-secondary" href="#" draggable="true" title="Drag me to your bookmarks bar" style="cursor:grab;border:2px dashed #ea5455;color:#ea5455">Suave → Deurwaarder</a></p>
-      <p><b>How to use it:</b> on the Overview tab, under <b>Advice per customer</b>, click <b>Send to deurwaarder in admin</b>. In the admin tab that opens, click the bookmark, choose the Curaçao office and click <b>Check users</b>. Review the table, tick who to send and click <b>Send ticked</b>. Nothing is sent before that.</p>
-      <p><b>ID check:</b> click <b>ID check</b> (next to that button). In the admin tab that opens, click the same bookmark, then <b>Start check</b>. For every past-due user it compares the name on the account, the latest payslip and the ID (Statement → Account overview) and shows the problems. It never sends or changes anything. Use <b>Only problems</b> and <b>Download Excel</b> (with links to each account, payslip and ID) to work through the list.</p>
     </section>
     <section class="section">
       <h2 class="section-title">How the logic works</h2>
@@ -1177,7 +1177,7 @@ function detailRow(u,span){
  const f=(l,v)=>`<div><span>${l}</span><b>${v}</b></div>`;
  return `<tr class="det" hidden><td colspan="${span}">${scorecardHtml(u)}<div class="why">${histTag(u)} ${esc(u.why)}</div>${factTags(u)}<div class="aiu"><button type="button" class="btn btn-secondary" data-aiu="${esc(u.id)}" style="min-height:32px;padding:4px 12px;font-size:13px">Advice for this customer</button><div data-aiout="${esc(u.id)}" style="margin-top:8px"></div></div><div class="facts">${
   f('Principal balance',fl(u.op))+f('Interest balance',u.interest!=null?fl(u.interest):'not loaded – run Agency Check again')+f('Payment history',u.hist+' / 100 ('+u.histTxt+')')+f('Paid installments',`${u.paid} of ${u.tot} (${Math.round(u.ratio*100)}%)`)+(u.lt&&u.lt.months?f('Loan tape: installments paid (all loans)',`${u.lt.paid} of ${u.lt.months} · ${u.lt.n} loan${u.lt.n===1?'':'s'}, ${u.lt.done} repaid`)+f('Loan tape: interest amount',fl(u.lt.ia)):'')+f('Collected last 30 / 90 days',`${fl(u.a30||0)} / ${fl(u.a90||0)}`)+
-  f('Chance they pay if we keep chasing',Math.round(u.cure*100)+'%')+f('Expected if we handle it',fl(u.evI))+f('Expected via agency (after fee, ~'+K().wait+' months wait)',fl(u.evA))+f('Agency score (higher = send first)',u.score+' / 100 – '+(u.scoreParts||[]).map(x=>x[0]+(x[1]>0?' +':' ')+x[1]).join(', '))+f('Collection notes',u.notes)}</div></td></tr>`;
+  `<div title="${esc((u.scoreParts||[]).map(x=>x[0]+(x[1]>0?' +':' ')+x[1]).join(' · '))}"><span>Agency score (higher = send first)</span><b>${u.score} / 100</b></div>`+f('Collection notes',u.notes)}</div></td></tr>`;
 }
 function bindRows(tb){ tb.querySelectorAll('[data-aiu]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); askCustomer(b.dataset.aiu,b); }); const th=tb.parentElement&&tb.parentElement.tHead&&tb.parentElement.tHead.rows[0]; if(th&&!th.querySelector('.chev-h')) th.insertAdjacentHTML('beforeend','<th class="chev-h"></th>'); tb.querySelectorAll('tr.det>td[colspan]').forEach(td=>td.colSpan=td.colSpan+1); tb.querySelectorAll('tr.main').forEach(tr=>{ tr.insertAdjacentHTML('beforeend','<td class="chev"><button type="button" class="chev-b" title="Show details" aria-label="Show details">⌄</button></td>'); const b=tr.lastElementChild.firstElementChild; b.onclick=e=>{ e.stopPropagation(); const d=tr.nextElementSibling; if(d&&d.classList.contains('det')){ d.hidden=!d.hidden; tr.classList.toggle('open',!d.hidden); b.textContent=d.hidden?'⌄':'⌃'; b.title=b.ariaLabel=(d.hidden?'Show':'Hide')+' details'; } }; tr.addEventListener('click',e=>{ if(e.target.closest('a,button,input,select,label')||String(getSelection())) return; b.click(); }); }); }
 function drawCrit(id,list){
@@ -1724,7 +1724,7 @@ async function copyIc(k){
 }
 
 // ---------- Intercom (read-only): who is waiting for a reply, who replied, who never replies, payment plan ----------
-// The worker looks every customer up in Intercom (external_id = Suave user id, or e-mail) – see Setup 1d.
+// The worker looks every customer up in Intercom (external_id = Suave user id, or e-mail) – see Setup 5 (Connect Intercom).
 var IC=null, IC_BUSY=false, IC_TRIED=false, IC_CONV={};
 const IC_KEY='suave.agencyCheck.intercom.v1', IC_TTL=20*60e3;
 try{ IC=JSON.parse(localStorage.getItem(IC_KEY)||'null'); }catch(e){ IC=null; }
@@ -1785,7 +1785,7 @@ function drawIcLive(msg){
  if(!IC||!IC.users){ box.innerHTML=`<div class="row-btns"><button type="button" class="btn btn-primary" data-icload="1">Load from Intercom</button><span class="hint">Shows who is waiting for our reply, who replied, and who has a payment plan.</span></div>`; $('icTag').textContent='not loaded'; return; }
  const F=f=>A.filter(u=>{ const I=icOf(u); return I&&f(I,u); });
  const wait=F(I=>I.waitAt), rep=F(I=>!I.waitAt&&icDays(I.lastReplied)<=7), sil=F((I,u)=>I.silent>=2&&u.dpd>15), plan=F(I=>I.plan), paid=F(I=>icPaidSince(I)), found=A.filter(u=>icOf(u)).length;
- const t=(q,v,l,hot)=>`<button type="button" class="${hot&&v?'hot':''}" data-icq="${q}"><b>${v}</b><span>${l}</span></button>`;
+ const t=(q,v,l,hot)=>v||hot?`<button type="button" class="${hot&&v?'hot':''}" data-icq="${q}"><b>${v}</b><span>${l}</span></button>`:'';
  box.innerHTML=`<div class="icl">${t('ic:wait',wait.length,'waiting for our reply – answer first',1)}${t('ic:paid',paid.length,'card charged after the list was read')}${t('ic:replied',rep.length,'replied in the last 7 days')}${t('ic:silent',sil.length,'messaged 2+ times, never replied')}${t('ic:plan',plan.length,'payment plan active in Suave')}</div>
  <div class="row-btns" style="margin-top:8px"><span class="hint">${IC.snap?'Daily Intercom match from':'Intercom read'} ${icAgo(IC.at)} · ${found} of ${A.length} customers found${IC.err?` · <span class="no">${esc(IC.err)}</span>`:''}</span><button type="button" class="btn btn-secondary" data-icload="1">Refresh from Intercom</button></div>`;
  $('icTag').textContent=wait.length?`${wait.length} waiting for reply`:`${found} found`; $('icTag').style.background=wait.length?'':'#E7F6EF';
@@ -1899,7 +1899,7 @@ const QUAD={cw:['Can pay · willing','Keep them on track: fix the card, small ca
  nn:['Can’t pay · won’t pay','Limit the cost: one settlement offer at the floor; the agency only if it gains, otherwise block and propose write-off.','#7b8794']};
 let QSEL='';
 function drawQuad(k){
- const L=VIS.filter(u=>u.dpd>30); L.forEach(u=>{ u.abl=ability(u); u.wil=willing(u); u.quad=(u.abl.v>=50?'c':'n')+(u.wil>=50?'w':'n'); });
+ const L=VIS.filter(u=>u.dpd>30); L.forEach(u=>{ u.abl={v:u.scard?u.scard.ability:ability(u).v,parts:ability(u).parts}; u.wil=u.scard?u.scard.willing:willing(u); u.quad=(u.abl.v>=50?'c':'n')+(u.wil>=50?'w':'n'); });
  const box=q=>{ const us=L.filter(u=>u.quad===q), [t,tx,c]=QUAD[q]; return `<button type="button" class="quad${QSEL===q?' on':''}" data-q="${q}" style="--c:${c}"><b>${t}</b><span class="qv">${n(us.length,'user')} · ${fl(us.reduce((s,u)=>s+u.tb,0))}</span><small>${tx}</small></button>`; };
  $('tQuad').innerHTML=`<div class="qhead"><span>↑ Willing to pay (payment history)</span><span>Able to pay (income, payslip, card) →</span></div><div class="qgrid">${box('nw')}${box('cw')}${box('nn')}${box('cn')}</div>`;
  $('tQuad').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{ QSEL=QSEL===b.dataset.q?'':b.dataset.q; drawQuad(K()); });
