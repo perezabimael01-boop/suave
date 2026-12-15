@@ -232,6 +232,18 @@
   .qm .qtip{ display:none; position:absolute; left:50%; top:calc(100% + 8px); transform:translateX(-30%); width:min(420px,80vw); background:#1C2A36; color:#fff; font:400 13px/1.5 var(--font); padding:12px 14px; border-radius:8px; box-shadow:0 12px 30px -10px rgba(0,0,0,.5); z-index:30; text-align:left; }
   .qm .qtip b{ color:#fff; }
   .qm:hover .qtip, .qm:focus .qtip, .qm:focus-within .qtip{ display:block; }
+  .tgrid{ display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); margin:6px 0 14px; }
+  .tstat{ background:#F8F8F8; border-radius:8px; padding:10px 12px; font-size:12.5px; color:var(--ink-soft); line-height:1.4; }
+  .tstat b{ display:block; font-size:20px; color:var(--ink); margin-bottom:2px; }
+  table.hm{ border-collapse:collapse; width:100%; font-size:13px; min-width:560px; }
+  table.hm th, table.hm td{ padding:8px 10px; border:1px solid var(--line); text-align:right; vertical-align:top; }
+  table.hm th{ background:#F8F8F8; font-size:12px; color:var(--ink-soft); }
+  table.hm th:first-child, table.hm td:first-child{ text-align:left; }
+  table.hm td b{ color:var(--ink); }
+  table.hm td small{ display:block; color:var(--ink-soft); font-size:11.5px; }
+  table.hm td.cur{ outline:2px solid #347AF0; outline-offset:-2px; }
+  table.hm tr.tot td{ font-weight:600; background:#FAFAFA; }
+  .rank{ display:inline-grid; place-items:center; min-width:24px; height:24px; border-radius:99px; background:#EEF4FE; color:#347AF0; font-size:12px; font-weight:700; }
 </style>
 </head>
 <body data-tool="collection-agency">
@@ -268,6 +280,7 @@
     <button class="tab" role="tab" data-tab="send" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg><span class="lbl">Send to agency</span> <span class="cnt hot" id="sendCnt">0</span></button>
     <button class="tab" role="tab" data-tab="all" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 010 8M22 21c0-3-2-5-4-5.5"/></svg><span class="lbl">All users</span> <span class="cnt" id="allCnt">0</span></button>
     <button class="tab" role="tab" data-tab="suspicious" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg><span class="lbl">Suspicious users</span> <span class="cnt" id="suspCnt">0</span></button>
+    <button class="tab" role="tab" data-tab="tools" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span class="lbl">Decision tools</span></button>
     <button class="tab" role="tab" data-tab="setup" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span class="lbl">Setup &amp; logic</span></button>
     <div class="island" role="group" aria-label="Island">
       <button type="button" data-isl="" aria-pressed="true">All islands</button><button type="button" data-isl="AW" aria-pressed="false">Aruba</button><button type="button" data-isl="CW" aria-pressed="false">Curaçao</button><button type="button" data-isl="SX" aria-pressed="false">St. Maarten</button>
@@ -366,6 +379,45 @@
       <div class="row-btns" style="margin-bottom:10px"><button type="button" class="btn btn-primary" id="suspRun">Run ID nr check</button><button type="button" class="btn btn-secondary" id="suspCsv">Download CSV</button><span class="hint" id="suspState"></span></div>
       <div class="tw"><table class="d" id="tblSusp"><thead><tr><th>Customer</th><th class="n">Days late</th><th class="n">Past due</th><th class="n">Principal + interest balance</th><th>ID nr on payslip</th><th>Advice</th><th>Checked</th></tr></thead><tbody></tbody></table></div>
     </section>
+  </div>
+
+  <!-- ================= DECISION TOOLS ================= -->
+  <div data-panel="tools" hidden>
+    <div class="empty" id="toolsEmpty">No list loaded yet – load a list first (update icon ↻ → Paste new list).</div>
+    <div id="toolsBody" hidden>
+    <section class="section">
+      <h2 class="section-title">1. Who to call today <span class="tag" id="tCallTag">0 users</span></h2>
+      <p>Customers 31+ days late that we keep chasing ourselves (internal and final-notice groups), ranked by how much a call is worth: expected internal recovery, extra weight when they are close to day <span class="kSend">70</span>, less when they paid in the last 7 days or have no phone. <b>Ask</b> is the offer from the collections policy; <b>Accept from</b> is the lowest one-off settlement that still beats both the agency and chasing ourselves – any offer at or above it is a good deal.</p>
+      <div class="tools"><input id="tCallQ" type="search" placeholder="Search name, e-mail or phone" style="flex:1;min-width:180px"><select id="tCallN" title="How many"><option value="10">Top 10</option><option value="25" selected>Top 25</option><option value="50">Top 50</option><option value="9999">All</option></select><button type="button" class="btn btn-secondary" id="tCallCsv">Download call list (CSV)</button></div>
+      <div class="tw"><table class="d" id="tblCall"><thead></thead><tbody></tbody></table></div>
+    </section>
+    <section class="section">
+      <h2 class="section-title">2. Coming up for the agency <span class="tag">next 30 days</span></h2>
+      <p>Not paying, balance above the minimum, and the agency already beats handling it ourselves – these customers reach day <span class="kSend">70</span> soon and will move to the Send-to-agency list unless they pay. This is the last window to save them internally, and the fee budget to plan for.</p>
+      <div class="tgrid" id="tPipeK"></div>
+      <div class="tools"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tPipeCsv">Download (CSV)</button></div>
+      <div class="tw"><table class="d" id="tblPipe"><thead></thead><tbody></tbody></table></div>
+    </section>
+    <section class="section">
+      <h2 class="section-title">3. Agency budget planner</h2>
+      <p>If the agency fees we can pay this month are limited, send the cases where the agency gains the most over handling it ourselves first. Enter the budget; empty = send everyone on the list.</p>
+      <div class="tools"><label for="tBudget" class="hint" style="margin:0">Fee budget this month (Fl)</label><input id="tBudget" type="number" min="0" step="250" style="width:150px"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tBudgetCsv">Download selected (CSV)</button></div>
+      <div class="tgrid" id="tBudgetSum"></div>
+      <div class="hint" id="tBudgetNote" style="margin:-4px 0 10px"></div>
+      <div class="tw"><table class="d" id="tblBudget"><thead></thead><tbody></tbody></table></div>
+    </section>
+    <section class="section">
+      <h2 class="section-title">4. What if the agency terms change?</h2>
+      <p>For everyone <span class="kSend">70</span>+ days late who is not paying enough to keep internally: how many cases are worth sending, and the total gain over handling them ourselves, for each combination of agency recovery rate and fee per case. Use it when negotiating with the agency. The outlined cell is today's setting (Logic levers).</p>
+      <div id="tWhatIf" style="overflow:auto"></div>
+      <p class="hint" id="tWhatIfNote" style="margin-top:10px"></p>
+    </section>
+    <section class="section">
+      <h2 class="section-title">5. Where the money is</h2>
+      <p>Principal + interest balance by payment history and days late, with the share we expect to collect if we keep chasing. Large balances with a low expected share are where a settlement or the agency makes the biggest difference.</p>
+      <div id="tMatrix" style="overflow:auto"></div>
+    </section>
+    </div>
   </div>
 
   <!-- ================= SETUP ================= -->
@@ -802,7 +854,7 @@ function render(){
  $('islTag').textContent={'':'All islands',AW:'Aruba',CW:'Curaçao',SX:'St. Maarten'}[island()]||'All islands';
  drawIc(); drawAccuracy(k); loadAiStore(); showAi(); drawCases(); showKf(); autoKf();
  drawCrit('tblSend',send); drawCrit('tblNear',near.sort(byPastDue));
- drawTable(); drawSusp();
+ drawTable(); drawSusp(); drawTools();
 }
 function suspList(){ return VIS.concat(HIDDEN||[]).filter(u=>susp(u)).sort((a,b)=>b.dpd-a.dpd); }
 function drawSusp(){
@@ -1361,6 +1413,93 @@ async function copyIc(k){
  catch(e){ st.className='status err'; st.textContent='Copying was blocked by the browser – click the button again.'; return; }
  st.innerHTML=`Ready: <b>${rows.length}</b> “${esc(g[1])}” messages. Intercom opened in a new tab – click your <b>2 · Intercom Versturen</b> bookmark there and sending starts by itself (within 15 minutes).`;
  window.open('https://app.intercom.com/','suave-intercom');
+}
+// ---------- decision tools (tab "Decision tools") ----------
+// Everything here uses the numbers already worked out per customer in evaluate() (loan tape balance, chance to pay,
+// expected internal / agency recovery) – nothing new is read from Suave.
+const T_HIST=['Good','Average','Weak','Poor'];
+// Lowest one-off settlement that beats both the agency (after fee and waiting) and chasing ourselves.
+function settleFloor(u){ return Math.min(u.tb, Math.max(0, Math.ceil(Math.max(u.evA,u.evI,0)/10)*10)); }
+function contactCell(u){ const d=digits(u.phone); return d?`<a href="tel:+${d}">+${d}</a><div class="sub2"><a href="https://wa.me/${d}" target="_blank" rel="noopener">WhatsApp</a></div>`:'<span class="no">no phone</span>'; }
+function tStat(v,l){ return `<div class="tstat"><b>${v}</b>${l}</div>`; }
+function lastShort(u){ return u.ds===99999?'never paid':u.ds===0?'paid today':`paid ${u.ds} days ago`; }
+function drawTools(){
+ if(!$('tblCall')) return;
+ const has=VIS.length>0; $('toolsEmpty').hidden=has; $('toolsBody').hidden=!has; if(!has) return;
+ const k=K(); document.querySelectorAll('.kSend').forEach(e=>e.textContent=k.send);
+ drawCallList(k); drawPipeline(k); drawBudget(k); drawWhatIf(k); drawMatrix(k);
+}
+// 1. Who to call today
+function callList(k){
+ const q=$('tCallQ').value;
+ return VIS.filter(u=>u.dpd>30&&(u.grp==='internal'||u.grp==='final')&&hit(u,q)).map(u=>{
+  const urg=u.dpd>=k.send-25&&u.dpd<k.send?1.3:u.grp==='final'?1.2:1, reach=digits(u.phone)?1:.6, fresh=u.ds<=7?.7:1;
+  u.callPrio=u.evI*urg*reach*fresh; return u; }).sort((a,b)=>b.callPrio-a.callPrio);
+}
+function drawCallList(k){
+ const all=callList(k), L=all.slice(0,+$('tCallN').value||25);
+ $('tCallTag').textContent=`${n(all.length,'user')} · ${fl(all.reduce((s,u)=>s+u.evI,0))} expected`;
+ $('tblCall').tHead.innerHTML='<tr><th>#</th><th>Customer</th><th class="r">Days late</th><th class="r">Past due / balance</th><th>Why call</th><th>Ask</th><th class="r">Accept from</th><th>Contact</th></tr>';
+ $('tblCall').tBodies[0].innerHTML=L.length?L.map((u,i)=>{ const P=policy(u), toAg=k.send-u.dpd;
+  return `<tr><td data-l="#"><span class="rank">${i+1}</span></td><td data-l="Customer">${nameCell(u)}${histTag(u)}</td><td class="n" data-l="Days late"><b>${u.dpd}</b></td><td class="n" data-l="Past due / balance"><b>${fl(u.pd)}</b><div class="sub2">of ${fl(u.tb)}</div></td>`+
+   `<td data-l="Why call">${Math.round(u.cure*100)}% chance · expect ${fl(u.evI)}<div class="sub2">${lastShort(u)}${toAg>0?` · agency in ${n(toAg,'day')}`:''}</div></td>`+
+   `<td data-l="Ask">${esc(offerShort(P))}<div class="sub2">${esc(DEC_NAME[P.dec])}</div></td><td class="n" data-l="Accept from"><b>${fl(settleFloor(u))}</b><div class="sub2">one payment</div></td><td data-l="Contact">${contactCell(u)}</td></tr>`; }).join(''):'<tr><td colspan="8" class="empty">Nobody to call.</td></tr>';
+}
+$('tCallQ').addEventListener('input',()=>VIS.length&&drawCallList(K()));
+$('tCallN').addEventListener('input',()=>VIS.length&&drawCallList(K()));
+$('tCallCsv').onclick=()=>{ const k=K(); csvDownload('call-list',['Rank','ID','Name','Island','Phone','E-mail','Days late','Past due','Principal + interest balance','Payment history','Chance they pay (%)','Expected internal','Days until agency','Last payment','Decision','Ask','Accept settlement from'],
+ callList(k).slice(0,+$('tCallN').value||25).map((u,i)=>{ const P=policy(u); return [i+1,u.id,u.name,u.cty,u.phone||'',u.email||'',u.dpd,u.pd.toFixed(2),u.tb.toFixed(2),u.histTxt,Math.round(u.cure*100),u.evI.toFixed(0),Math.max(0,k.send-u.dpd),u.lastShow,DEC_NAME[P.dec],offerShort(P),settleFloor(u)]; })); };
+// 2. Coming up for the agency
+function pipeline(k){ return VIS.filter(u=>u.dpd>=k.send-30&&u.dpd<k.send&&u.cr.bal&&u.cr.nopay&&u.adv>0).map(u=>{ u.toAg=k.send-u.dpd; return u; }).sort((a,b)=>a.toAg-b.toAg||b.tb-a.tb); }
+function drawPipeline(k){
+ const L=pipeline(k), B=[['Within 7 days',0,7],['In 8–14 days',8,14],['In 15–30 days',15,30]];
+ $('tPipeK').innerHTML=B.map(([l,a,b])=>{ const us=L.filter(u=>u.toAg>=a&&u.toAg<=b); return tStat(n(us.length,'user'),`${l}<br>${fl(us.reduce((s,u)=>s+u.tb,0))} balance · fees ${fl(us.length*k.cost)}`); }).join('')+
+  tStat(fl(L.reduce((s,u)=>s+u.evI,0)),`still expected if we save them internally (vs ${fl(L.reduce((s,u)=>s+Math.max(0,u.evA),0))} via the agency)`);
+ $('tblPipe').tHead.innerHTML='<tr><th>Customer</th><th class="r">Days late</th><th>Reaches day '+k.send+'</th><th class="r">Balance</th><th>Last payment</th><th>Last chance offer</th></tr>';
+ $('tblPipe').tBodies[0].innerHTML=L.length?L.map(u=>`<tr><td data-l="Customer">${nameCell(u)}${histTag(u)}</td><td class="n" data-l="Days late"><b>${u.dpd}</b></td><td data-l="Reaches day ${k.send}"><b>${dstr(addDays(u.toAg))}</b><div class="sub2">in ${n(u.toAg,'day')}</div></td><td class="n" data-l="Balance"><b>${fl(u.tb)}</b><div class="sub2">past due ${fl(u.pd)}</div></td><td data-l="Last payment">${lastCell(u)}</td><td data-l="Offer">${esc(offerShort(policy(u)))}<div class="sub2">lowest acceptable one-off: ${fl(settleFloor(u))}</div></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Nobody reaches the agency in the next 30 days.</td></tr>';
+}
+$('tPipeCsv').onclick=()=>{ const k=K(); csvDownload('coming-up-for-agency',['ID','Name','Island','Phone','Days late','Reaches agency day on','Days until','Principal + interest balance','Past due','Last payment','Expected internal','Expected agency','Offer','Accept settlement from'],
+ pipeline(k).map(u=>[u.id,u.name,u.cty,u.phone||'',u.dpd,addDays(u.toAg).toISOString().slice(0,10),u.toAg,u.tb.toFixed(2),u.pd.toFixed(2),u.lastShow,u.evI.toFixed(0),u.evA.toFixed(0),offerShort(policy(u)),settleFloor(u)])); };
+// 3. Agency budget planner
+function budgetPlan(k){
+ const C=VIS.filter(u=>u.act===ACT.send).sort((a,b)=>b.adv-a.adv||b.score-a.score);
+ const v=$('tBudget').value, cap=v===''?C.length:Math.max(0,Math.floor(+v/Math.max(1,k.cost)));
+ return {C,cap,sel:C.slice(0,cap),rest:C.slice(cap)};
+}
+function drawBudget(k){
+ const {C,cap,sel,rest}=budgetPlan(k), sum=(L,f)=>L.reduce((s,u)=>s+f(u),0);
+ $('tBudget').placeholder=`all: ${fl(C.length*k.cost)}`;
+ const fees=sel.length*k.cost, gain=sum(sel,u=>u.adv), lost=sum(rest,u=>u.adv);
+ $('tBudgetSum').innerHTML=tStat(`${sel.length} of ${C.length}`,'cases sent')+tStat(fl(fees),'agency fees')+tStat(fl(sum(sel,u=>u.evA)),`expected via the agency after fees (vs ${fl(sum(sel,u=>u.evI))} internally)`)+tStat('+'+fl(gain),'gain over keeping them internal')+(fees?tStat((sum(sel,u=>u.evA+k.cost)/fees).toFixed(1)+'×',`collected for every Fl 1 of fees (${fl(sum(sel,u=>u.evA+k.cost))} before fees)`):'');
+ $('tBudgetNote').innerHTML=rest.length?`Not funded: ${n(rest.length,'case')} – ${fl(lost)} gain left on the table. The next ${fl(k.cost)} of budget adds <b>${fl(rest[0].adv)}</b> (${esc(rest[0].name)}). Keep chasing these internally until next month.`:C.length?'The budget covers every case on the Send-to-agency list.':'';
+ $('tblBudget').tHead.innerHTML='<tr><th>#</th><th>Customer</th><th class="r">Days late</th><th class="r">Balance</th><th class="r">Via agency</th><th class="r">Internally</th><th class="r">Gain</th><th>Plan</th></tr>';
+ $('tblBudget').tBodies[0].innerHTML=C.length?C.map((u,i)=>`<tr${i<cap?'':' style="opacity:.55"'}><td data-l="#"><span class="rank">${i+1}</span></td><td data-l="Customer">${nameCell(u)}</td><td class="n" data-l="Days late"><b>${u.dpd}</b></td><td class="n" data-l="Balance">${fl(u.tb)}</td><td class="n" data-l="Via agency">${fl(u.evA)}</td><td class="n" data-l="Internally">${fl(u.evI)}</td><td class="n" data-l="Gain"><b class="yes">+${fl(u.adv)}</b></td><td data-l="Plan">${i<cap?'<span class="pill send">Send this month</span>':'<span class="pill internal">Next month</span>'}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">Nobody on the Send-to-agency list.</td></tr>';
+}
+$('tBudget').addEventListener('input',()=>VIS.length&&drawBudget(K()));
+$('tBudgetCsv').onclick=()=>{ const k=K(); csvDownload('agency-budget-plan',['Rank','ID','Name','Island','Days late','Principal + interest balance','Expected via agency (after fee)','Expected internal','Gain','Agency score'],
+ budgetPlan(k).sel.map((u,i)=>[i+1,u.id,u.name,u.cty,u.dpd,u.tb.toFixed(2),u.evA.toFixed(0),u.evI.toFixed(0),u.adv.toFixed(0),u.score])); };
+// 4. What if the agency terms change?
+function drawWhatIf(k){
+ // same rules as the Send-to-agency list, only the agency gain is recalculated for each combination
+ const pop=VIS.filter(u=>u.dpd>=k.send&&!u.lately&&(u.act===ACT.send||u.act===ACT.plan)), td=Math.pow(1+k.disc/100,k.wait/12);
+ const uniq=a=>[...new Set(a)].sort((x,y)=>x-y);
+ const recs=uniq([25,35,45,55,65,k.aw]), fees=uniq([150,200,250,300,350,k.cost]);
+ const cell=(r,f)=>{ let c=0,g=0; pop.forEach(u=>{ const a=u.tb*r/100/td-f; if(a>u.evI){ c++; g+=a-u.evI; } }); return [c,g]; };
+ const all=recs.flatMap(r=>fees.map(f=>cell(r,f)[1])), mx=Math.max(1,...all);
+ $('tWhatIf').innerHTML=`<table class="hm"><tr><th>Agency collects ↓ · fee per case →</th>${fees.map(f=>`<th>${fl(f)}</th>`).join('')}</tr>`+recs.map(r=>`<tr><th style="text-align:left">${r}% of balance</th>${fees.map(f=>{ const [c,g]=cell(r,f), cur=r===k.aw&&f===k.cost;
+   return `<td class="${cur?'cur':''}" style="background:rgba(0,184,148,${(.06+.34*g/mx).toFixed(2)})"><b>${n(c,'case')}</b><small>+${flk(g)} gain</small></td>`; }).join('')}</tr>`).join('')+'</table>';
+ const S=VIS.filter(u=>u.act===ACT.send), tb=S.reduce((s,u)=>s+u.tb,0), need=S.reduce((s,u)=>s+u.evI+k.cost,0);
+ $('tWhatIfNote').innerHTML=`${n(pop.length,'customer')} ${k.send}+ days late and not paying enough to keep internally. `+(S.length&&tb>0?`Break-even: at a fee of ${fl(k.cost)}, the agency must collect at least <b>${(need*td/tb*100).toFixed(1)}%</b> of the balance for today's Send-to-agency list (${n(S.length,'case')}) to beat handling it ourselves. `:'')+`Waiting ${k.wait} months for the money is counted at ${k.disc}% a year.`;
+}
+// 5. Where the money is
+function drawMatrix(k){
+ const C=[['1–30',1,30],[`31–${k.send-1}`,31,k.send-1],[`${k.send}–90`,k.send,90],['91+',91,1e9]].filter(c=>c[1]<=c[2]);
+ const agg=L=>({n:L.length,tb:L.reduce((s,u)=>s+u.tb,0),ev:L.reduce((s,u)=>s+u.evI,0)});
+ const inC=(u,c)=>u.dpd>=c[1]&&u.dpd<=c[2], mxc=Math.max(1,...T_HIST.flatMap(h=>C.map(c=>agg(VIS.filter(u=>u.histTxt===h&&inC(u,c))).tb)));
+ const td=(a,plain)=>a.n?`<td style="background:${plain?'#FAFAFA':`rgba(244,114,48,${(.04+.6*a.tb/mxc).toFixed(2)})`}"><b>${fl(a.tb)}</b><small>${n(a.n,'user')} · ${Math.round(100*a.ev/(a.tb||1))}% expected</small></td>`:'<td><small>–</small></td>';
+ $('tMatrix').innerHTML=`<table class="hm"><tr><th>Payment history ↓ · days late →</th>${C.map(c=>`<th>${c[0]}</th>`).join('')}<th>Total</th></tr>`+
+  T_HIST.map(h=>{ const R=VIS.filter(u=>u.histTxt===h); return `<tr><td>${histTag({hist:'',histTxt:h})}</td>${C.map(c=>td(agg(R.filter(u=>inC(u,c))))).join('')}${td(agg(R),1)}</tr>`; }).join('')+
+  `<tr class="tot"><td>Total</td>${C.map(c=>td(agg(VIS.filter(u=>inC(u,c))),1)).join('')}${td(agg(VIS),1)}</tr></table>`;
 }
 // ---------- island filter ----------
 function island(){ const b=document.querySelector('.island [aria-pressed="true"]'); return b?b.dataset.isl:''; }
