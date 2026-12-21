@@ -77,7 +77,7 @@
   .sched button{ width:44px; height:44px; border:0; background:none; color:var(--danger); font-size:18px; cursor:pointer; }
   .toast{ position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:60; background:#1C2A36; color:#fff; padding:12px 20px; border-radius:999px; font-weight:600; font-size:14.5px; max-width:calc(100vw - 32px); }
   .toast.bad{ background:var(--danger); border-radius:16px; }
-  @media (max-width:560px){ .cal{ gap:4px; } .cal button{ height:56px; border-radius:10px; } .sky-in{ padding:14px 16px 0; min-height:320px; } .entry{ padding:14px 16px 20px; } .totals b{ font-size:20px; } .cal button b{ font-size:12.5px; letter-spacing:-.3px; } .btn-primary{ width:100%; } }
+  @media (max-width:560px){ .cal{ gap:4px; } .cal button{ height:56px; border-radius:10px; } .sky-in{ padding:14px 16px 0; min-height:320px; } .entry{ padding:14px 16px 20px; } .totals{ gap:8px; } .totals b{ font-size:17px; } .totals div:first-child b{ font-size:25px; line-height:.75; } .cal button b{ font-size:12.5px; letter-spacing:-.3px; } .btn-primary{ width:100%; } }
 </style>
 </head>
 <body>
@@ -139,7 +139,7 @@
     <section class="section">
       <h2>Export PDF</h2>
       <div class="row"><div class="field"><label for="from">From</label><input type="date" id="from"></div><div class="field"><label for="to">To</label><input type="date" id="to"></div></div>
-      <div class="field"><label for="kind">Include</label><select id="kind"><option value="all">All worked hours</option><option value="ot">Overtime days only</option></select></div>
+      <div class="field"><label for="kind">Include</label><select id="kind"><option value="all">Regular hours and overtime</option><option value="ot">Overtime days only</option></select></div>
       <button type="button" class="btn btn-primary" id="pdf">Export PDF</button>
       <p class="err" id="pdfErr" role="alert"></p>
     </section>
@@ -151,7 +151,7 @@
         <ul class="sched" id="sched"></ul>
         <div class="wd" id="wd" role="group" aria-label="Working days"></div>
         <div class="row"><div class="field"><label for="sStart">Start</label><input type="time" id="sStart" required></div><div class="field"><label for="sEnd">End</label><input type="time" id="sEnd" required></div>
-        <div class="field"><label for="sBreak">Unpaid break (minutes)</label><input type="number" id="sBreak" min="0" max="600" step="1"></div><div class="field"><label for="sFrom">Applies from</label><input type="date" id="sFrom" required></div></div>
+        <div class="field"><label for="sBreak">Unpaid break (minutes)</label><input type="number" id="sBreak" min="0" max="600" step="1"></div><div class="field"><label for="sMon">Regular hours per month</label><input type="text" id="sMon" inputmode="decimal" autocomplete="off"><div class="hint">Leave empty to count your working days instead.</div></div><div class="field"><label for="sFrom">Applies from</label><input type="date" id="sFrom" required></div></div>
         <button class="btn btn-secondary">Save settings</button><p class="err" id="setErr" role="alert"></p>
       </form>
       <form id="pwF"><h3>Change password</h3>
@@ -202,6 +202,17 @@ const otOf = d => days[d] ? days[d].ot : 0;
 // Time you went home: overtime starts when the shift ends, or at the usual start time on a free day
 function wentHome(d, o, off){ const s = shift(d); if (!s) return 720 + o; return (isWork(d) && !off ? mins(s.end) : mins(s.start)) + o; }
 function range(a,b){ const out = []; for (let d = a; d <= b; d = add(d,1)) out.push(d); return out; }
+
+// Fixed regular hours per month (contract). 0 = count the working days instead.
+const MONTHLY = 86.67;
+const monthly = s => s ? (s.mon === undefined ? MONTHLY : s.mon) : 0;
+// Regular minutes for a period. With fixed monthly hours it must be whole months (1st to last, or e.g. 21st to 20th); otherwise null.
+function regular(a,b){
+  const l = range(a,b); if (!l.some(d => monthly(shift(d)))) return sum(l,reg);
+  let t = 0, s = a, n = 0; const [y,m,d] = a.split("-").map(Number);
+  while (s <= b){ const nx = iso(new Date(y,m-1+(++n),d,12)), e = add(nx,-1); if (e > b) return null; const k = shift(e); t += monthly(k) ? monthly(k)*60 : sum(range(s,e),reg); s = nx; }
+  return t;
+}
 
 /* ---- sky colours by clock time ---- */
 const SKY = [[0,"080B26","1B2150"],[5,"1B2458","7A4A78"],[6.5,"3B4A8C","F7B58A"],[9,"2368D8","BFE0FF"],[12,"1F6FE5","9FD0FF"],[15,"2A66C8","FFE0A8"],[17,"44529F","FFB35C"],[18.5,"5A2F7A","FF6B4A"],[19.5,"2B2460","B2456E"],[21,"12163F","3A2F6B"],[24,"080B26","1B2150"]];
@@ -322,7 +333,7 @@ window.addEventListener("beforeunload", e => { if (dirty) e.preventDefault(); })
 const sum = (l,f) => l.reduce((a,d) => a+f(d), 0);
 const lastOf = m => { const [y,k] = m.split("-").map(Number); return m+"-"+p2(new Date(y,k,0).getDate()); };
 function month(){
-  const l = range(view+"-01", lastOf(view)), o = sum(l,otOf), r = sum(l,reg), [y,m] = view.split("-").map(Number), cal = $("cal");
+  const l = range(view+"-01", lastOf(view)), o = sum(l,otOf), r = regular(l[0],l[l.length-1]), [y,m] = view.split("-").map(Number), cal = $("cal");
   $("mTxt").textContent = MON[m-1]+" "+y; $("nextM").disabled = view >= today().slice(0,7);
   $("tOt").textContent = hrs(o)+" h"; $("tReg").textContent = hrs(r)+" h"; $("tAll").textContent = hrs(o+r)+" h";
   cal.textContent = ""; [1,2,3,4,5,6,0].forEach(i => { const s = document.createElement("span"); s.textContent = DAY[i]; cal.append(s); });
@@ -337,7 +348,7 @@ function month(){
     b.onclick = () => { if (!leave()) return; pick(d); $("sky").scrollIntoView({behavior:"smooth",block:"center"}); };
     cal.append(b);
   });
-  $("from").value = l[0]; $("to").value = l[l.length-1] > today() ? today() : l[l.length-1];
+  $("from").value = l[0]; $("to").value = l[l.length-1] > today() && !monthly(shift(l[l.length-1])) ? today() : l[l.length-1];
 }
 const mv = n => { const [y,m] = view.split("-").map(Number), d = new Date(y,m-1+n,1,12); view = iso(d).slice(0,7); month(); };
 $("prevM").onclick = () => mv(-1); $("nextM").onclick = () => mv(1);
@@ -347,10 +358,10 @@ $("wd").innerHTML = [1,2,3,4,5,6,0].map(i => '<label><input type="checkbox" valu
 function fillSettings(){
   $("sName").value = settings.name; const s = shift(today()) || settings.schedules[0] || {days:[1,2,3,4,5],start:"08:00",end:"12:00",brk:0,from:today()};
   $("wd").querySelectorAll("input").forEach(i => i.checked = s.days.includes(+i.value));
-  $("sStart").value = s.start; $("sEnd").value = s.end; $("sBreak").value = s.brk||0; $("sFrom").value = s.from;
+  $("sStart").value = s.start; $("sEnd").value = s.end; $("sBreak").value = s.brk||0; $("sFrom").value = s.from; $("sMon").value = monthly(s) || "";
   const ul = $("sched"); ul.textContent = "";
   settings.schedules.slice().sort((a,b) => a.from < b.from ? -1 : 1).forEach(x => {
-    const li = document.createElement("li"), t = document.createElement("span"); t.textContent = "From "+nice(x.from).slice(4)+": "+[1,2,3,4,5,6,0].filter(i => x.days.includes(i)).map(i => DAY[i]).join(", ")+", "+x.start+"–"+x.end+" ("+hrs(len(x))+" h)"; li.append(t);
+    const li = document.createElement("li"), t = document.createElement("span"); t.textContent = "From "+nice(x.from).slice(4)+": "+[1,2,3,4,5,6,0].filter(i => x.days.includes(i)).map(i => DAY[i]).join(", ")+", "+x.start+"–"+x.end+(monthly(x) ? ", "+monthly(x)+" h per month" : " ("+hrs(len(x))+" h)"); li.append(t);
     if (settings.schedules.length > 1){ const b = document.createElement("button"); b.type = "button"; b.textContent = "✕"; b.setAttribute("aria-label","Remove shift from "+nice(x.from)); b.onclick = () => { if (confirm("Remove this shift? Regular hours are recalculated.")) saveSet({name:settings.name, schedules:settings.schedules.filter(z => z !== x)}); }; li.append(b); }
     ul.append(li);
   });
@@ -360,7 +371,8 @@ async function saveSet(s){
   try { await api("PUT","/settings",{settings:s}); settings = s; fillSettings(); $("offL").hidden = !isWork(sel); paint(); month(); toast("Settings saved"); } catch(e){ $("setErr").textContent = e.message; }
 }
 $("setF").onsubmit = e => {
-  e.preventDefault(); const n = {from:$("sFrom").value, days:[...$("wd").querySelectorAll("input:checked")].map(i => +i.value), start:$("sStart").value, end:$("sEnd").value, brk:Math.max(0, parseInt($("sBreak").value)||0)};
+  e.preventDefault(); const n = {from:$("sFrom").value, days:[...$("wd").querySelectorAll("input:checked")].map(i => +i.value), start:$("sStart").value, end:$("sEnd").value, brk:Math.max(0, parseInt($("sBreak").value)||0), mon:+($("sMon").value.trim().replace(",",".") || 0)};
+  if (!(n.mon >= 0 && n.mon <= 744)) return $("setErr").textContent = "Write the monthly hours like 86.67.";
   if (!n.days.length) return $("setErr").textContent = "Pick at least one working day.";
   if (len(n) <= 0) return $("setErr").textContent = "The end time must be after the start time and break.";
   saveSet({name:$("sName").value.trim(), schedules:settings.schedules.filter(s => s.from !== n.from).concat(n)});
@@ -379,8 +391,8 @@ async function buildPdf(a, b, kind){
   const R = await doc.embedFont(StandardFonts.Helvetica), B = await doc.embedFont(StandardFonts.HelveticaBold), set = new Set(R.getCharacterSet());
   const safe = s => [...String(s).normalize("NFC")].filter(c => set.has(c.codePointAt(0))).join(""), col = c => C(c[0]/255,c[1]/255,c[2]/255);
   const INK = col([28,42,54]), SOFT = col([92,114,134]), LINE = col([216,224,234]), BLUE = col([52,122,240]), WHITE = C(1,1,1);
-  const all = range(a,b), rows = all.filter(d => otOf(d) || (kind === "all" && (reg(d) || (days[d] && (days[d].off || days[d].note))))), O = sum(all,otOf), G = sum(all,reg);
-  const W = 595.28, L = 48, E = W-48, X = kind === "all" ? {reg:225,ot:290,tot:350,note:372} : {ot:225,note:250};
+  const all = range(a,b), fix = kind === "all" && all.some(d => monthly(shift(d))), rows = all.filter(d => otOf(d) || (kind === "all" && ((!fix && reg(d)) || (days[d] && (days[d].off || days[d].note))))), O = sum(all,otOf), G = regular(a,b);
+  const W = 595.28, L = 48, E = W-48, X = kind === "all" && !fix ? {reg:225,ot:290,tot:350,note:372} : {ot:225,note:250};
   let pg, y; doc.setTitle("Hours "+a+" to "+b);
   const tx = (s,x,yy,z=9.5,f=R,c=INK) => pg.drawText(safe(s),{x,y:yy,size:z,font:f,color:c}), rt = (s,x,yy,z=9.5,f=R,c=INK) => tx(s,x-f.widthOfTextAtSize(safe(s),z),yy,z,f,c);
   // long notes continue on the next line
@@ -403,9 +415,10 @@ async function buildPdf(a, b, kind){
     lines.forEach((l,i) => tx(l,X.note,y-i*12,9.5,R,SOFT));
     y -= 6 + (lines.length-1)*12; pg.drawLine({start:{x:L,y},end:{x:E,y},thickness:.5,color:LINE}); y -= 13;
   }
-  if (!rows.length){ tx("No hours in this period.",L,y,10,R,SOFT); y -= 19; }
-  if (y < 130) page();
-  tx("Total",L+14,y,10,B); if (X.reg){ rt(hrs(G),X.reg,y,10,B); rt(hrs(O+G),X.tot,y,10,B); } rt(hrs(O),X.ot,y,10,B,BLUE);
+  if (!rows.length){ tx(fix ? "No overtime in this period." : "No hours in this period.",L,y,10,R,SOFT); y -= 19; }
+  if (y < 165) page();
+  if (fix) [["Overtime",O],["Regular hours",G]].forEach(([l,v]) => { tx(l,L+14,y,10); rt(hrs(v),X.ot,y,10); y -= 17; });
+  tx("Total",L+14,y,10,B); if (X.reg){ rt(hrs(G),X.reg,y,10,B); rt(hrs(O+G),X.tot,y,10,B); } rt(hrs(fix ? O+G : O),X.ot,y,10,B,BLUE);
   y -= 64; [[L,"Employee"],[L+260,"Manager"]].forEach(([x,l]) => { pg.drawLine({start:{x,y},end:{x:x+210,y},thickness:.8,color:INK}); tx(l+" signature and date",x,y-13,9,R,SOFT); });
   const ps = doc.getPages(); ps.forEach((p,i) => { pg = p; rt("Page "+(i+1)+" of "+ps.length,E,28,8.5,R,SOFT); });
   return doc.save();
@@ -414,6 +427,7 @@ $("pdf").onclick = async () => {
   const a = $("from").value, b = $("to").value, er = $("pdfErr"), bt = $("pdf"); er.textContent = "";
   if (!a || !b || a > b) return er.textContent = "Pick a From day that comes before the To day.";
   if ((dt(b)-dt(a))/864e5 > 1100) return er.textContent = "Pick a period of 3 years or less.";
+  if ($("kind").value === "all" && regular(a,b) === null) return er.textContent = "Your regular hours are per month, so pick whole months (like the 1st to the last day), or choose Overtime days only.";
   if (dirty) return er.textContent = "Save the day you're editing first.";
   if (!window.PDFLib) return er.textContent = "The PDF maker didn't load. Check your internet and reload the page.";
   bt.disabled = true;
