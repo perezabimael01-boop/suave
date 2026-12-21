@@ -78,6 +78,8 @@
   .sched .link{ width:auto; padding:0 4px; color:#2563D9; font:600 14px var(--font); }
   #rec p:not(.err){ margin:0; max-width:60ch; }
   .reccode{ margin:16px 0 0; padding:16px 8px; border-radius:14px; background:#EEF4FE; text-align:center; font:700 clamp(17px,5.2vw,24px)/1.3 ui-monospace,Menlo,Consolas,monospace; user-select:all; -webkit-user-select:all; white-space:nowrap; }
+  .gbtn{ display:flex; justify-content:center; min-height:44px; color-scheme:light; }
+  .or{ display:flex; align-items:center; gap:12px; margin:18px 0; color:var(--ink-soft); font-size:14px; } .or::before, .or::after{ content:""; flex:1; height:1px; background:var(--line); }
   .toast{ position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:60; background:#1C2A36; color:#fff; padding:12px 20px; border-radius:999px; font-weight:600; font-size:14.5px; max-width:calc(100vw - 32px); }
   .toast.bad{ background:var(--danger); border-radius:16px; }
   @media (max-width:560px){ .cal{ gap:4px; } .cal button{ height:56px; border-radius:10px; } .sky-in{ padding:14px 16px 0; min-height:320px; } .entry{ padding:14px 16px 20px; } .totals{ gap:8px; } .totals b{ font-size:17px; } .totals div:first-child b{ font-size:25px; line-height:.75; } .cal button b{ font-size:12.5px; letter-spacing:-.3px; } .btn-primary{ width:100%; } }
@@ -94,6 +96,7 @@
   <form class="section lock" id="lock" hidden>
     <h2 id="lockTitle">Log in</h2>
     <div class="field setup" id="codeF"><label for="code" id="codeL">Invite code</label><input type="text" id="code" autocomplete="off" autocapitalize="none" spellcheck="false"><div class="hint" id="codeH">No code? Ask the person who invited you for a reset link.</div></div>
+    <div id="gBox" hidden><div id="gBtn" class="gbtn"></div><p class="or"><span id="orT">or with a password</span></p></div>
     <div class="field setup"><label for="nm">Your name, for the PDF</label><input type="text" id="nm" autocomplete="name" maxlength="80"></div>
     <div class="field"><label for="un">Username</label><input type="text" id="un" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" required></div>
     <div class="field"><label for="pw" id="pwL">Password</label><input type="password" id="pw" required></div>
@@ -173,8 +176,9 @@
         <div class="field"><label for="newP">New password</label><input type="password" id="newP" autocomplete="new-password" minlength="8" required></div></div>
         <button class="btn btn-secondary">Change password</button><p class="err" id="pwErr" role="alert"></p>
       </form>
-      <h3>Recovery code</h3><p class="hint">Use it on the login page if you forget your password. Making a new code cancels the old one.</p>
-      <div class="actions"><button type="button" class="btn btn-secondary" id="recNew">Make a new code</button></div>
+      <div id="gSet" hidden><h3>Google</h3><p class="hint" id="gTxt"></p><div id="gLink" class="gbtn" style="justify-content:flex-start"></div><p class="err" id="gErr" role="alert"></p></div>
+      <div id="recSet"><h3>Recovery code</h3><p class="hint">Use it on the login page if you forget your password. Making a new code cancels the old one.</p>
+      <div class="actions"><button type="button" class="btn btn-secondary" id="recNew">Make a new code</button></div></div>
       <div id="admin" hidden><h3>Invite others</h3>
         <p class="hint">Anyone with this link can make their own account. They only see their own hours, and never yours.</p>
         <div class="field"><label for="link">Invite link</label><input type="text" id="link" readonly></div>
@@ -197,7 +201,7 @@ const API = "https://suave-hours.perezabimael01.workers.dev", TOKEN = "suave.hou
 const $ = id => document.getElementById(id);
 const MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const DAY = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-let token = "", days = {}, settings = {name:"",schedules:[]}, sel, view, ot = 0, dirty = false, user = "", setup = false, code = "", reset = "", rUser = "", forgot = false;
+let token = "", days = {}, settings = {name:"",schedules:[]}, sel, view, ot = 0, dirty = false, user = "", setup = false, code = "", reset = "", rUser = "", forgot = false, gId = null, gReady = null;
 try { token = localStorage.getItem(TOKEN) || ""; } catch(e){}
 const keep = t => { token = t; try { t ? localStorage.setItem(TOKEN, t) : localStorage.removeItem(TOKEN); } catch(e){} };
 
@@ -275,6 +279,7 @@ function showLock(msg){
   if (code) $("codeF").hidden = true;
   $("codeH").hidden = !forgot; $("codeL").textContent = forgot ? "Recovery code" : "Invite code"; $("forgotB").hidden = setup || forgot || !!reset;
   if (forgot) $("codeF").hidden = false;
+  $("gBox").hidden = !gId || forgot || !!reset; drawGoogle("gBtn", setup ? "signup_with" : "signin_with");
   $("un").readOnly = !!reset; $("swap").hidden = !!reset; if (reset) $("un").value = rUser;
   $("lockTitle").textContent = setup ? "Create your account" : "Log in";
   $("pwL").textContent = setup ? "Password (8 characters or more)" : "Password";
@@ -300,11 +305,11 @@ $("lock").onsubmit = async e => {
       const s = newSalt(), d = await api("POST","/recover",{username:un, code:$("code").value, salt:s, key:await derive(pw,s)}); keep(d.token); rc = d.recovery; forgot = false; $("code").value = "";
     } else if (setup){
       const s = newSalt();
-      keep((await api("POST","/signup",{code: code || $("code").value, username:un, salt:s, key:await derive(pw,s), settings:{name:$("nm").value.trim(), schedules:[{from:today().slice(0,8)+"01", days:[1,2,3,4,5], start:"08:00", end:"17:00", brk:60, mon:0}]}})).token);
+      keep((await api("POST","/signup",{code: code || $("code").value, username:un, salt:s, key:await derive(pw,s), settings:firstShift()})).token);
       setup = false; code = "";
     } else keep((await api("POST","/login",{username:un, key:await derive(pw,await saltOf(un))})).token);
     $("pw").value = $("pw2").value = ""; await open(); if (rc) showCode(rc, true);
-    if (fresh){ $("settings").open = true; $("settings").scrollIntoView({behavior:"smooth"}); toast("Welcome! Check your regular shift first."); }
+    if (fresh) welcome();
   } catch(x){ er.textContent = x.message; }
   b.disabled = false; b.textContent = t;
 };
@@ -316,7 +321,8 @@ async function open(){
   settings = Object.assign({name:"",schedules:[]}, d.settings);
   user = d.username; $("pwUser").value = user; $("lead").textContent = "Logged in as "+user+". Only you see these hours.";
   $("admin").hidden = !d.invite; if (d.invite){ showInvite(d.invite); showPeople(d.people); }
-  $("rec").hidden = d.hasRecovery; if (!d.hasRecovery) askCode("Never get locked out","If you forget your password, a recovery code lets you choose a new one. Make it now and keep it somewhere safe.");
+  $("pwF").hidden = $("recSet").hidden = !d.hasPassword; showGoogle(d.google);
+  $("rec").hidden = d.hasRecovery || !d.hasPassword; if (!$("rec").hidden) askCode("Never get locked out","If you forget your password, a recovery code lets you choose a new one. Make it now and keep it somewhere safe.");
   $("lock").hidden = true; $("app").hidden = false; $("logout").hidden = false;
   view = today().slice(0,7); pick(today()); fillSettings();
 }
@@ -423,6 +429,27 @@ $("pwF").onsubmit = async e => {
   if (b) b.disabled = false;
 };
 
+/* ---- Sign in with Google ---- */
+const firstShift = () => ({name:$("nm").value.trim(), schedules:[{from:today().slice(0,8)+"01", days:[1,2,3,4,5], start:"08:00", end:"17:00", brk:60, mon:0}]});
+function loadGoogle(){
+  return gReady = gReady || new Promise((ok,no) => { const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.onerror = no; s.onload = () => { google.accounts.id.initialize({client_id:gId, callback:onGoogle}); ok(); }; document.head.append(s); });
+}
+async function drawGoogle(id, text){
+  if (!gId) return;
+  try { await loadGoogle(); const e = $(id); e.textContent = ""; google.accounts.id.renderButton(e, {theme:"outline", size:"large", shape:"pill", text, locale:"en", width:Math.min(320, Math.max(220, (e.parentNode.clientWidth||300)))}); }
+  catch(x){ $("gBox").hidden = true; }
+}
+async function onGoogle(res){
+  if (user){ $("gErr").textContent = ""; try { showGoogle((await api("POST","/google-link",{credential:res.credential})).google); toast("Google connected"); } catch(x){ $("gErr").textContent = x.message; } return; }
+  const er = $("lockErr"); er.textContent = "Checking…";
+  try {
+    const d = await api("POST","/google",{credential:res.credential, code: code || (setup ? $("code").value : ""), settings:firstShift()});
+    keep(d.token); er.textContent = ""; setup = false; code = ""; await open(); if (d.fresh) welcome();
+  } catch(x){ er.textContent = x.message; }
+}
+function showGoogle(mail){ $("gSet").hidden = !gId; $("gTxt").textContent = mail ? "Connected to "+mail+". You can log in with the Google button." : "Connect Google to log in without typing a password."; $("gLink").textContent = ""; if (!mail) drawGoogle("gLink","continue_with"); }
+function welcome(){ $("settings").open = true; $("settings").scrollIntoView({behavior:"smooth"}); toast("Welcome! Check your regular shift first."); }
+
 /* ---- recovery code ---- */
 function askCode(t, p){ $("recT").textContent = t; $("recP").textContent = p; $("recShow").hidden = $("recSave").hidden = $("recDone").hidden = true; $("recMake").hidden = false; $("recErr").textContent = ""; $("rec").hidden = false; }
 function showCode(c, used){
@@ -521,8 +548,12 @@ window.addEventListener("hashchange", () => { if (/^#(join|reset)=/.test(locatio
 const m = /^#(join|reset)=([\w-]+)$/.exec(location.hash);
 if (m) history.replaceState(null,"",location.pathname);
 if (m && m[1] === "join"){ code = m[2]; setup = true; }
-if (m && m[1] === "reset") api("POST","/reset",{code:m[2]}).then(d => { reset = m[2]; rUser = d.username; showLock(); }).catch(e => showLock(e.message));
-else if (token) open().catch(e => { if (e.status !== 401) showLock(e.message); }); else showLock();
+(async () => {
+  try { gId = (await api("GET","/config")).google; } catch(e){}
+  if (m && m[1] === "reset"){ try { rUser = (await api("POST","/reset",{code:m[2]})).username; reset = m[2]; showLock(); } catch(e){ showLock(e.message); } }
+  else if (token){ try { await open(); } catch(e){ if (e.status !== 401) showLock(e.message); } }
+  else showLock();
+})();
 })();
 </script>
 </body>
