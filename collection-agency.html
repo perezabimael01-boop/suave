@@ -748,15 +748,23 @@ function agencyCheck(){
       }));
       const today = new Date().toISOString().slice(0, 10), d30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), d90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), d180 = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
       let i = 0, done = 0, fails = 0;
+      let queue = list;
       async function worker(){
-        while (i < list.length){
-          const u = list[i++]; let op = 0, rem = 0, paid = 0, tot = 0, last = "", a30 = 0, a90 = 0, lastAmt = 0; const pays = []; const sig = { done: 0, onTime: 0, paidN: 0, decl: "", declAt: "", fails90: 0, late30: 0, left: 0, firstMissed: 0, months6: new Set() };
+        while (i < queue.length){
+          const u = queue[i++]; delete u.detailFailed; let op = 0, rem = 0, paid = 0, tot = 0, last = "", a30 = 0, a90 = 0, lastAmt = 0; const pays = []; const sig = { done: 0, onTime: 0, paidN: 0, decl: "", declAt: "", fails90: 0, late30: 0, left: 0, firstMissed: 0, months6: new Set() };
           try {
-            const j = await (await fetch("/api/v1/admin/manage-user/detail/" + u.id, { method: "POST", headers: H(), body: "{}" })).json();
+            // Retry: a failed or empty answer must never look like "never paid"
+            let j = null;
+            for (let t = 0; t < 3 && !(j && j.data && typeof j.data === "object" && Object.keys(j.data).length); t++){
+              if (t) await new Promise(r => setTimeout(r, 1500 * t));
+              try { const r = await fetch("/api/v1/admin/manage-user/detail/" + u.id, { method: "POST", headers: H(), body: "{}" }); j = r.ok ? await r.json() : null; } catch(e){ j = null; }
+            }
+            if (!(j && j.data && typeof j.data === "object" && Object.keys(j.data).length)) throw new Error("detail not read");
             const dd = j.data || {};
             const slips = [].concat(dd.payslip || [], dd.payslip_past || []);
             sig.emp = slips.some(x => x && x.company_name) ? 1 : 0;
             sig.phone = dd.phone_number ? 1 : 0;
+            sig.smallClaim = dd.has_small_claim ? 1 : 0;
             u.phone = dd.phone_number ? String(dd.phone_code || "") + String(dd.phone_number) : "";
             sig.since = String(dd.created_at || "").slice(0, 10);
             const cd = dd.method_default && dd.method_default.card, nw = new Date();
@@ -779,7 +787,7 @@ function agencyCheck(){
               });
               ms.forEach(m => { if (m.status === 1 && m.payment_date && m.payment_date <= today){ pays.push([m.payment_date, num(m.amount)]); if (m.payment_date > last) last = m.payment_date; if (m.payment_date >= d30) a30 += num(m.amount); if (m.payment_date >= d90) a90 += num(m.amount); } });
             });
-          } catch(e){ fails++; }
+          } catch(e){ fails++; u.detailFailed = 1; }
           pays.forEach(x => { if (x[0] === last) lastAmt += x[1]; });
           // Loan tape (Suave admin → Loan tape): principal balance, interest balance and the history of every loan of this user.
           const lt = { n: 0, open: 0, done: 0, paid: 0, months: 0, ia: 0, op: 0, ib: 0, first: "", got: 0 };
@@ -800,11 +808,14 @@ function agencyCheck(){
           }
           op = lt.op; rem = lt.op + lt.ib;   // principal balance + interest balance from the loan tape (Suave admin → Loan tape)
           u.lt = { n: lt.n, open: lt.open, done: lt.done, paid: lt.paid, months: lt.months, ia: Math.round(lt.ia), ib: Math.round(lt.ib * 100) / 100, first: lt.first, src: lt.got ? "tape" : "missing" };
-          Object.assign(u, { op: Math.round(op * 100) / 100, rem: Math.round(Math.max(rem, op) * 100) / 100, paid, tot, last, lastAmt: Math.round(lastAmt * 100) / 100, a30: Math.round(a30 * 100) / 100, a90: Math.round(a90 * 100) / 100, sig: { done: sig.done, ontime: sig.paidN ? Math.round(100 * sig.onTime / sig.paidN) / 100 : null, emp: sig.emp, phone: sig.phone, since: sig.since, cardExp: sig.cardExp, noCard: sig.noCard, decl: sig.decl, sal: sig.sal || null, slip: sig.slip || "", inst: Math.round(sig.inst || 0), fails90: sig.fails90, late30: sig.late30, left: sig.left, firstMissed: sig.firstMissed, m6: sig.months6.size } });
+          Object.assign(u, { op: Math.round(op * 100) / 100, rem: Math.round(Math.max(rem, op) * 100) / 100, paid, tot, last, lastAmt: Math.round(lastAmt * 100) / 100, a30: Math.round(a30 * 100) / 100, a90: Math.round(a90 * 100) / 100, sig: { done: sig.done, ontime: sig.paidN ? Math.round(100 * sig.onTime / sig.paidN) / 100 : null, emp: sig.emp, phone: sig.phone, since: sig.since, cardExp: sig.cardExp, noCard: sig.noCard, decl: sig.decl, sal: sig.sal || null, slip: sig.slip || "", inst: Math.round(sig.inst || 0), fails90: sig.fails90, late30: sig.late30, left: sig.left, firstMissed: sig.firstMissed, m6: sig.months6.size, smallClaim: sig.smallClaim || 0 } });
           done++; info(`Reading loans & payments: ${done} of ${list.length} users…`); $("prog").style.width = (100 * done / list.length) + "%";
         }
       }
       await Promise.all(Array.from({ length: 6 }, worker));
+      // Second pass, one at a time: users whose account/payments could not be read (busy server) – never leave them as "never paid"
+      const again = list.filter(u => u.detailFailed);
+      if (again.length){ info(`Reading ${again.length} users again that failed the first time…`); await new Promise(r => setTimeout(r, 3000)); queue = again; i = 0; fails = 0; done = list.length - again.length; await worker(); }
       out = JSON.stringify({ kind: "suave-agency-check", at: new Date().toISOString(), users: list });
       info(`Done: ${list.length} users read${fails ? ` (${fails} could not be read)` : ""}. Click <b>Copy for analysis</b>, then click <b>Paste list</b> on the Collection Agency Check page.`, "good");
       $("copy").disabled = false;
@@ -884,6 +895,7 @@ const digits=s=>String(s??'').replace(/\D/g,'');
 const DECL={insufficient_funds:'Insufficient funds',card_declined:'Card declined',generic_decline:'Generic decline',do_not_honor:'Do not honor',expired_card:'Card expired',lost_card:'Card lost',stolen_card:'Card stolen',pickup_card:'Pick up card',incorrect_cvc:'Wrong CVC',incorrect_number:'Wrong card number',invalid_account:'Invalid account',authentication_required:'3D Secure needed',card_velocity_exceeded:'Limit exceeded',withdrawal_count_limit_exceeded:'Limit exceeded',transaction_not_allowed:'Transaction not allowed',processing_error:'Processing error',fraudulent:'Blocked as fraud',restricted_card:'Restricted card',call_issuer:'Call the bank'};
 function card(u){ const g=u.sig||{};
  if(!u.sig) return {k:'',l:'Unknown'};
+ if(unreadPay(u)) return {k:'unread',l:'Card not read'};
  if(g.noCard) return {k:'nocard',l:'No card on file'};
  if(g.cardExp) return {k:'expired',l:'Card expired'};
  if(g.decl){ const c=String(g.decl).toLowerCase().trim(); return {k:'decl:'+c,l:'Declined: '+(DECL[c]||c.replace(/_/g,' '))}; }
@@ -898,6 +910,7 @@ function cardOptions(sel,list,allLabel){ const cur=sel.value, cnt={}; list.forEa
 function hit(u,q){ q=String(q||'').trim().toLowerCase(); if(!q) return true; const d=digits(q);
  return String(u.name||'').toLowerCase().includes(q)||String(u.email||'').toLowerCase().includes(q)||String(u.id)===q||(d.length>=4&&digits(u.phone).includes(d)); }
 
+const unreadPay=u=>!!(u.detailFailed||(u.sig&&!u.sig.since&&!num(u.tot)));
 function evaluate(u,k){
  // New lists: principal + interest balance straight from the loan tape. Not in the loan tape (no open loan there): use the past due amount and flag it.
  const LT=u.lt&&u.lt.src, ltMissing=LT==='missing';
@@ -920,8 +933,10 @@ function evaluate(u,k){
  if(g.done>=1) add('+',`Paid off ${g.done} loan${g.done===1?'':'s'} before`,1.2);
  if(g.ontime!=null&&g.ontime!==''){ if(g.ontime>=.7){ const behind=ds===null||ds>=60; add('+',behind?`Paid on time ${Math.round(g.ontime*100)}% of the time before falling behind`:`Pays on time ${Math.round(g.ontime*100)}% of the time`,behind?1.05:1.15); } else if(g.ontime<.3) add('–',`Pays late most of the time (${Math.round(g.ontime*100)}% on time)`,.9); }
  if(g.emp) add('+','Employer known – can contact employer / payslip',1.15);
- if(g.phone===0) add('–','No phone number',.85);
- if(g.noCard) add('–','No card on file',.85); else if(g.cardExp) add('–','Card on file expired',.9);
+ if(unreadPay(u)) S.push(['–','Account details could not be read from Suave – phone, card and payments unknown']);
+ else if(g.phone===0) add('–','No phone number',.85);
+ if(g.smallClaim) S.push(['–','Small claim already registered in Suave – check its status before sending']);
+ if(unreadPay(u)){} else if(g.noCard) add('–','No card on file',.85); else if(g.cardExp) add('–','Card on file expired',.9);
  if(g.decl) add('–',/insufficient/i.test(g.decl)?'Last card charge: insufficient funds':`Last card charge declined (${g.decl.replace(/_/g,' ')})`,.95);
  if(g.since){ const mo=(TODAY-new Date(g.since))/(30.4*864e5); if(mo>=24) add('+',`Customer for ${Math.floor(mo/12)} years`,1.1); else if(mo<6) add('–','New customer (less than 6 months)',.85); }
  if(g.sal>0&&g.inst>0){ const r=g.inst/g.sal; if(r>=.5) add('–',`Installments are ${Math.round(r*100)}% of salary (${fl(g.inst)} of ${fl(g.sal)}) – hard to afford`,.85); else if(r<=.2) add('+',`Installments only ${Math.round(r*100)}% of salary (${fl(g.inst)} of ${fl(g.sal)})`,1.1); }
@@ -981,6 +996,8 @@ function evaluate(u,k){
  if((act===ACT.send||act===ACT.final)&&(icWait||icPlan)){ const was=act===ACT.send?'the agency':'a final notice';
   act=ACT.hold; why=icWait?`The numbers point to ${was} (${fl(evA)} via the agency vs ${fl(evI)} internally), but the customer wrote to us ${(x=>x<1?'today':x===1?'1 day ago':x+' days ago')(Math.round(dA(I.waitAt)))} and is still waiting for our reply. Answer in Intercom first, then decide again.`
    :`The numbers point to ${was}, but Suave shows an active payment plan. Check the plan is being paid before escalating.`; }
+ // Payments could not be read from Suave (older lists: no account data at all) – never treat that as "never paid"
+ if((act===ACT.send||act===ACT.final)&&unreadPay(u)){ act=ACT.hold; why='Payments could not be read from Suave for this customer, so "never paid" is not reliable. Check the payment history in admin, then read the list again.'; }
  // payment history grade (0–100): on time, share of installments paid (loan tape), loans repaid, recent payments, contacts without payment
  const ot=g.ontime!=null&&g.ontime!==''?+g.ontime:null, pr=ltr!==null?ltr:ratio;
  let hist=50+(ot!==null?(ot-.5)*40:0)+(pr-.5)*40+Math.min(20,10*Math.max(g.done||0,lt.done||0))+(recent?10:0)-(stopped?15:0)-(token?5:0)-(u.notes>=2?10:0)-(g.firstMissed?25:0)-(sf?15:0)-(g.late30>=3?10:0)+(g.m6>=4?10:0)-(g.fails90>=3?5:0);
@@ -1171,6 +1188,7 @@ function drawSusp(){
 }v=>v?'<span class="yes">✓</span>':'<span class="no">✗</span>';
 // ---- compact rows: the main facts in 5 columns, everything else in a "Details" line that opens on click ----
 function lastCell(u){
+ if(unreadPay(u)) return '<b class="no">Unknown</b><div class="sub2 no">payments not read – check admin</div>';
  if(u.ds===99999) return '<b class="no">Never paid</b>';
  const amt=u.lastAmt>0?`<div class="sub2" title="${esc(u.lastShow)}">${fl(u.lastAmt)}${u.pctLast>=0?` · ${Math.round(u.pctLast*100)}% of past due`:''}${u.token?' · <span class="no">token</span>':''}</div>`:'';
  return `<b>${u.ds===0?'Today':u.ds+' days ago'}</b>${amt}`;
@@ -1961,10 +1979,11 @@ $('tSplitCsv').onclick=()=>csvDownload('work-split',['Collector','Order','ID','N
 // 11. Fix the data first (skip tracing) – agencies first make sure they can reach the customer and charge them.
 const FIXT={phone:'No phone',email:'No e-mail',tape:'Not in loan tape',card:'Card can’t be charged',slip:'Payslip old / missing',sal:'Salary unknown'};
 function fixIssues(u){ const g=u.sig||{}, I=[], dc=String(g.decl||'').toLowerCase();
- if(!digits(u.phone)) I.push(['phone','No phone number','find a number: payslip, employer, references, earlier chats']);
+ if(!digits(u.phone)&&!unreadPay(u)) I.push(['phone','No phone number','find a number: payslip, employer, references, earlier chats']);
+ if(u.sig&&u.sig.smallClaim) I.push(['claim','Small claim registered','check in admin whether it is already with a lawyer or the agency']);
  if(!u.email) I.push(['email','No e-mail','ask for an e-mail address on the next contact']);
  if(u.ltMissing) I.push(['tape','Not in the loan tape','check the loan status in admin – the balance may be wrong']);
- if(g.noCard) I.push(['card','No card on file','ask for a new card or a bank transfer']);
+ if(g.noCard&&!unreadPay(u)) I.push(['card','No card on file','ask for a new card or a bank transfer']);
  else if(g.cardExp) I.push(['card','Card expired','ask for the new card']);
  else if(/incorrect_number|invalid_account|lost|stolen|pickup|restricted|fraud/.test(dc)) I.push(['card',card(u).l,'this card will keep failing – ask for another card']);
  if(!g.slip) I.push(['slip','No approved payslip','ask for a recent payslip']); else { const mo=(TODAY-new Date(g.slip))/(30.4*864e5); if(mo>=6) I.push(['slip',`Payslip ${Math.floor(mo)} months old`,'ask for a recent payslip – check the employer is still the same']); }
