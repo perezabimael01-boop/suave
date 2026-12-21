@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>After Hours – Suave Tools</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="site.css">
+<style>
+  body{ --page-width:820px; }
+  [hidden]{ display:none !important; }
+  input{ font-size:16px !important; }
+  input[type=password]{ width:100%; min-height:46px; padding:9px 12px; color:var(--ink); background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-sm); }
+  .field{ margin:0 0 16px; }
+  .err{ color:var(--danger); font-size:14px; min-height:21px; margin:10px 0 0; }
+  .lock{ max-width:420px; margin:0 auto; }
+  #logout{ font:600 13.5px "Montserrat",var(--font); color:#347AF0; background:#EEF4FE; border:0; border-radius:999px; padding:8px 14px; cursor:pointer; margin-left:auto; }
+
+  /* The sky: its colour is the time you went home */
+  .sky{ --top:#1F6FE5; --low:#9FD0FF; position:relative; border-radius:28px; overflow:hidden; color:#fff; margin:0 0 16px;
+    background:linear-gradient(var(--top), var(--low)); box-shadow:0 30px 60px -34px rgba(20,40,80,.7); }
+  .scene{ position:absolute; inset:0; width:100%; height:100%; }
+  .sky-in{ position:relative; padding:18px 22px 0; min-height:330px; }
+  .sky-in > :not(.scene){ position:relative; }
+  .daybar{ display:flex; align-items:center; gap:8px; }
+  .daybar button{ width:44px; height:44px; flex:none; border:0; border-radius:50%; background:rgba(8,14,50,.28); color:#fff; font-size:22px; line-height:1; cursor:pointer; }
+  .daybar button:disabled{ opacity:.35; }
+  .pick{ position:relative; flex:1; min-width:0; text-align:center; font:700 17px/44px "Montserrat",var(--font); margin:0; color:#fff; white-space:nowrap; }
+  .pick input{ position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+  .pick:focus-within{ outline:3px solid #fff; border-radius:12px; }
+  .big{ margin:18px 0 0; font:900 68px/1 "Montserrat",var(--font); letter-spacing:-3px; font-variant-numeric:tabular-nums; }
+  .big small{ white-space:nowrap; display:block; font-size:20px; line-height:1.3; letter-spacing:0; }
+  .home-at{ margin:6px 0 0; font-size:16px; font-weight:600; max-width:26ch; text-shadow:0 1px 6px rgba(8,14,50,.35); }
+  .entry{ position:relative; background:#fff; color:var(--ink); padding:18px 22px 22px; }
+  .slide{ display:flex; align-items:center; gap:12px; margin:0 0 16px; }
+  .slide .step{ width:46px; height:46px; flex:none; border-radius:50%; border:1px solid var(--line-strong); background:#fff; font-size:22px; line-height:1; color:var(--ink); cursor:pointer; }
+  .slide input{ flex:1; min-width:0; height:46px; margin:0; background:none; -webkit-appearance:none; appearance:none; cursor:pointer; touch-action:pan-y; }
+  .slide input::-webkit-slider-runnable-track{ height:12px; border-radius:6px; background:var(--track); }
+  .slide input::-moz-range-track{ height:12px; border-radius:6px; background:var(--track); }
+  .slide input::-webkit-slider-thumb{ -webkit-appearance:none; width:34px; height:34px; margin-top:-11px; border-radius:50%; background:#FFC857; border:4px solid #fff; box-shadow:0 2px 8px rgba(20,40,80,.4); }
+  .slide input::-moz-range-thumb{ width:26px; height:26px; border-radius:50%; background:#FFC857; border:4px solid #fff; box-shadow:0 2px 8px rgba(20,40,80,.4); }
+  .two{ display:grid; grid-template-columns:120px 1fr; gap:12px; }
+  .check{ display:flex; align-items:center; gap:10px; min-height:44px; font-weight:500; margin:8px 0 6px; cursor:pointer; }
+  .totals{ display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:14px; margin:0 0 22px; }
+  .totals b{ display:block; font:800 24px/1.1 "Montserrat",var(--font); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .totals div:first-child b{ font-size:34px; line-height:.8; color:#347AF0; }
+  .totals span{ font-size:13.5px; color:var(--ink-soft); }
+  .month{ display:flex; align-items:center; justify-content:space-between; margin:0 0 16px; }
+  .month h2{ margin:0; font:800 20px "Montserrat",var(--font); }
+  .month button{ width:44px; height:44px; border-radius:50%; border:0; background:#EEF4FE; color:#347AF0; font-size:22px; cursor:pointer; }
+  .month button:disabled{ opacity:.4; }
+  .cal{ display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+  .cal span{ text-align:center; font-size:12.5px; color:var(--ink-soft); font-weight:600; }
+  .cal button{ position:relative; min-width:0; height:62px; padding:6px 0 0; border:0; border-radius:12px; background:#EEF4FE; color:var(--ink); font:600 14px/1.2 var(--font); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .cal button.free{ background:#F7F2E7; color:#6F6553; }
+  .cal button:disabled{ background:none; color:#7D8A99; box-shadow:inset 0 0 0 1px #E6ECF4; cursor:default; opacity:1; }
+  .cal button.ot{ color:#fff; }
+  .cal button b{ font:800 15px/1 "Montserrat",var(--font); }
+  .cal button.sel{ outline:3px solid #FF6B4A; outline-offset:1px; }
+  .cal i{ font-style:normal; font-size:12px; font-weight:500; }
+  .legend{ margin:14px 0 0; font-size:13.5px; color:var(--ink-soft); }
+  details.section summary{ cursor:pointer; font:800 18px "Montserrat",var(--font); }
+  details.section[open] summary{ margin-bottom:18px; }
+  details h3{ font-size:15px; margin:24px 0 10px; }
+  .wd{ display:flex; gap:6px; margin:0 0 16px; }
+  .wd label{ flex:1; margin:0; position:relative; }
+  .wd input{ position:absolute; opacity:0; inset:0; width:100%; height:100%; cursor:pointer; }
+  .wd span{ display:block; text-align:center; line-height:44px; border-radius:10px; background:#F1F4F9; color:var(--ink-soft); font-size:14px; }
+  .wd input:checked + span{ background:#347AF0; color:#fff; }
+  .wd input:focus-visible + span{ outline:3px solid #FF6B4A; outline-offset:2px; }
+  .sched{ list-style:none; padding:0; margin:0 0 16px; }
+  .sched li{ display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; border-top:1px solid var(--line); font-size:14.5px; }
+  .sched button{ width:44px; height:44px; border:0; background:none; color:var(--danger); font-size:18px; cursor:pointer; }
+  .toast{ position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:60; background:#1C2A36; color:#fff; padding:12px 20px; border-radius:999px; font-weight:600; font-size:14.5px; max-width:calc(100vw - 32px); }
+  .toast.bad{ background:var(--danger); border-radius:16px; }
+  @media (max-width:560px){ .cal{ gap:4px; } .cal button{ height:56px; border-radius:10px; } .sky-in{ padding:14px 16px 0; min-height:320px; } .entry{ padding:14px 16px 20px; } .totals b{ font-size:20px; } .cal button b{ font-size:12.5px; letter-spacing:-.3px; } .btn-primary{ width:100%; } }
+</style>
+</head>
+<body>
+<header class="app-bar"><div class="app-bar-inner">
+  <a class="app-back" href="index.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 8H3M3 8L7 4M3 8L7 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>All tools</a>
+  <button id="logout" type="button" hidden>Log out</button>
+</div></header>
+<main class="page">
+  <div class="page-head"><h1>After Hours</h1><p id="lead">Your overtime, kept private.</p></div>
+
+  <form class="section lock" id="lock" hidden>
+    <h2 id="lockTitle">Log in</h2>
+    <input type="text" name="username" value="after-hours" autocomplete="username" hidden>
+    <div class="field setup"><label for="nm">Your name, for the PDF</label><input type="text" id="nm" autocomplete="name" maxlength="80"></div>
+    <div class="field setup" id="codeF"><label for="code">Setup code</label><input type="text" id="code" autocomplete="off"></div>
+    <div class="field"><label for="pw" id="pwL">Password</label><input type="password" id="pw" required></div>
+    <div class="field setup"><label for="pw2">Same password again</label><input type="password" id="pw2" autocomplete="new-password"></div>
+    <button class="btn btn-primary btn-wide" id="lockBtn">Log in</button>
+    <p class="err" id="lockErr" role="alert"></p>
+  </form>
+
+  <div id="app" hidden>
+    <form class="sky" id="sky">
+      <div class="sky-in">
+      <svg class="scene" viewBox="0 0 400 330" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <g id="stars" fill="#fff"></g>
+        <circle id="glow" r="44" fill="#FFE9A8" opacity=".25"/><circle id="orb" r="24" fill="#FFD977"/><circle id="bite" r="20"/>
+        <rect id="sea" y="268" width="400" height="70" fill="#1B4F9C"/>
+        <path d="M150 283h70M190 295h110M60 298h60" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".35"/>
+        <path d="M250 330c30-26 90-34 150-34v34z" fill="#101A3A"/>
+        <g fill="none" stroke="#101A3A" stroke-linecap="round"><path d="M352 304c-2-22 2-36-10-52-8-11-20-15-34-18" stroke-width="7"/><path d="M344 256c-12-14-30-17-52-17" stroke-width="4"/></g>
+        <path d="M352 247c-14-20-44-30-78-26-20 2-34 9-46 17 16-3 28-2 38 2 18-6 34-5 46 1 14-3 28 0 40 6z" fill="#101A3A"/>
+      </svg>
+        <div class="daybar"><button type="button" id="prevD" aria-label="Previous day">‹</button>
+          <label class="pick"><span id="dayTxt"></span><input type="date" id="date" aria-label="Day"></label>
+          <button type="button" id="nextD" aria-label="Next day">›</button></div>
+        <div class="big" aria-live="polite"><span id="bigN">0</span><small>hours overtime</small></div>
+        <p class="home-at" id="homeAt"></p>
+      </div>
+      <div class="entry">
+        <div class="slide"><button type="button" class="step" id="less" aria-label="Half an hour less">−</button>
+          <input type="range" id="range" min="0" max="720" step="30" value="0" aria-label="Overtime">
+          <button type="button" class="step" id="more" aria-label="Half an hour more">+</button></div>
+        <div class="two"><div><label for="ot">Hours</label><input type="text" id="ot" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+          <div><label for="note">Note (optional)</label><input type="text" id="note" maxlength="200" autocomplete="off" placeholder="What kept you?"></div></div>
+        <label class="check" id="offL"><input type="checkbox" id="off"> I didn't work my regular shift this day</label>
+        <button class="btn btn-primary" id="save">Save day</button>
+        <p class="err" id="err" role="alert"></p>
+      </div>
+    </form>
+
+    <section class="section">
+      <div class="month"><button type="button" id="prevM" aria-label="Previous month">‹</button><h2 id="mTxt"></h2><button type="button" id="nextM" aria-label="Next month">›</button></div>
+      <div class="totals"><div><b id="tOt"></b><span>overtime</span></div><div><b id="tReg"></b><span>regular</span></div><div><b id="tAll"></b><span>total</span></div></div>
+      <div class="cal" id="cal"></div>
+      <p class="legend">Each overtime day shows the sky at the time you went home.</p>
+    </section>
+
+    <section class="section">
+      <h2>Export PDF</h2>
+      <div class="row"><div class="field"><label for="from">From</label><input type="date" id="from"></div><div class="field"><label for="to">To</label><input type="date" id="to"></div></div>
+      <div class="field"><label for="kind">Include</label><select id="kind"><option value="all">All worked hours</option><option value="ot">Overtime days only</option></select></div>
+      <button type="button" class="btn btn-primary" id="pdf">Export PDF</button>
+      <p class="err" id="pdfErr" role="alert"></p>
+    </section>
+
+    <details class="section" id="settings"><summary>Settings</summary>
+      <form id="setF">
+        <div class="field"><label for="sName">Name on the PDF</label><input type="text" id="sName" maxlength="80"></div>
+        <h3>Regular shift</h3>
+        <ul class="sched" id="sched"></ul>
+        <div class="wd" id="wd" role="group" aria-label="Working days"></div>
+        <div class="row"><div class="field"><label for="sStart">Start</label><input type="time" id="sStart" required></div><div class="field"><label for="sEnd">End</label><input type="time" id="sEnd" required></div>
+        <div class="field"><label for="sBreak">Unpaid break (minutes)</label><input type="number" id="sBreak" min="0" max="600" step="1"></div><div class="field"><label for="sFrom">Applies from</label><input type="date" id="sFrom" required></div></div>
+        <button class="btn btn-secondary">Save settings</button><p class="err" id="setErr" role="alert"></p>
+      </form>
+      <form id="pwF"><h3>Change password</h3>
+        <input type="text" name="username" value="after-hours" autocomplete="username" hidden>
+        <div class="row"><div class="field"><label for="oldP">Current password</label><input type="password" id="oldP" autocomplete="current-password" required></div>
+        <div class="field"><label for="newP">New password</label><input type="password" id="newP" autocomplete="new-password" minlength="8" required></div></div>
+        <button class="btn btn-secondary">Change password</button><p class="err" id="pwErr" role="alert"></p>
+      </form>
+    </details>
+  </div>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
+<script>
+(function(){
+"use strict";
+const API = "https://suave-hours.perezabimael01.workers.dev", TOKEN = "suave.hours.token";
+const $ = id => document.getElementById(id);
+const MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DAY = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+let token = "", days = {}, settings = {name:"",schedules:[]}, sel, view, ot = 0, dirty = false, salt = null, setup = false, code = "";
+try { token = localStorage.getItem(TOKEN) || ""; } catch(e){}
+const keep = t => { token = t; try { t ? localStorage.setItem(TOKEN, t) : localStorage.removeItem(TOKEN); } catch(e){} };
+
+/* ---- dates are plain local YYYY-MM-DD text ---- */
+const p2 = n => String(n).padStart(2,"0");
+const iso = d => d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+const dt = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d,12); };
+const add = (s,n) => { const d = dt(s); d.setDate(d.getDate()+n); return iso(d); };
+const today = () => iso(new Date());
+const nice = s => { const d = dt(s); return DAY[d.getDay()]+" "+d.getDate()+" "+MON[d.getMonth()].slice(0,3)+" "+d.getFullYear(); };
+const mins = t => { const [h,m] = t.split(":").map(Number); return h*60+m; };
+const clock = m => p2(Math.floor(m/60)%24)+":"+p2(m%60);
+const hrs = m => String(Math.round(m/60*100)/100);
+// "2.5", "2,5" and "2:30" all mean two and a half hours
+function parseH(s){
+  s = s.trim().replace(",","."); if (!s) return 0;
+  let m = /^(\d{1,2}):([0-5]\d)$/.exec(s); if (m) return +m[1]*60 + +m[2];
+  return /^(\d+\.?\d*|\.\d+)$/.test(s) ? Math.round(parseFloat(s)*60) : NaN;
+}
+
+/* ---- hours logic: regular hours come from the shift that applied on that day ---- */
+const shift = d => settings.schedules.filter(s => s.from <= d).sort((a,b) => a.from < b.from ? 1 : -1)[0];
+const len = s => Math.max(0, mins(s.end) - mins(s.start) - (s.brk||0));
+const isWork = d => { const s = shift(d); return !!s && s.days.includes(dt(d).getDay()); };
+const reg = d => d <= today() && isWork(d) && !(days[d] && days[d].off) ? len(shift(d)) : 0;
+const otOf = d => days[d] ? days[d].ot : 0;
+// Time you went home: overtime starts when the shift ends, or at the usual start time on a free day
+function wentHome(d, o, off){ const s = shift(d); if (!s) return 720 + o; return (isWork(d) && !off ? mins(s.end) : mins(s.start)) + o; }
+function range(a,b){ const out = []; for (let d = a; d <= b; d = add(d,1)) out.push(d); return out; }
+
+/* ---- sky colours by clock time ---- */
+const SKY = [[0,"080B26","1B2150"],[5,"1B2458","7A4A78"],[6.5,"3B4A8C","F7B58A"],[9,"2368D8","BFE0FF"],[12,"1F6FE5","9FD0FF"],[15,"2A66C8","FFE0A8"],[17,"44529F","FFB35C"],[18.5,"5A2F7A","FF6B4A"],[19.5,"2B2460","B2456E"],[21,"12163F","3A2F6B"],[24,"080B26","1B2150"]];
+const rgb = h => [0,2,4].map(i => parseInt(h.substr(i,2),16));
+function sky(m){
+  const h = (m/60)%24; let i = 0; while (SKY[i+1][0] < h) i++;
+  const a = SKY[i], b = SKY[i+1], t = (h-a[0])/(b[0]-a[0]);
+  return [1,2].map(k => rgb(a[k]).map((v,j) => Math.round(v+(rgb(b[k])[j]-v)*t)));
+}
+const css = c => "rgb("+c.join(",")+")";
+
+/* ---- server ---- */
+async function api(method, path, body){
+  let r;
+  try { r = await fetch(API+path, {method, headers:Object.assign({"Content-Type":"application/json"}, token ? {Authorization:"Bearer "+token} : {}), body: body ? JSON.stringify(body) : undefined}); }
+  catch(e){ throw new Error("No connection. Check your internet and try again."); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok){ const e = new Error(j.error || "Something went wrong. Try again."); e.status = r.status; if (r.status === 401 && token){ keep(""); showLock("Please log in again."); } throw e; }
+  return j;
+}
+const toHex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,"0")).join("");
+async function derive(pw, s){
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return toHex(await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", iterations:600000, salt:new TextEncoder().encode(s)}, k, 256));
+}
+const newSalt = () => toHex(crypto.getRandomValues(new Uint8Array(16)));
+let tt; function toast(t, bad){ const e = $("toast"); e.textContent = t; e.className = "toast"+(bad?" bad":""); e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, bad?5000:2200); }
+
+/* ---- lock screen ---- */
+async function showLock(msg){
+  $("app").hidden = true; $("logout").hidden = true; days = {};
+  $("lockErr").textContent = msg || "";
+  try { const s = await api("GET","/status"); setup = s.setup; salt = s.salt; }
+  catch(e){ $("lockErr").textContent = e.message; }
+  document.querySelectorAll(".setup").forEach(e => e.hidden = !setup);
+  if (code) $("codeF").hidden = true;
+  $("lockTitle").textContent = setup ? "Choose your password" : "Log in";
+  $("pwL").textContent = setup ? "Password (8 characters or more)" : "Password";
+  $("lockBtn").textContent = setup ? "Create my login" : "Log in";
+  $("pw").autocomplete = setup ? "new-password" : "current-password";
+  $("lock").hidden = false;
+}
+$("lock").onsubmit = async e => {
+  e.preventDefault(); const pw = $("pw").value, b = $("lockBtn"), t = b.textContent, er = $("lockErr"); er.textContent = "";
+  if (setup && pw.length < 8) return er.textContent = "Use at least 8 characters.";
+  if (setup && pw !== $("pw2").value) return er.textContent = "The two passwords are not the same.";
+  b.disabled = true; b.textContent = "Checking…";
+  try {
+    if (setup){
+      const s = newSalt(); keep((await api("POST","/setup",{code: code || $("code").value, salt:s, key:await derive(pw,s)})).token);
+      settings = {name:$("nm").value.trim(), schedules:[{from:today().slice(0,8)+"01", days:[1,2,3,4,5], start:"08:00", end:"12:00", brk:0}]};
+      await api("PUT","/settings",{settings});
+    } else {
+      if (!salt) salt = (await api("GET","/status")).salt;
+      keep((await api("POST","/login",{key:await derive(pw,salt)})).token);
+    }
+    $("pw").value = $("pw2").value = ""; await open();
+  } catch(x){ er.textContent = x.message; }
+  b.disabled = false; b.textContent = t;
+};
+$("logout").onclick = async () => { if (!leave()) return; try { await api("POST","/logout",{}); } catch(e){} keep(""); dirty = false; showLock(); };
+
+async function open(){
+  const d = await api("GET","/data");
+  days = {}; d.days.forEach(x => days[x.date] = {ot:x.ot, off:!!x.off, note:x.note});
+  settings = Object.assign({name:"",schedules:[]}, d.settings);
+  $("lock").hidden = true; $("app").hidden = false; $("logout").hidden = false;
+  view = today().slice(0,7); pick(today()); fillSettings();
+}
+
+/* ---- day entry ---- */
+const leave = () => !dirty || confirm("You haven't saved this day. Leave it without saving?");
+function pick(d){
+  sel = d; const x = days[d] || {ot:0,off:false,note:""};
+  ot = x.ot; dirty = false; $("off").checked = x.off; $("note").value = x.note; $("ot").value = ot ? hrs(ot) : "";
+  $("date").value = d; $("date").max = today(); $("dayTxt").textContent = d === today() ? "Today, "+nice(d).slice(0,-5) : nice(d);
+  $("nextD").disabled = d >= today(); $("offL").hidden = !isWork(d); $("err").textContent = "";
+  if (d.slice(0,7) !== view) view = d.slice(0,7);
+  paint(); month();
+}
+function go(d){ if (d && d <= today() && leave()) pick(d); else $("date").value = sel; }
+function setOt(m, from){ ot = Math.max(0, Math.min(1440, m)); dirty = true; if (from !== "text") $("ot").value = ot ? hrs(ot) : ""; paint(); }
+function paint(){
+  const off = $("off").checked, end = wentHome(sel, ot, off), c = sky(end), h = (end/60)%24;
+  $("sky").style.setProperty("--top", css(c[0])); $("sky").style.setProperty("--low", css(c[1]));
+  $("range").value = Math.min(720, ot); $("bigN").textContent = (ot?"+":"")+hrs(ot);
+  const base = wentHome(sel, 0, off);
+  $("range").style.setProperty("--track", "linear-gradient(90deg,"+[0,2,4,6,8,10,12].map(k => css(sky(base+k*60)[1])).join(",")+")");
+  $("homeAt").textContent = !ot ? (off || !isWork(sel) ? "No hours on this day." : "Regular shift, home at "+clock(end)+".") : (isWork(sel) && !off ? "Home at "+clock(end)+"." : "On a free day.");
+  // sun is up 6:00–18:30, moon takes the other half
+  const sun = h >= 6 && h <= 18.5, t = sun ? (h-6)/12.5 : ((h+24-18.5)%24)/11.5;
+  const x = 305 - 70*Math.cos(Math.PI*t), y = 272 - 165*Math.sin(Math.PI*t);
+  for (const id of ["glow","orb"]){ $(id).setAttribute("cx",x); $(id).setAttribute("cy",y); $(id).setAttribute("fill", sun ? "#FFD977" : "#F4F1E4"); }
+  const f = y/330; $("bite").setAttribute("cx",x+10); $("bite").setAttribute("cy",y-6); $("bite").setAttribute("fill", css(c[0].map((v,i) => Math.round(v+(c[1][i]-v)*f)))); $("bite").style.display = sun ? "none" : "";
+  $("sea").setAttribute("fill", css(c[0].map((v,i) => Math.round(v*.7+c[1][i]*.12))));
+  $("stars").setAttribute("opacity", h > 19 || h < 5 ? .9 : h > 18 ? .35 : 0);
+}
+let st = ""; for (let i = 0; i < 46; i++) st += '<circle cx="'+(i*i*37+i*113)%400+'" cy="'+(i*i*53+i*29)%240+'" r="'+(i%5?.9:1.7)+'"/>'; $("stars").innerHTML = st;
+$("range").oninput = e => setOt(+e.target.value);
+$("less").onclick = () => setOt(ot-30); $("more").onclick = () => setOt(ot+30);
+$("ot").oninput = e => { const m = parseH(e.target.value); if (!isNaN(m)) setOt(m,"text"); else dirty = true; };
+$("note").oninput = () => dirty = true; $("off").onchange = () => { dirty = true; paint(); };
+$("date").onchange = e => go(e.target.value); $("prevD").onclick = () => go(add(sel,-1)); $("nextD").onclick = () => go(add(sel,1));
+$("date").onclick = e => { try { e.target.showPicker(); } catch(x){} };
+$("sky").onsubmit = async e => {
+  e.preventDefault(); const m = parseH($("ot").value), off = isWork(sel) && $("off").checked, er = $("err"); er.textContent = "";
+  const base = isWork(sel) && !off ? len(shift(sel)) : 0;
+  if (isNaN(m)) return er.textContent = "Write the hours like 2.5 or 2:30.";
+  if (m + base > 1440) return er.textContent = "That is more than 24 hours in one day.";
+  const x = {ot:m, off, note:$("note").value.trim()}, d = sel, b = $("save"); b.disabled = true;
+  try { await api("PUT","/day",Object.assign({date:d},x)); if (x.ot || x.off || x.note) days[d] = x; else delete days[d]; if (sel === d) pick(d); toast("Saved "+nice(d)); }
+  catch(z){ er.textContent = z.message; }
+  b.disabled = false;
+};
+window.addEventListener("beforeunload", e => { if (dirty) e.preventDefault(); });
+
+/* ---- month ---- */
+const sum = (l,f) => l.reduce((a,d) => a+f(d), 0);
+const lastOf = m => { const [y,k] = m.split("-").map(Number); return m+"-"+p2(new Date(y,k,0).getDate()); };
+function month(){
+  const l = range(view+"-01", lastOf(view)), o = sum(l,otOf), r = sum(l,reg), [y,m] = view.split("-").map(Number), cal = $("cal");
+  $("mTxt").textContent = MON[m-1]+" "+y; $("nextM").disabled = view >= today().slice(0,7);
+  $("tOt").textContent = hrs(o)+" h"; $("tReg").textContent = hrs(r)+" h"; $("tAll").textContent = hrs(o+r)+" h";
+  cal.textContent = ""; [1,2,3,4,5,6,0].forEach(i => { const s = document.createElement("span"); s.textContent = DAY[i]; cal.append(s); });
+  l.forEach((d,i) => {
+    const b = document.createElement("button"), x = days[d]; b.type = "button"; b.textContent = i+1;
+    if (!i) b.style.gridColumnStart = (dt(d).getDay()+6)%7+1;
+    b.disabled = d > today();
+    if (otOf(d)){ const c = sky(wentHome(d,x.ot,x.off)), t = document.createElement("b"); b.className = "ot"; const low = c[1].map((v,j) => Math.round(v*.45+c[0][j]*.55)); b.style.background = "linear-gradient("+css(c[0])+","+css(low)+")"; t.textContent = "+"+hrs(x.ot); b.append(t); }
+    else if (!b.disabled && !reg(d)){ b.className = "free"; if (x && x.off){ const t = document.createElement("i"); t.textContent = "off"; b.append(t); } }
+    if (d === sel){ b.classList.add("sel"); b.setAttribute("aria-current","date"); }
+    b.setAttribute("aria-label", nice(d)+", "+hrs(reg(d))+" regular, "+hrs(otOf(d))+" overtime");
+    b.onclick = () => { if (!leave()) return; pick(d); $("sky").scrollIntoView({behavior:"smooth",block:"center"}); };
+    cal.append(b);
+  });
+  $("from").value = l[0]; $("to").value = l[l.length-1] > today() ? today() : l[l.length-1];
+}
+const mv = n => { const [y,m] = view.split("-").map(Number), d = new Date(y,m-1+n,1,12); view = iso(d).slice(0,7); month(); };
+$("prevM").onclick = () => mv(-1); $("nextM").onclick = () => mv(1);
+
+/* ---- settings ---- */
+$("wd").innerHTML = [1,2,3,4,5,6,0].map(i => '<label><input type="checkbox" value="'+i+'" aria-label="'+DAY[i]+'"><span>'+DAY[i].slice(0,2)+'</span></label>').join("");
+function fillSettings(){
+  $("sName").value = settings.name; const s = shift(today()) || settings.schedules[0] || {days:[1,2,3,4,5],start:"08:00",end:"12:00",brk:0,from:today()};
+  $("wd").querySelectorAll("input").forEach(i => i.checked = s.days.includes(+i.value));
+  $("sStart").value = s.start; $("sEnd").value = s.end; $("sBreak").value = s.brk||0; $("sFrom").value = s.from;
+  const ul = $("sched"); ul.textContent = "";
+  settings.schedules.slice().sort((a,b) => a.from < b.from ? -1 : 1).forEach(x => {
+    const li = document.createElement("li"), t = document.createElement("span"); t.textContent = "From "+nice(x.from).slice(4)+": "+[1,2,3,4,5,6,0].filter(i => x.days.includes(i)).map(i => DAY[i]).join(", ")+", "+x.start+"–"+x.end+" ("+hrs(len(x))+" h)"; li.append(t);
+    if (settings.schedules.length > 1){ const b = document.createElement("button"); b.type = "button"; b.textContent = "✕"; b.setAttribute("aria-label","Remove shift from "+nice(x.from)); b.onclick = () => { if (confirm("Remove this shift? Regular hours are recalculated.")) saveSet({name:settings.name, schedules:settings.schedules.filter(z => z !== x)}); }; li.append(b); }
+    ul.append(li);
+  });
+}
+async function saveSet(s){
+  $("setErr").textContent = "";
+  try { await api("PUT","/settings",{settings:s}); settings = s; fillSettings(); $("offL").hidden = !isWork(sel); paint(); month(); toast("Settings saved"); } catch(e){ $("setErr").textContent = e.message; }
+}
+$("setF").onsubmit = e => {
+  e.preventDefault(); const n = {from:$("sFrom").value, days:[...$("wd").querySelectorAll("input:checked")].map(i => +i.value), start:$("sStart").value, end:$("sEnd").value, brk:Math.max(0, parseInt($("sBreak").value)||0)};
+  if (!n.days.length) return $("setErr").textContent = "Pick at least one working day.";
+  if (len(n) <= 0) return $("setErr").textContent = "The end time must be after the start time and break.";
+  saveSet({name:$("sName").value.trim(), schedules:settings.schedules.filter(s => s.from !== n.from).concat(n)});
+};
+$("pwF").onsubmit = async e => {
+  e.preventDefault(); const er = $("pwErr"), b = e.submitter; er.textContent = ""; if ($("newP").value.length < 8) return er.textContent = "Use at least 8 characters.";
+  if (b) b.disabled = true;
+  try { salt = (await api("GET","/status")).salt; const s = newSalt(); keep((await api("POST","/password",{oldKey:await derive($("oldP").value,salt), salt:s, key:await derive($("newP").value,s)})).token); salt = s; e.target.reset(); toast("Password changed"); }
+  catch(x){ er.textContent = x.message; }
+  if (b) b.disabled = false;
+};
+
+/* ---- PDF ---- */
+async function buildPdf(a, b, kind){
+  const {PDFDocument, StandardFonts, rgb:C} = PDFLib, doc = await PDFDocument.create();
+  const R = await doc.embedFont(StandardFonts.Helvetica), B = await doc.embedFont(StandardFonts.HelveticaBold), set = new Set(R.getCharacterSet());
+  const safe = s => [...String(s).normalize("NFC")].filter(c => set.has(c.codePointAt(0))).join(""), col = c => C(c[0]/255,c[1]/255,c[2]/255);
+  const INK = col([28,42,54]), SOFT = col([92,114,134]), LINE = col([216,224,234]), BLUE = col([52,122,240]), WHITE = C(1,1,1);
+  const all = range(a,b), rows = all.filter(d => otOf(d) || (kind === "all" && (reg(d) || (days[d] && (days[d].off || days[d].note))))), O = sum(all,otOf), G = sum(all,reg);
+  const W = 595.28, L = 48, E = W-48, X = kind === "all" ? {reg:225,ot:290,tot:350,note:372} : {ot:225,note:250};
+  let pg, y; doc.setTitle("Hours "+a+" to "+b);
+  const tx = (s,x,yy,z=9.5,f=R,c=INK) => pg.drawText(safe(s),{x,y:yy,size:z,font:f,color:c}), rt = (s,x,yy,z=9.5,f=R,c=INK) => tx(s,x-f.widthOfTextAtSize(safe(s),z),yy,z,f,c);
+  // long notes continue on the next line
+  const wrap = (s,w) => { const out = [""]; for (const k of safe(s).split(/\s+/)) for (let q = k; q;){ const l = out[out.length-1], t = l ? l+" "+q : q; if (R.widthOfTextAtSize(t,9.5) <= w){ out[out.length-1] = t; break; } if (l){ out.push(""); continue; } let n = q.length; while (n > 1 && R.widthOfTextAtSize(q.slice(0,n),9.5) > w) n--; out[out.length-1] = q.slice(0,n); q = q.slice(n); if (q) out.push(""); } return out; };
+  const cols = () => { tx("Date",L+14,y,9,B,SOFT); if (X.reg){ rt("Regular",X.reg,y,9,B,SOFT); rt("Total",X.tot,y,9,B,SOFT); } rt("Overtime",X.ot,y,9,B,SOFT); tx("Note",X.note,y,9,B,SOFT); y -= 7; pg.drawLine({start:{x:L,y},end:{x:E,y},thickness:1,color:INK}); y -= 14; };
+  const page = () => { pg = doc.addPage([W,841.89]); y = 790; };
+  page();
+  // header: one day's sky, from noon to midnight
+  for (let i = 0; i < 120; i++){ const c = sky(720+i*6); pg.drawRectangle({x:i*W/120,y:742,width:W/120+.6,height:100,color:col(c[0].map((v,k) => Math.round(v*.75+c[1][k]*.25)))}); }
+  tx(kind === "all" ? "Worked hours" : "Overtime",L,796,26,B,WHITE); tx(nice(a).slice(4)+" to "+nice(b).slice(4),L,770,12,R,WHITE);
+  y = 714; if (settings.name) { tx(settings.name,L,y,13,B); y -= 34; } else y -= 8;
+  const tile = (x,v,l,c) => { tx(v+" h",x,y,22,B,c); tx(l,x,y-15,9.5,R,SOFT); };
+  tile(L,hrs(O),"Overtime",BLUE); if (kind === "all"){ tile(L+170,hrs(G),"Regular",INK); tile(L+340,hrs(O+G),"Total",INK); }
+  y -= 48; cols();
+  for (const d of rows){
+    const x = days[d] || {}, o = otOf(d), g = reg(d), lines = wrap((x.off && isWork(d) ? "Regular shift off. " : "")+(x.note||""),E-X.note);
+    if (y - (lines.length-1)*12 < 60){ page(); cols(); }
+    if (o) pg.drawCircle({x:L+4,y:y+3.3,size:4,color:col(sky(wentHome(d,o,x.off))[1])});
+    tx(nice(d),L+14,y); if (X.reg){ rt(g ? hrs(g) : "-",X.reg,y); rt(hrs(o+g),X.tot,y); } rt(o ? "+"+hrs(o) : "-",X.ot,y,9.5,o?B:R,o?BLUE:SOFT);
+    lines.forEach((l,i) => tx(l,X.note,y-i*12,9.5,R,SOFT));
+    y -= 6 + (lines.length-1)*12; pg.drawLine({start:{x:L,y},end:{x:E,y},thickness:.5,color:LINE}); y -= 13;
+  }
+  if (!rows.length){ tx("No hours in this period.",L,y,10,R,SOFT); y -= 19; }
+  if (y < 130) page();
+  tx("Total",L+14,y,10,B); if (X.reg){ rt(hrs(G),X.reg,y,10,B); rt(hrs(O+G),X.tot,y,10,B); } rt(hrs(O),X.ot,y,10,B,BLUE);
+  y -= 64; [[L,"Employee"],[L+260,"Manager"]].forEach(([x,l]) => { pg.drawLine({start:{x,y},end:{x:x+210,y},thickness:.8,color:INK}); tx(l+" signature and date",x,y-13,9,R,SOFT); });
+  const ps = doc.getPages(); ps.forEach((p,i) => { pg = p; rt("Page "+(i+1)+" of "+ps.length,E,28,8.5,R,SOFT); });
+  return doc.save();
+}
+$("pdf").onclick = async () => {
+  const a = $("from").value, b = $("to").value, er = $("pdfErr"), bt = $("pdf"); er.textContent = "";
+  if (!a || !b || a > b) return er.textContent = "Pick a From day that comes before the To day.";
+  if ((dt(b)-dt(a))/864e5 > 1100) return er.textContent = "Pick a period of 3 years or less.";
+  if (dirty) return er.textContent = "Save the day you're editing first.";
+  if (!window.PDFLib) return er.textContent = "The PDF maker didn't load. Check your internet and reload the page.";
+  bt.disabled = true;
+  try {
+    const f = new File([await buildPdf(a,b,$("kind").value)], ($("kind").value === "all" ? "Hours " : "Overtime ")+a+" to "+b+".pdf", {type:"application/pdf"});
+    if (matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({files:[f]})) {
+      try { await navigator.share({files:[f]}); bt.disabled = false; return; } catch(x){ if (x.name === "AbortError"){ bt.disabled = false; return; } }
+    }
+    const u = URL.createObjectURL(f), l = document.createElement("a"); l.href = u; l.download = f.name; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  } catch(x){ er.textContent = "The PDF could not be made. Try again."; console.error(x); }
+  bt.disabled = false;
+};
+
+/* ---- start ---- */
+const m = /^#setup=([\w-]+)$/.exec(location.hash); if (m){ code = m[1]; history.replaceState(null,"",location.pathname); }
+if (token) open().catch(e => { if (e.status !== 401) showLock(e.message); }); else showLock();
+})();
+</script>
+</body>
+</html>
