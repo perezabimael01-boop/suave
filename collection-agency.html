@@ -36,6 +36,7 @@
   .bar-row{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:0 0 14px; padding:12px 16px; border-radius:var(--radius); background:var(--surface); border:1px solid var(--line); font-size:14.5px; color:var(--ink-soft); }
   .bar-row b{ color:var(--ink); } .dot{ width:10px; height:10px; border-radius:50%; background:#22704F; flex:none; }
   .bar-row.old .dot{ background:#D9772B; } .bar-row.none .dot{ background:#A9C6DE; }
+  .auto-txt{ font-size:13.5px; color:var(--ink-soft, #5b6470); } .auto-txt.err{ color:#B3261E; } .auto-txt button{ font:inherit; color:inherit; text-decoration:underline; background:none; border:0; padding:0; cursor:pointer; }
   .sp{ flex:1; }
   #clearSaved[hidden], #login[hidden], [hidden]{ display:none !important; }
   .status{ font-size:13.5px; color:var(--ink-soft); width:100%; }
@@ -402,12 +403,14 @@
     <div class="callnow-row"><button type="button" class="btn btn-primary" id="callNow">📞 Call now</button><span class="hint" id="callNowHint"></span></div>
   </div>
 
-  <div class="bar-row none" id="updated"><span class="dot"></span><span id="updatedTxt"><b>Last update:</b> loading…</span><span class="sp"></span>
+  <div class="bar-row none" id="updated"><span class="dot"></span><span id="updatedTxt"><b>Last update:</b> loading…</span><span id="autoTxt" class="auto-txt"></span><span class="sp"></span>
     <div class="upd-menu">
       <button type="button" class="icon-btn" id="updBtn" aria-haspopup="true" aria-expanded="false" title="Update the list">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
       </button>
       <div class="menu" id="updMenu" hidden role="menu">
+        <button type="button" role="menuitem" id="autoRun" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Read Suave now</button>
+        <button type="button" role="menuitem" id="autoConnect"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></svg><span id="autoConnectTxt">Connect auto-read</span></button>
         <button type="button" role="menuitem" id="paste"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h2"/></svg>Paste new list</button>
         <label role="menuitem"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Upload Excel<input type="file" id="file" accept=".xlsx,.xls" hidden></label>
         <button type="button" role="menuitem" id="clearSaved" hidden class="danger"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>Delete saved list</button>
@@ -619,7 +622,8 @@
     <section class="section">
       <h2 class="section-title">1. Update the list <span class="tag">Every time</span></h2>
       <ol class="steps">
-        <li>Open <b>admin.paywithsuave.com</b> (logged in) and click <b>Agency Check</b> in your bookmarks bar, then <b>Read list</b> (about 5–8 minutes for ~470 users).</li>
+        <li><b>Automatic (recommended):</b> click the update button → <b>Connect auto-read</b>, then click the <b>Agency Check</b> bookmark once in the admin tab that opens. Cloudflare then reads Suave every morning by itself – no copy/paste. Connect again only if you log out of Suave admin. The manual steps below still work.</li>
+        <li>Open <b>admin.paywithsuave.com</b> (logged in) and click <b>Agency Check</b> in your bookmarks bar, then <b>Read list</b> (the first read takes a few minutes; after that about 1 minute, because only users whose past due changed are read again).</li>
         <li>Click <b>Copy for analysis</b> in the panel.</li>
         <li>Come back here, click the <b>update icon</b> (↻) at the top and choose <b>Paste new list</b>. The new list replaces the old one.</li>
       </ol>
@@ -722,7 +726,7 @@ function agencyCheck(){
   </style>
   <div class="p">
     <div class="h"><b>Agency Check</b><button id="x" title="Close">×</button></div>
-    <div class="b"><div id="info"><div class="msg">Click <b>Read list</b> to read the past due list, every user's loans and their last payment. Takes about 5–8 minutes.</div></div><div class="bar"><div id="prog"></div></div></div>
+    <div class="b"><div id="info"><div class="msg">Click <b>Read list</b> to read the past due list, every user's loans and their last payment. The first read takes a few minutes; after that only changed users are read again (about 1 minute).</div></div><div class="bar"><div id="prog"></div></div></div>
     <div class="f"><button class="btn" id="load">Read list</button><button class="btn" id="copy" disabled>Copy for analysis</button></div>
   </div>`;
   document.body.appendChild(host);
@@ -731,6 +735,12 @@ function agencyCheck(){
   function token(){ let t = localStorage.getItem("accessToken") || ""; try { const p = JSON.parse(t); if (typeof p === "string") t = p; } catch(e){} return t; }
   const H = () => ({ "Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer " + token() });
   const num = s => +String(s == null ? 0 : s).replace(/,/g, "") || 0;
+  // Opened from the Collection Agency page ("Connect auto-read")? Hand the admin login to that page, so Cloudflare can read Suave every morning.
+  if (window.opener && token()){
+    ["https://suave.davidadvice.uk", "https://perezabimael01-boop.github.io"].forEach(o => { try { window.opener.postMessage({ type: "suave-agency-token", token: token() }, o); } catch(e){} });
+    info("Connecting automatic morning updates… <br>When the Collection Agency page says <b>Connected</b>, you can close this tab. You do not need this bookmark any more.");
+    window.addEventListener("message", e => { if (e.data && e.data.type === "suave-agency-connected" && /^https:\/\/(suave\.davidadvice\.uk|perezabimael01-boop\.github\.io)$/.test(e.origin)) info("✔ Connected. The Collection Agency list now updates by itself every morning. You can close this tab.", "good"); });
+  }
   let out = null;
 
   $("load").addEventListener("click", async () => {
@@ -744,80 +754,98 @@ function agencyCheck(){
       const seen = new Set(), list = [];
       ((pj.data && pj.data.dataPastDue) || []).forEach(b => (b.datas || []).forEach(x => {
         const u = x.user || {}; if (!u.id || seen.has(u.id)) return; seen.add(u.id);
-        list.push({ id: u.id, name: u.name, email: String(u.email || "").trim().toLowerCase(), cty: u.market_code, dpd: +x.diff || 0, pd: num(x.total_past_due), notes: +x.notes_count || 0, stripe: x.stripe_subscription_ended ? 1 : 0, blocked: u.blocked ? 1 : 0 });
+        list.push({ id: u.id, name: u.name, email: String(u.email || "").trim().toLowerCase(), cty: u.market_code, dpd: +x.diff || 0, pd: num(x.total_past_due), notes: +x.notes_count || 0, stripe: x.stripe_subscription_ended ? 1 : 0, blocked: u.blocked ? 1 : 0, phone: u.phone_number ? String(u.phone_code || "") + String(u.phone_number) : "" });
       }));
       const today = new Date().toISOString().slice(0, 10), d30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), d90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), d180 = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
-      let i = 0, done = 0, fails = 0;
+      let i = 0, done = 0, fails = 0, reused = 0;
       let queue = list;
+      // Cache (kept in this admin browser): account + payment details per user. Reused when the past due amount did not change
+      // since the last read (no payment and no new installment) and the read is less than 7 days old – that is what makes a list fast.
+      const CK = "suave.agencyCheck.cache.v1"; let cache = {};
+      try { cache = JSON.parse(localStorage.getItem(CK) || "{}") || {}; } catch(e){ cache = {}; }
+      const t0 = Date.now(), WEEK = 7 * 864e5;
+      // Read one user's account + payment details (the slow call) into a compact, date-independent record
+      async function readDetail(id){
+        let j = null;
+        for (let t = 0; t < 3 && !(j && j.data && typeof j.data === "object" && Object.keys(j.data).length); t++){
+          if (t) await new Promise(r => setTimeout(r, 1500 * t));
+          try { const r = await fetch("/api/v1/admin/manage-user/detail/" + id, { method: "POST", headers: H(), body: "{}" }); j = r.ok ? await r.json() : null; } catch(e){ j = null; }
+        }
+        if (!(j && j.data && typeof j.data === "object" && Object.keys(j.data).length)) throw new Error("detail not read");
+        const dd = j.data, D = { paid: 0, tot: 0, pays: [], fails: [], done: 0, onTime: 0, paidN: 0, late30: 0, left: 0, firstDue: [], inst: 0, decl: "", declAt: "" };
+        const slips = [].concat(dd.payslip || [], dd.payslip_past || []);
+        D.emp = slips.some(x => x && x.company_name) ? 1 : 0;
+        D.phoneStr = dd.phone_number ? String(dd.phone_code || "") + String(dd.phone_number) : "";
+        D.smallClaim = dd.has_small_claim ? 1 : 0;
+        D.since = String(dd.created_at || "").slice(0, 10);
+        const cd = dd.method_default && dd.method_default.card;
+        D.noCard = cd ? 0 : 1; D.cardYm = cd && cd.exp_year ? +cd.exp_year * 100 + +cd.exp_month : 0;
+        const appr = slips.filter(x => x && /approv/i.test(x.status_name || "")).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+        if (appr){ D.slip = String(appr.created_at || "").slice(0, 10); const sal = num(appr.textractPayslip && (appr.textractPayslip.salary || appr.textractPayslip.salary_declared)); if (sal > 0) D.sal = Math.round(sal); }
+        (dd.payment_history || []).forEach(pl => {
+          if (pl.is_completed || pl.is_paid_off) D.done++;
+          const ms = (pl.payment_monthly || []).filter(m => !m.is_canceled);
+          D.paid += ms.filter(m => m.status === 1).length; D.tot += ms.length;
+          if (!pl.is_completed && !pl.is_paid_off && !pl.is_canceled){ /* principal + interest come from the loan tape; here only the next installment */ const nx = ms.find(m => m.status !== 1); if (nx) D.inst += num(nx.amount); D.left += ms.filter(m => m.status !== 1).length; const f1 = ms.slice().sort((a, b) => String(a.payable_date).localeCompare(String(b.payable_date)))[0]; if (f1 && f1.status !== 1 && f1.payable_date) D.firstDue.push(String(f1.payable_date).slice(0, 10)); }
+          ms.forEach(m => {
+            if (m.status === 1 && m.payment_date){ D.pays.push([String(m.payment_date).slice(0, 10), num(m.amount)]); if (m.payable_date){ const late = (new Date(m.payment_date) - new Date(m.payable_date)) / 864e5; D.paidN++; if (late <= 7) D.onTime++; if (late > 30) D.late30++; } }
+            if (m.status === -1) D.fails.push(String(m.updated_at || "").slice(0, 10));
+            if (m.status === -1 && m.decline_code && String(m.updated_at || "") >= D.declAt){ D.decl = String(m.decline_code).slice(0, 40); D.declAt = String(m.updated_at || ""); }
+          });
+        });
+        D.fails = D.fails.filter(x => x >= d180);
+        return D;
+      }
+      // Loan tape (Suave admin → Loan tape): principal balance, interest balance and the history of every loan of this user (fast call, always fresh).
+      async function readTape(email){
+        const lt = { n: 0, open: 0, done: 0, paid: 0, months: 0, ia: 0, op: 0, ib: 0, first: "", got: 0 };
+        if (!email) return lt;
+        try {
+          const lj = await (await fetch("/api/v1/admin/subscription/list", { method: "POST", headers: H(), body: JSON.stringify({ search: email }) })).json();
+          (lj.data || []).filter(x => String(x.email || "").trim().toLowerCase() === email).forEach(x => {
+            const st = String(x.status || "").toLowerCase(); if (/cancel/.test(st)) return;
+            const N = parseInt(x.months) || 0, pc = Math.min(+x.paid_count || 0, N || 1e9);
+            lt.n++; lt.paid += pc; lt.months += N; lt.ia += num(x.interest);
+            const sd = String(x.start_date || "").slice(0, 10); if (sd && (!lt.first || sd < lt.first)) lt.first = sd;
+            if (st === "active" || st === "collection"){
+              lt.open++;
+              lt.got = 1; lt.op += num(x.principal_balance); lt.ib += num(x.interest_balance); // straight from the loan tape – never calculated
+            } else if ((N && pc >= N) || /complet|paid|finish|closed/.test(st)) lt.done++;
+          });
+        } catch(e){}
+        return lt;
+      }
       async function worker(){
         while (i < queue.length){
-          const u = queue[i++]; delete u.detailFailed; let op = 0, rem = 0, paid = 0, tot = 0, last = "", a30 = 0, a90 = 0, lastAmt = 0; const pays = []; const sig = { done: 0, onTime: 0, paidN: 0, decl: "", declAt: "", fails90: 0, late30: 0, left: 0, firstMissed: 0, months6: new Set() };
-          try {
-            // Retry: a failed or empty answer must never look like "never paid"
-            let j = null;
-            for (let t = 0; t < 3 && !(j && j.data && typeof j.data === "object" && Object.keys(j.data).length); t++){
-              if (t) await new Promise(r => setTimeout(r, 1500 * t));
-              try { const r = await fetch("/api/v1/admin/manage-user/detail/" + u.id, { method: "POST", headers: H(), body: "{}" }); j = r.ok ? await r.json() : null; } catch(e){ j = null; }
-            }
-            if (!(j && j.data && typeof j.data === "object" && Object.keys(j.data).length)) throw new Error("detail not read");
-            const dd = j.data || {};
-            const slips = [].concat(dd.payslip || [], dd.payslip_past || []);
-            sig.emp = slips.some(x => x && x.company_name) ? 1 : 0;
-            sig.phone = dd.phone_number ? 1 : 0;
-            sig.smallClaim = dd.has_small_claim ? 1 : 0;
-            u.phone = dd.phone_number ? String(dd.phone_code || "") + String(dd.phone_number) : "";
-            sig.since = String(dd.created_at || "").slice(0, 10);
-            const cd = dd.method_default && dd.method_default.card, nw = new Date();
-            sig.cardExp = cd && cd.exp_year ? ((+cd.exp_year * 100 + +cd.exp_month) < (nw.getFullYear() * 100 + nw.getMonth() + 1) ? 1 : 0) : 0;
-            sig.noCard = cd ? 0 : 1;
-            const appr = slips.filter(x => x && /approv/i.test(x.status_name || "")).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
-            if (appr){ sig.slip = String(appr.created_at || "").slice(0, 10); const sal = num(appr.textractPayslip && (appr.textractPayslip.salary || appr.textractPayslip.salary_declared)); if (sal > 0) sig.sal = Math.round(sal); }
-            sig.inst = 0;
-            ((j.data && j.data.payment_history) || []).forEach(pl => {
-              if (pl.is_completed || pl.is_paid_off) sig.done++;
-              const ms = (pl.payment_monthly || []).filter(m => !m.is_canceled), N = ms.length || 1, pd = ms.filter(m => m.status === 1).length;
-              paid += pd; tot += ms.length;
-              if (!pl.is_completed && !pl.is_paid_off && !pl.is_canceled){ /* principal + interest come from the loan tape (below); here only the next installment */ const nx = ms.find(m => m.status !== 1); if (nx) sig.inst += num(nx.amount); sig.left += ms.filter(m => m.status !== 1).length; const f1 = ms.slice().sort((a, b) => String(a.payable_date).localeCompare(String(b.payable_date)))[0]; if (f1 && f1.status !== 1 && f1.payable_date && f1.payable_date < today) sig.firstMissed = 1; }
-              ms.forEach(m => {
-                if (m.status === 1 && m.payment_date && m.payable_date){ sig.paidN++; if ((new Date(m.payment_date) - new Date(m.payable_date)) / 864e5 <= 7) sig.onTime++; }
-                if (m.status === 1 && m.payment_date && m.payable_date && (new Date(m.payment_date) - new Date(m.payable_date)) / 864e5 > 30) sig.late30++;
-                if (m.status === 1 && m.payment_date && m.payment_date >= d180 && m.payment_date <= today) sig.months6.add(String(m.payment_date).slice(0, 7));
-                if (m.status === -1 && String(m.updated_at || "").slice(0, 10) >= d90) sig.fails90++;
-                if (m.status === -1 && m.decline_code && String(m.updated_at || "") >= sig.declAt){ sig.decl = String(m.decline_code).slice(0, 40); sig.declAt = String(m.updated_at || ""); }
-              });
-              ms.forEach(m => { if (m.status === 1 && m.payment_date && m.payment_date <= today){ pays.push([m.payment_date, num(m.amount)]); if (m.payment_date > last) last = m.payment_date; if (m.payment_date >= d30) a30 += num(m.amount); if (m.payment_date >= d90) a90 += num(m.amount); } });
-            });
-          } catch(e){ fails++; u.detailFailed = 1; }
-          pays.forEach(x => { if (x[0] === last) lastAmt += x[1]; });
-          // Loan tape (Suave admin → Loan tape): principal balance, interest balance and the history of every loan of this user.
-          const lt = { n: 0, open: 0, done: 0, paid: 0, months: 0, ia: 0, op: 0, ib: 0, first: "", got: 0 };
-          if (u.email){
-            try {
-              const lj = await (await fetch("/api/v1/admin/subscription/list", { method: "POST", headers: H(), body: JSON.stringify({ search: u.email }) })).json();
-              (lj.data || []).filter(x => String(x.email || "").trim().toLowerCase() === u.email).forEach(x => {
-                const st = String(x.status || "").toLowerCase(); if (/cancel/.test(st)) return;
-                const N = parseInt(x.months) || 0, pc = Math.min(+x.paid_count || 0, N || 1e9);
-                lt.n++; lt.paid += pc; lt.months += N; lt.ia += num(x.interest);
-                const sd = String(x.start_date || "").slice(0, 10); if (sd && (!lt.first || sd < lt.first)) lt.first = sd;
-                if (st === "active" || st === "collection"){
-                  lt.open++;
-                  lt.got = 1; lt.op += num(x.principal_balance); lt.ib += num(x.interest_balance); // straight from the loan tape – never calculated
-                } else if ((N && pc >= N) || /complet|paid|finish|closed/.test(st)) lt.done++;
-              });
-            } catch(e){}
-          }
-          op = lt.op; rem = lt.op + lt.ib;   // principal balance + interest balance from the loan tape (Suave admin → Loan tape)
+          const u = queue[i++]; delete u.detailFailed;
+          const c = cache[u.id], fresh = c && c.D && Math.abs(num(c.pd) - u.pd) < 0.01 && (Date.now() - (c.at || 0)) < WEEK && queue === list;
+          let D = null;
+          const [dRes, lt] = await Promise.all([fresh ? Promise.resolve(c.D) : readDetail(u.id).catch(() => null), readTape(u.email)]);
+          if (dRes){ D = dRes; if (fresh) reused++; else cache[u.id] = { pd: u.pd, at: Date.now(), D }; }
+          else { fails++; u.detailFailed = 1; }
+          // date-dependent figures are always recalculated from the (cached or fresh) payment list
+          let last = "", a30 = 0, a90 = 0, lastAmt = 0; const m6 = new Set();
+          const P = D ? D.pays.filter(x => x[0] && x[0] <= today) : [];
+          P.forEach(([d, a]) => { if (d > last) last = d; if (d >= d30) a30 += a; if (d >= d90) a90 += a; if (d >= d180) m6.add(d.slice(0, 7)); });
+          P.forEach(([d, a]) => { if (d === last) lastAmt += a; });
+          const nw = new Date(), ymNow = nw.getFullYear() * 100 + nw.getMonth() + 1;
+          if (D && D.phoneStr) u.phone = D.phoneStr; else if (!u.phone) u.phone = "";
+          const op = lt.op, rem = lt.op + lt.ib;   // principal balance + interest balance from the loan tape (Suave admin → Loan tape)
           u.lt = { n: lt.n, open: lt.open, done: lt.done, paid: lt.paid, months: lt.months, ia: Math.round(lt.ia), ib: Math.round(lt.ib * 100) / 100, first: lt.first, src: lt.got ? "tape" : "missing" };
-          Object.assign(u, { op: Math.round(op * 100) / 100, rem: Math.round(Math.max(rem, op) * 100) / 100, paid, tot, last, lastAmt: Math.round(lastAmt * 100) / 100, a30: Math.round(a30 * 100) / 100, a90: Math.round(a90 * 100) / 100, sig: { done: sig.done, ontime: sig.paidN ? Math.round(100 * sig.onTime / sig.paidN) / 100 : null, emp: sig.emp, phone: sig.phone, since: sig.since, cardExp: sig.cardExp, noCard: sig.noCard, decl: sig.decl, sal: sig.sal || null, slip: sig.slip || "", inst: Math.round(sig.inst || 0), fails90: sig.fails90, late30: sig.late30, left: sig.left, firstMissed: sig.firstMissed, m6: sig.months6.size, smallClaim: sig.smallClaim || 0 } });
-          done++; info(`Reading loans & payments: ${done} of ${list.length} users…`); $("prog").style.width = (100 * done / list.length) + "%";
+          Object.assign(u, { op: Math.round(op * 100) / 100, rem: Math.round(Math.max(rem, op) * 100) / 100, paid: D ? D.paid : 0, tot: D ? D.tot : 0, last, lastAmt: Math.round(lastAmt * 100) / 100, a30: Math.round(a30 * 100) / 100, a90: Math.round(a90 * 100) / 100,
+            sig: D ? { done: D.done, ontime: D.paidN ? Math.round(100 * D.onTime / D.paidN) / 100 : null, emp: D.emp, phone: D.phoneStr ? 1 : 0, since: D.since, cardExp: D.cardYm && D.cardYm < ymNow ? 1 : 0, noCard: D.noCard, decl: D.decl, sal: D.sal || null, slip: D.slip || "", inst: Math.round(D.inst || 0), fails90: D.fails.filter(x => x >= d90).length, late30: D.late30, left: D.left, firstMissed: D.firstDue.some(x => x < today) ? 1 : 0, m6: m6.size, smallClaim: D.smallClaim || 0 }
+                   : { done: 0, ontime: null, emp: 0, phone: u.phone ? 1 : 0, since: "", cardExp: 0, noCard: 0, decl: "", sal: null, slip: "", inst: 0, fails90: 0, late30: 0, left: 0, firstMissed: 0, m6: 0, smallClaim: 0 } });
+          done++; info(`Reading loans & payments: ${done} of ${list.length} users${reused ? ` (${reused} unchanged, from the last read)` : ""}… ${Math.round((Date.now() - t0) / 1000)} s`); $("prog").style.width = (100 * done / list.length) + "%";
         }
       }
-      await Promise.all(Array.from({ length: 6 }, worker));
+      await Promise.all(Array.from({ length: 12 }, worker));
       // Second pass, one at a time: users whose account/payments could not be read (busy server) – never leave them as "never paid"
       const again = list.filter(u => u.detailFailed);
       if (again.length){ info(`Reading ${again.length} users again that failed the first time…`); await new Promise(r => setTimeout(r, 3000)); queue = again; i = 0; fails = 0; done = list.length - again.length; await worker(); }
+      // keep the cache small: only users on today's list
+      try { const keep = {}; list.forEach(u => { if (cache[u.id]) keep[u.id] = cache[u.id]; }); localStorage.setItem(CK, JSON.stringify(keep)); } catch(e){}
       out = JSON.stringify({ kind: "suave-agency-check", at: new Date().toISOString(), users: list });
-      info(`Done: ${list.length} users read${fails ? ` (${fails} could not be read)` : ""}. Click <b>Copy for analysis</b>, then click <b>Paste list</b> on the Collection Agency Check page.`, "good");
+      info(`Done in ${Math.round((Date.now() - t0) / 1000)} s: ${list.length} users read${reused ? ` (${reused} unchanged since the last read)` : ""}${fails ? ` (${fails} could not be read)` : ""}. Click <b>Copy for analysis</b>, then click <b>Paste list</b> on the Collection Agency Check page.`, "good");
       $("copy").disabled = false;
     } catch(e){ info(e.message, "err"); }
     $("load").disabled = false;
@@ -1291,6 +1319,7 @@ function showUpdated(note){
 }
 function needLogin(note){ conn.key=''; setConn(conn); $('login').hidden=false; $('loginMsg').textContent=note||''; META=null; showUpdated('log in to see the saved list.'); }
 function applyServer(j){
+ if(j.auto) showAuto(j.auto);
  STATS=Array.isArray(j.stats)?j.stats:[]; setSent(j.sent);
  if(j.empty||!j.users||!j.users.length){ META=null; USERS=[]; render(); showUpdated(); return; }
  META=j.meta; USERS=j.users.map(u=>Object.assign({},u)); render(); showUpdated();
@@ -1300,6 +1329,30 @@ async function loadSaved(){
  try{ await loadIdf(); const j=await api('/agency'); $('login').hidden=true; applyServer(j); }
  catch(e){ if(e.message==='LOGIN') needLogin(conn.key?'Wrong password.':''); else showUpdated(e.message); render(); }
 }
+// ---------- Auto-read: Cloudflare reads Suave every morning by itself ----------
+// Connect once: this opens Suave admin; clicking the Agency Check bookmark there passes the admin login to this page
+// (window.postMessage), and this page stores it in the worker. After that the worker's cron reads the list each morning.
+const ADMIN='https://admin.paywithsuave.com'; let AUTO=null, autoPoll=null;
+function showAuto(a){ AUTO=a||null; const t=$('autoTxt'); if(!t) return; t.className='auto-txt';
+ $('autoRun').hidden=!(a&&a.connected); $('autoConnectTxt').textContent=a&&a.connected?'Reconnect auto-read':'Connect auto-read';
+ if(!a){ t.textContent=''; return; }
+ if(a.running){ t.innerHTML=` · 🔄 Reading Suave now: ${a.running.done} of ${a.running.n} users…`; startAutoPoll(); return; }
+ if(a.lastErr){ t.className='auto-txt err'; t.innerHTML=` · ⚠ Auto-read: ${esc(a.lastErr)} <button type="button" data-autoconnect>Connect</button>`; return; }
+ t.innerHTML=a.connected?` · 🔄 Updates by itself every morning${a.lastOk?` (last auto-read ${esc(ago(a.lastOk))})`:' – first read in progress'}`:' · <button type="button" data-autoconnect>Turn on automatic morning updates</button>';
+}
+function startAutoPoll(){ if(autoPoll) return; autoPoll=setInterval(async()=>{ try{ const j=await api('/agency/auto'); const was=AUTO&&AUTO.running; showAuto(j.auto); if(!j.auto.running){ clearInterval(autoPoll); autoPoll=null; if(was) await loadSaved(); } }catch(e){ clearInterval(autoPoll); autoPoll=null; } },15000); }
+function autoConnect(){ if(!conn.key){ needLogin('Log in first.'); return; }
+ const w=window.open(ADMIN+'/','suaveAdmin'); status('Suave admin opened in a new tab. Log in if needed, then click your Agency Check bookmark there once – this page connects by itself.');
+ if(!w) status('Your browser blocked the new tab. Allow pop-ups for this page and try again.',true); }
+window.addEventListener('message',async e=>{
+ if(e.origin!==ADMIN||!e.data||e.data.type!=='suave-agency-token') return;
+ const tok=String(e.data.token||''); if(!tok) return;
+ try{ const j=await api('/agency/auto/token',{token:tok}); showAuto(j.auto); status('Connected: the list now updates by itself every morning. The first read has started.'); try{ e.source&&e.source.postMessage({type:'suave-agency-connected'},ADMIN); }catch(x){} }
+ catch(x){ status('Connecting failed: '+(x.message==='LOGIN'?'log in to this page first.':x.message),true); }
+});
+document.addEventListener('click',e=>{ if(e.target.closest('[data-autoconnect]')){ e.preventDefault(); autoConnect(); } });
+$('autoConnect').addEventListener('click',autoConnect);
+$('autoRun').addEventListener('click',async()=>{ try{ const j=await api('/agency/auto/run',{}); showAuto(Object.assign({},j.auto,{running:j.auto.running||{done:0,n:'…'}})); status('Reading Suave now – the list updates here when it is done (a few minutes).'); }catch(e){ status(e.message==='LOGIN'?'Log in first.':e.message,true); } });
 // Compare the previous list with the new one: who caught up (is no longer on the past due list)?
 function outcomeStats(oldU,oldAt,newU,newAt){
  if(!oldU||!oldU.length||!oldAt) return null;
