@@ -75,6 +75,7 @@
   .sched{ list-style:none; padding:0; margin:0 0 16px; }
   .sched li{ display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; border-top:1px solid var(--line); font-size:14.5px; }
   .sched button{ width:44px; height:44px; border:0; background:none; color:var(--danger); font-size:18px; cursor:pointer; }
+  .sched .link{ width:auto; padding:0 4px; color:#2563D9; font:600 14px var(--font); }
   .toast{ position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:60; background:#1C2A36; color:#fff; padding:12px 20px; border-radius:999px; font-weight:600; font-size:14.5px; max-width:calc(100vw - 32px); }
   .toast.bad{ background:var(--danger); border-radius:16px; }
   @media (max-width:560px){ .cal{ gap:4px; } .cal button{ height:56px; border-radius:10px; } .sky-in{ padding:14px 16px 0; min-height:320px; } .entry{ padding:14px 16px 20px; } .totals{ gap:8px; } .totals b{ font-size:17px; } .totals div:first-child b{ font-size:25px; line-height:.75; } .cal button b{ font-size:12.5px; letter-spacing:-.3px; } .btn-primary{ width:100%; } }
@@ -94,7 +95,7 @@
     <div class="field setup"><label for="nm">Your name, for the PDF</label><input type="text" id="nm" autocomplete="name" maxlength="80"></div>
     <div class="field"><label for="un">Username</label><input type="text" id="un" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" required></div>
     <div class="field"><label for="pw" id="pwL">Password</label><input type="password" id="pw" required></div>
-    <div class="field setup"><label for="pw2">Same password again</label><input type="password" id="pw2" autocomplete="new-password"></div>
+    <div class="field setup" id="pw2F"><label for="pw2">Same password again</label><input type="password" id="pw2" autocomplete="new-password"></div>
     <button class="btn btn-primary btn-wide" id="lockBtn">Log in</button>
     <p class="err" id="lockErr" role="alert"></p>
     <button type="button" class="btn btn-quiet btn-wide" id="swap"></button>
@@ -165,7 +166,11 @@
         <p class="hint">Anyone with this link can make their own account. They only see their own hours, and never yours.</p>
         <div class="field"><label for="link">Invite link</label><input type="text" id="link" readonly></div>
         <div class="actions"><button type="button" class="btn btn-primary" id="copy">Share link</button><button type="button" class="btn btn-secondary" id="renew">Make a new link</button></div>
-        <p class="hint" id="people"></p><p class="err" id="invErr" role="alert"></p>
+        <p class="err" id="invErr" role="alert"></p>
+        <h3>Accounts</h3><ul class="sched" id="people"></ul>
+        <div id="resetBox" hidden><div class="field"><label for="rLink" id="rLbl"></label><input type="text" id="rLink" readonly><div class="hint">Works once, for 24 hours. Only send it to that person: whoever opens it can see their hours.</div></div>
+          <button type="button" class="btn btn-primary" id="rCopy">Share reset link</button></div>
+        <p class="err" id="rErr" role="alert"></p>
       </div>
     </details>
   </div>
@@ -179,7 +184,7 @@ const API = "https://suave-hours.perezabimael01.workers.dev", TOKEN = "suave.hou
 const $ = id => document.getElementById(id);
 const MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const DAY = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-let token = "", days = {}, settings = {name:"",schedules:[]}, sel, view, ot = 0, dirty = false, user = "", setup = false, code = "";
+let token = "", days = {}, settings = {name:"",schedules:[]}, sel, view, ot = 0, dirty = false, user = "", setup = false, code = "", reset = "", rUser = "";
 try { token = localStorage.getItem(TOKEN) || ""; } catch(e){}
 const keep = t => { token = t; try { t ? localStorage.setItem(TOKEN, t) : localStorage.removeItem(TOKEN); } catch(e){} };
 
@@ -251,27 +256,31 @@ let tt; function toast(t, bad){ const e = $("toast"); e.textContent = t; e.class
 
 /* ---- lock screen ---- */
 function showLock(msg){
-  $("app").hidden = true; $("logout").hidden = true; $("admin").hidden = true; $("link").value = ""; days = {}; user = "";
+  $("app").hidden = true; $("logout").hidden = true; $("admin").hidden = true; $("link").value = $("rLink").value = ""; $("resetBox").hidden = true; days = {}; user = "";
   $("lead").textContent = "Your overtime, kept private."; $("lockErr").textContent = msg || "";
   document.querySelectorAll(".setup").forEach(e => e.hidden = !setup);
   if (code) $("codeF").hidden = true;
+  $("un").readOnly = !!reset; $("swap").hidden = !!reset; if (reset) $("un").value = rUser;
   $("lockTitle").textContent = setup ? "Create your account" : "Log in";
   $("pwL").textContent = setup ? "Password (8 characters or more)" : "Password";
   $("lockBtn").textContent = setup ? "Create my account" : "Log in";
   $("swap").textContent = setup ? "I already have an account" : "Create an account";
-  $("pw").autocomplete = setup ? "new-password" : "current-password";
+  if (reset){ $("pw2F").hidden = false; $("lockTitle").textContent = "Choose a new password"; $("pwL").textContent = "New password (8 characters or more)"; $("lockBtn").textContent = "Save new password"; }
+  $("pw").autocomplete = setup || reset ? "new-password" : "current-password";
   $("lock").hidden = false;
 }
 $("swap").onclick = () => { setup = !setup; showLock(); };
 $("lock").onsubmit = async e => {
   e.preventDefault(); const un = $("un").value.trim().toLowerCase(), pw = $("pw").value, b = $("lockBtn"), t = b.textContent, er = $("lockErr"); er.textContent = "";
   if (!/^[a-z0-9._-]{3,30}$/.test(un)) return er.textContent = setup ? "Use 3 to 30 letters, numbers, dots or dashes for the username, without spaces." : "Check your username.";
-  if (setup && pw.length < 8) return er.textContent = "Use at least 8 characters.";
-  if (setup && pw !== $("pw2").value) return er.textContent = "The two passwords are not the same.";
+  if ((setup || reset) && pw.length < 8) return er.textContent = "Use at least 8 characters.";
+  if ((setup || reset) && pw !== $("pw2").value) return er.textContent = "The two passwords are not the same.";
   b.disabled = true; b.textContent = "Checking…";
   try {
     const fresh = setup;
-    if (setup){
+    if (reset){
+      const s = newSalt(); keep((await api("POST","/reset",{code:reset, salt:s, key:await derive(pw,s)})).token); reset = "";
+    } else if (setup){
       const s = newSalt();
       keep((await api("POST","/signup",{code: code || $("code").value, username:un, salt:s, key:await derive(pw,s), settings:{name:$("nm").value.trim(), schedules:[{from:today().slice(0,8)+"01", days:[1,2,3,4,5], start:"08:00", end:"17:00", brk:60, mon:0}]}})).token);
       setup = false; code = "";
@@ -288,7 +297,7 @@ async function open(){
   days = {}; d.days.forEach(x => days[x.date] = {ot:x.ot, off:!!x.off, note:x.note});
   settings = Object.assign({name:"",schedules:[]}, d.settings);
   user = d.username; $("pwUser").value = user; $("lead").textContent = "Logged in as "+user+". Only you see these hours.";
-  $("admin").hidden = !d.invite; if (d.invite){ showInvite(d.invite); $("people").textContent = "Accounts so far: "+d.people.join(", "); }
+  $("admin").hidden = !d.invite; if (d.invite){ showInvite(d.invite); showPeople(d.people); }
   $("lock").hidden = true; $("app").hidden = false; $("logout").hidden = false;
   view = today().slice(0,7); pick(today()); fillSettings();
 }
@@ -398,11 +407,23 @@ $("pwF").onsubmit = async e => {
 /* ---- invite link (admin only) ---- */
 const showInvite = c => $("link").value = location.origin+location.pathname+"#join="+c;
 $("link").onclick = e => e.target.select();
-$("copy").onclick = async () => {
-  const url = $("link").value;
-  if (navigator.share && matchMedia("(pointer:coarse)").matches){ try { await navigator.share({title:"After Hours", text:"Track your own overtime:", url}); return; } catch(x){ if (x.name === "AbortError") return; } }
-  try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch(x){ $("link").select(); toast("Press and hold the link to copy it"); }
-};
+async function share(id, text){
+  const url = $(id).value;
+  if (navigator.share && matchMedia("(pointer:coarse)").matches){ try { await navigator.share({title:"After Hours", text, url}); return; } catch(x){ if (x.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch(x){ $(id).select(); toast("Press and hold the link to copy it"); }
+}
+$("copy").onclick = () => share("link","Track your own overtime:");
+$("rCopy").onclick = () => share("rLink","Choose a new password for After Hours:");
+$("rLink").onclick = e => e.target.select();
+function showPeople(l){
+  $("people").textContent = ""; $("resetBox").hidden = true;
+  l.forEach(u => {
+    const li = document.createElement("li"), t = document.createElement("span"); t.textContent = u+(u === user ? " (you)" : ""); li.append(t);
+    if (u !== user){ const b = document.createElement("button"); b.type = "button"; b.className = "link"; b.textContent = "Reset password"; b.setAttribute("aria-label","Reset password for "+u);
+      b.onclick = async () => { $("rErr").textContent = ""; b.disabled = true; try { const c = (await api("POST","/reset-link",{username:u})).code; $("rLbl").textContent = "Reset link for "+u; $("rLink").value = location.origin+location.pathname+"#reset="+c; $("resetBox").hidden = false; $("resetBox").scrollIntoView({behavior:"smooth",block:"center"}); } catch(x){ $("rErr").textContent = x.message; } b.disabled = false; }; li.append(b); }
+    $("people").append(li);
+  });
+}
 $("renew").onclick = async () => { if (!confirm("Make a new link? The old link stops working. Existing accounts stay.")) return; try { showInvite((await api("POST","/invite",{})).invite); toast("New link ready"); } catch(x){ $("invErr").textContent = x.message; } };
 
 /* ---- PDF ---- */
@@ -462,8 +483,12 @@ $("pdf").onclick = async () => {
 };
 
 /* ---- start ---- */
-const m = /^#join=([\w-]+)$/.exec(location.hash); if (m){ code = m[1]; setup = true; history.replaceState(null,"",location.pathname); }
-if (token) open().catch(e => { if (e.status !== 401) showLock(e.message); }); else showLock();
+window.addEventListener("hashchange", () => { if (/^#(join|reset)=/.test(location.hash)) location.reload(); });
+const m = /^#(join|reset)=([\w-]+)$/.exec(location.hash);
+if (m) history.replaceState(null,"",location.pathname);
+if (m && m[1] === "join"){ code = m[2]; setup = true; }
+if (m && m[1] === "reset") api("POST","/reset",{code:m[2]}).then(d => { reset = m[2]; rUser = d.username; showLock(); }).catch(e => showLock(e.message));
+else if (token) open().catch(e => { if (e.status !== 401) showLock(e.message); }); else showLock();
 })();
 </script>
 </body>

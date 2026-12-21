@@ -9,6 +9,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS logins (hash TEXT PRIMARY KEY, user INTEGER NOT NULL, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS entries (user INTEGER NOT NULL, date TEXT NOT NULL, ot INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', PRIMARY KEY (user, date))",
+  "CREATE TABLE IF NOT EXISTS resets (user INTEGER PRIMARY KEY, hash TEXT NOT NULL, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
   "INSERT OR IGNORE INTO config (k, v) VALUES ('pepper', lower(hex(randomblob(16)))), ('invite', lower(hex(randomblob(8))))"
 ];
@@ -86,6 +87,22 @@ export default {
         return send({ token: await session(u.id) });
       }
 
+      // One-time reset link, made by the admin. Without a new key it only tells whose link it is.
+      if (route === "POST /reset") {
+        if (await tooMany("reset", 20)) return slow();
+        const rh = isHex(body.code, 32) ? await sha(body.code) : "";
+        const u = await q("SELECT u.id, u.username FROM resets r JOIN users u ON u.id = r.user WHERE r.hash = ?1 AND r.expires > ?2", rh, now).first();
+        if (!u) return send({ error: "This reset link was already used or is too old. Ask for a new one." }, 410);
+        if (!body.key) return send({ username: u.username });
+        if (!isHex(body.salt, 32) || !isHex(body.key, 64)) return send({ error: "Bad request" }, 400);
+        const d = await q("DELETE FROM resets WHERE hash = ?1", rh).run();
+        if (!d.meta.changes) return send({ error: "This reset link was already used." }, 410);
+        await q("UPDATE users SET salt = ?1, hash = ?2 WHERE id = ?3", body.salt, await sha(body.key), u.id).run();
+        await q("DELETE FROM logins WHERE user = ?1", u.id).run();
+        await clearTries("login|" + u.username);
+        return send({ token: await session(u.id) });
+      }
+
       // Everything below needs a valid login and only touches that person's own rows (me.id).
       const token = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
       const th = isHex(token, 64) ? await sha(token) : "";
@@ -124,6 +141,14 @@ export default {
         if (!me.admin) return send({ error: "Not allowed" }, 403);
         await q("UPDATE config SET v = lower(hex(randomblob(8))) WHERE k = 'invite'").run();
         return send({ invite: await config("invite") });
+      }
+      if (route === "POST /reset-link") {
+        if (!me.admin) return send({ error: "Not allowed" }, 403);
+        const u = isName(body.username) ? await q("SELECT id FROM users WHERE username = ?1", body.username).first() : null;
+        if (!u) return send({ error: "No account with that name." }, 404);
+        const c = hex(crypto.getRandomValues(new Uint8Array(16)));
+        await q("INSERT OR REPLACE INTO resets (user, hash, expires) VALUES (?1, ?2, ?3)", u.id, await sha(c), now + 864e5).run();
+        return send({ code: c });
       }
       if (route === "POST /logout") { await q("DELETE FROM logins WHERE hash = ?1", th).run(); return send({ ok: true }); }
       return send({ error: "Not found" }, 404);
