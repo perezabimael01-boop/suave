@@ -1,24 +1,26 @@
 // Cloudflare Worker + D1 database for the private "After Hours" page (hours.html).
-// One owner, one password. The password never reaches this Worker: the browser turns it into
-// a key (PBKDF2, 600,000 rounds) and only a hash of that key is stored.
+// Everyone has their own account (username + password) and only sees their own hours. Signing up needs the
+// invite code, which the admin account sees under Settings. The password never reaches this Worker: the
+// browser turns it into a key (PBKDF2, 600,000 rounds) and only a hash of that key is stored.
 //
-// Worker name: suave-hours.  Bindings: DB (D1 database suave-hours),
-//   ALLOWED_ORIGINS (Text), SETUP_HASH (Text: SHA-256 of the one-time setup code).
-// Forgot the password? Run in D1:  DELETE FROM owner; DELETE FROM sessions;  then set up again with a
-// new SETUP_HASH. The hours themselves live in table days and are kept.
+// Worker name: suave-hours.  Bindings: DB (D1 database suave-hours), ALLOWED_ORIGINS (Text).
 const SCHEMA = [
-  "CREATE TABLE IF NOT EXISTS owner (id INTEGER PRIMARY KEY CHECK (id = 1), salt TEXT NOT NULL, hash TEXT NOT NULL, settings TEXT NOT NULL DEFAULT '{}')",
-  "CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, settings TEXT NOT NULL DEFAULT '{}', admin INTEGER NOT NULL DEFAULT 0)",
+  "CREATE TABLE IF NOT EXISTS logins (hash TEXT PRIMARY KEY, user INTEGER NOT NULL, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS days (date TEXT PRIMARY KEY, ot INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '')"
+  "CREATE TABLE IF NOT EXISTS entries (user INTEGER NOT NULL, date TEXT NOT NULL, ot INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', PRIMARY KEY (user, date))",
+  "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
+  "INSERT OR IGNORE INTO config (k, v) VALUES ('pepper', lower(hex(randomblob(16)))), ('invite', lower(hex(randomblob(8))))"
 ];
-const SESSION_MS = 30 * 864e5, WINDOW_MS = 15 * 6e4, MAX_TRIES = 8;
+const SESSION_MS = 30 * 864e5, WINDOW_MS = 15 * 6e4, MAX_USERS = 200;
 let ready = false;
 
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 const sha = async s => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
 const isHex = (s, n) => typeof s === "string" && s.length === n && /^[0-9a-f]+$/.test(s);
 const isDate = s => typeof s === "string" && /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+const isName = s => typeof s === "string" && /^[a-z0-9._-]{3,30}$/.test(s);
+const cleanSettings = s => s && typeof s === "object" && Array.isArray(s.schedules) ? JSON.stringify({ name: String(s.name || "").slice(0, 80), schedules: s.schedules.slice(0, 60) }) : null;
 
 export default {
   async fetch(req, env) {
@@ -39,75 +41,91 @@ export default {
         if (text.length > 20000) return send({ error: "Too large" }, 413);
         try { body = JSON.parse(text || "{}") || {}; } catch { return send({ error: "Bad request" }, 400); }
       }
-      const owner = await q("SELECT * FROM owner WHERE id = 1").first();
-      const session = async () => {
+      const session = async user => {
         const t = hex(crypto.getRandomValues(new Uint8Array(32)));
-        await q("DELETE FROM sessions WHERE expires < ?1", now).run();
-        await q("INSERT INTO sessions (hash, expires) VALUES (?1, ?2)", await sha(t), now + SESSION_MS).run();
+        await q("DELETE FROM logins WHERE expires < ?1", now).run();
+        await q("INSERT INTO logins (hash, user, expires) VALUES (?1, ?2, ?3)", await sha(t), user, now + SESSION_MS).run();
         return t;
       };
       // Counts the try first, so many tries at once cannot slip past the limit.
-      const ip = await sha("ip|" + (req.headers.get("CF-Connecting-IP") || ""));
-      const tooMany = async () => {
+      const ip = req.headers.get("CF-Connecting-IP") || "";
+      const tooMany = async (what, max) => {
+        const k = await sha(what + "|" + ip);
         await q("DELETE FROM attempts WHERE at < ?1", now - WINDOW_MS).run();
-        await q("INSERT INTO attempts (ip, at) VALUES (?1, ?2)", ip, now).run();
-        return (await q("SELECT COUNT(*) AS n FROM attempts WHERE ip = ?1", ip).first()).n > MAX_TRIES;
+        await q("INSERT INTO attempts (ip, at) VALUES (?1, ?2)", k, now).run();
+        return (await q("SELECT COUNT(*) AS n FROM attempts WHERE ip = ?1", k).first()).n > max;
       };
-      const clearTries = () => q("DELETE FROM attempts WHERE ip = ?1", ip).run();
+      const clearTries = async what => q("DELETE FROM attempts WHERE ip = ?1", await sha(what + "|" + ip)).run();
       const slow = () => send({ error: "Too many tries. Wait 15 minutes and try again." }, 429);
+      const config = async k => (await q("SELECT v FROM config WHERE k = ?1", k).first()).v;
 
-      if (route === "GET /status") return send({ setup: !owner, salt: owner ? owner.salt : null });
-
-      if (route === "POST /setup") {
-        if (owner) return send({ error: "Already set up. Log in instead." }, 409);
-        if (await tooMany()) return slow();
-        if (!env.SETUP_HASH || await sha(String(body.code || "").trim()) !== env.SETUP_HASH) return send({ error: "That setup code is not right." }, 401);
-        if (!isHex(body.salt, 32) || !isHex(body.key, 64)) return send({ error: "Bad request" }, 400);
-        const r = await q("INSERT OR IGNORE INTO owner (id, salt, hash) VALUES (1, ?1, ?2)", body.salt, await sha(body.key)).run();
-        if (!r.meta.changes) return send({ error: "Already set up. Log in instead." }, 409);
-        await clearTries();
-        return send({ token: await session() });
+      if (route === "POST /salt") {
+        // Unknown names get a made-up salt, so this does not show who has an account.
+        if (!isName(body.username)) return send({ error: "Check your username." }, 400);
+        const u = await q("SELECT salt FROM users WHERE username = ?1", body.username).first();
+        return send({ salt: u ? u.salt : (await sha(await config("pepper") + "|" + body.username)).slice(0, 32) });
+      }
+      if (route === "POST /signup") {
+        if (await tooMany("signup", 20)) return slow();
+        if (String(body.code || "").trim() !== await config("invite")) return send({ error: "That invite code is not right. Ask for a new invite link." }, 401);
+        const settings = cleanSettings(body.settings);
+        if (!isName(body.username)) return send({ error: "Use 3 to 30 letters, numbers, dots or dashes for the username." }, 400);
+        if (!isHex(body.salt, 32) || !isHex(body.key, 64) || !settings) return send({ error: "Bad request" }, 400);
+        if ((await q("SELECT COUNT(*) AS n FROM users").first()).n >= MAX_USERS) return send({ error: "No more accounts can be made." }, 403);
+        const r = await q("INSERT OR IGNORE INTO users (username, salt, hash, settings) VALUES (?1, ?2, ?3, ?4)", body.username, body.salt, await sha(body.key), settings).run();
+        if (!r.meta.changes) return send({ error: "That username is taken. Pick another one." }, 409);
+        const u = await q("SELECT id FROM users WHERE username = ?1", body.username).first();
+        return send({ token: await session(u.id) });
       }
       if (route === "POST /login") {
-        if (!owner) return send({ error: "Not set up yet" }, 409);
-        if (await tooMany()) return slow();
-        if (!isHex(body.key, 64) || await sha(body.key) !== owner.hash) return send({ error: "Wrong password." }, 401);
-        await clearTries();
-        return send({ token: await session() });
+        const name = isName(body.username) ? body.username : "";
+        if (await tooMany("login", 60) || await tooMany("login|" + name, 8)) return slow();
+        const u = await q("SELECT id, hash FROM users WHERE username = ?1", name).first();
+        if (!u || !isHex(body.key, 64) || await sha(body.key) !== u.hash) return send({ error: "Wrong username or password." }, 401);
+        await clearTries("login|" + name);
+        return send({ token: await session(u.id) });
       }
 
-      // Everything below needs a valid login.
+      // Everything below needs a valid login and only touches that person's own rows (me.id).
       const token = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
       const th = isHex(token, 64) ? await sha(token) : "";
-      if (!owner || !th || !await q("SELECT 1 AS ok FROM sessions WHERE hash = ?1 AND expires > ?2", th, now).first()) return send({ error: "Please log in." }, 401);
+      const me = th ? await q("SELECT u.* FROM logins l JOIN users u ON u.id = l.user WHERE l.hash = ?1 AND l.expires > ?2", th, now).first() : null;
+      if (!me) return send({ error: "Please log in." }, 401);
 
       if (route === "GET /data") {
-        const { results } = await q("SELECT date, ot, off, note FROM days ORDER BY date").all();
-        return send({ settings: JSON.parse(owner.settings), days: results });
+        const { results } = await q("SELECT date, ot, off, note FROM entries WHERE user = ?1 ORDER BY date", me.id).all();
+        const out = { username: me.username, settings: JSON.parse(me.settings), days: results };
+        if (me.admin) Object.assign(out, { invite: await config("invite"), people: (await q("SELECT username FROM users ORDER BY id").all()).results.map(p => p.username) });
+        return send(out);
       }
       if (route === "PUT /day") {
         const ot = body.ot, off = body.off ? 1 : 0, note = String(body.note || "").trim().slice(0, 200);
         if (!isDate(body.date) || !Number.isInteger(ot) || ot < 0 || ot > 1440) return send({ error: "Check the day and the hours." }, 400);
-        if (!ot && !off && !note) await q("DELETE FROM days WHERE date = ?1", body.date).run();
-        else await q("INSERT INTO days (date, ot, off, note) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(date) DO UPDATE SET ot = ?2, off = ?3, note = ?4", body.date, ot, off, note).run();
+        if (!ot && !off && !note) await q("DELETE FROM entries WHERE user = ?1 AND date = ?2", me.id, body.date).run();
+        else await q("INSERT INTO entries (user, date, ot, off, note) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(user, date) DO UPDATE SET ot = ?3, off = ?4, note = ?5", me.id, body.date, ot, off, note).run();
         return send({ ok: true });
       }
       if (route === "PUT /settings") {
-        const s = body.settings;
-        if (!s || typeof s !== "object" || !Array.isArray(s.schedules)) return send({ error: "Bad request" }, 400);
-        await q("UPDATE owner SET settings = ?1 WHERE id = 1", JSON.stringify({ name: String(s.name || "").slice(0, 80), schedules: s.schedules.slice(0, 60) })).run();
+        const settings = cleanSettings(body.settings);
+        if (!settings) return send({ error: "Bad request" }, 400);
+        await q("UPDATE users SET settings = ?1 WHERE id = ?2", settings, me.id).run();
         return send({ ok: true });
       }
       if (route === "POST /password") {
-        if (await tooMany()) return slow();
-        if (!isHex(body.oldKey, 64) || await sha(body.oldKey) !== owner.hash) return send({ error: "Your current password is not right." }, 403);
+        if (await tooMany("password|" + me.id, 8)) return slow();
+        if (!isHex(body.oldKey, 64) || await sha(body.oldKey) !== me.hash) return send({ error: "Your current password is not right." }, 403);
         if (!isHex(body.salt, 32) || !isHex(body.key, 64)) return send({ error: "Bad request" }, 400);
-        await q("UPDATE owner SET salt = ?1, hash = ?2 WHERE id = 1", body.salt, await sha(body.key)).run();
-        await q("DELETE FROM sessions").run();
-        await clearTries();
-        return send({ token: await session() });
+        await q("UPDATE users SET salt = ?1, hash = ?2 WHERE id = ?3", body.salt, await sha(body.key), me.id).run();
+        await q("DELETE FROM logins WHERE user = ?1", me.id).run();
+        await clearTries("password|" + me.id);
+        return send({ token: await session(me.id) });
       }
-      if (route === "POST /logout") { await q("DELETE FROM sessions WHERE hash = ?1", th).run(); return send({ ok: true }); }
+      if (route === "POST /invite") {
+        if (!me.admin) return send({ error: "Not allowed" }, 403);
+        await q("UPDATE config SET v = lower(hex(randomblob(8))) WHERE k = 'invite'").run();
+        return send({ invite: await config("invite") });
+      }
+      if (route === "POST /logout") { await q("DELETE FROM logins WHERE hash = ?1", th).run(); return send({ ok: true }); }
       return send({ error: "Not found" }, 404);
     } catch (e) { console.error(e); return send({ error: "Server error. Try again." }, 500); }
   }

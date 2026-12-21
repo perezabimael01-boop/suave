@@ -90,13 +90,14 @@
 
   <form class="section lock" id="lock" hidden>
     <h2 id="lockTitle">Log in</h2>
-    <input type="text" name="username" value="after-hours" autocomplete="username" hidden>
+    <div class="field setup" id="codeF"><label for="code">Invite code</label><input type="text" id="code" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
     <div class="field setup"><label for="nm">Your name, for the PDF</label><input type="text" id="nm" autocomplete="name" maxlength="80"></div>
-    <div class="field setup" id="codeF"><label for="code">Setup code</label><input type="text" id="code" autocomplete="off"></div>
+    <div class="field"><label for="un">Username</label><input type="text" id="un" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" required></div>
     <div class="field"><label for="pw" id="pwL">Password</label><input type="password" id="pw" required></div>
     <div class="field setup"><label for="pw2">Same password again</label><input type="password" id="pw2" autocomplete="new-password"></div>
     <button class="btn btn-primary btn-wide" id="lockBtn">Log in</button>
     <p class="err" id="lockErr" role="alert"></p>
+    <button type="button" class="btn btn-quiet btn-wide" id="swap"></button>
   </form>
 
   <div id="app" hidden>
@@ -155,11 +156,17 @@
         <button class="btn btn-secondary">Save settings</button><p class="err" id="setErr" role="alert"></p>
       </form>
       <form id="pwF"><h3>Change password</h3>
-        <input type="text" name="username" value="after-hours" autocomplete="username" hidden>
+        <input type="text" name="username" id="pwUser" autocomplete="username" hidden>
         <div class="row"><div class="field"><label for="oldP">Current password</label><input type="password" id="oldP" autocomplete="current-password" required></div>
         <div class="field"><label for="newP">New password</label><input type="password" id="newP" autocomplete="new-password" minlength="8" required></div></div>
         <button class="btn btn-secondary">Change password</button><p class="err" id="pwErr" role="alert"></p>
       </form>
+      <div id="admin" hidden><h3>Invite others</h3>
+        <p class="hint">Anyone with this link can make their own account. They only see their own hours, and never yours.</p>
+        <div class="field"><label for="link">Invite link</label><input type="text" id="link" readonly></div>
+        <div class="actions"><button type="button" class="btn btn-primary" id="copy">Share link</button><button type="button" class="btn btn-secondary" id="renew">Make a new link</button></div>
+        <p class="hint" id="people"></p><p class="err" id="invErr" role="alert"></p>
+      </div>
     </details>
   </div>
 </main>
@@ -172,7 +179,7 @@ const API = "https://suave-hours.perezabimael01.workers.dev", TOKEN = "suave.hou
 const $ = id => document.getElementById(id);
 const MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const DAY = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-let token = "", days = {}, settings = {name:"",schedules:[]}, sel, view, ot = 0, dirty = false, salt = null, setup = false, code = "";
+let token = "", days = {}, settings = {name:"",schedules:[]}, sel, view, ot = 0, dirty = false, user = "", setup = false, code = "";
 try { token = localStorage.getItem(TOKEN) || ""; } catch(e){}
 const keep = t => { token = t; try { t ? localStorage.setItem(TOKEN, t) : localStorage.removeItem(TOKEN); } catch(e){} };
 
@@ -238,38 +245,39 @@ async function derive(pw, s){
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
   return toHex(await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", iterations:600000, salt:new TextEncoder().encode(s)}, k, 256));
 }
+const saltOf = async u => (await api("POST","/salt",{username:u})).salt;
 const newSalt = () => toHex(crypto.getRandomValues(new Uint8Array(16)));
 let tt; function toast(t, bad){ const e = $("toast"); e.textContent = t; e.className = "toast"+(bad?" bad":""); e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, bad?5000:2200); }
 
 /* ---- lock screen ---- */
-async function showLock(msg){
-  $("app").hidden = true; $("logout").hidden = true; days = {};
-  $("lockErr").textContent = msg || "";
-  try { const s = await api("GET","/status"); setup = s.setup; salt = s.salt; }
-  catch(e){ $("lockErr").textContent = e.message; }
+function showLock(msg){
+  $("app").hidden = true; $("logout").hidden = true; $("admin").hidden = true; $("link").value = ""; days = {}; user = "";
+  $("lead").textContent = "Your overtime, kept private."; $("lockErr").textContent = msg || "";
   document.querySelectorAll(".setup").forEach(e => e.hidden = !setup);
   if (code) $("codeF").hidden = true;
-  $("lockTitle").textContent = setup ? "Choose your password" : "Log in";
+  $("lockTitle").textContent = setup ? "Create your account" : "Log in";
   $("pwL").textContent = setup ? "Password (8 characters or more)" : "Password";
-  $("lockBtn").textContent = setup ? "Create my login" : "Log in";
+  $("lockBtn").textContent = setup ? "Create my account" : "Log in";
+  $("swap").textContent = setup ? "I already have an account" : "Create an account";
   $("pw").autocomplete = setup ? "new-password" : "current-password";
   $("lock").hidden = false;
 }
+$("swap").onclick = () => { setup = !setup; showLock(); };
 $("lock").onsubmit = async e => {
-  e.preventDefault(); const pw = $("pw").value, b = $("lockBtn"), t = b.textContent, er = $("lockErr"); er.textContent = "";
+  e.preventDefault(); const un = $("un").value.trim().toLowerCase(), pw = $("pw").value, b = $("lockBtn"), t = b.textContent, er = $("lockErr"); er.textContent = "";
+  if (!/^[a-z0-9._-]{3,30}$/.test(un)) return er.textContent = setup ? "Use 3 to 30 letters, numbers, dots or dashes for the username, without spaces." : "Check your username.";
   if (setup && pw.length < 8) return er.textContent = "Use at least 8 characters.";
   if (setup && pw !== $("pw2").value) return er.textContent = "The two passwords are not the same.";
   b.disabled = true; b.textContent = "Checking…";
   try {
+    const fresh = setup;
     if (setup){
-      const s = newSalt(); keep((await api("POST","/setup",{code: code || $("code").value, salt:s, key:await derive(pw,s)})).token);
-      settings = {name:$("nm").value.trim(), schedules:[{from:today().slice(0,8)+"01", days:[1,2,3,4,5], start:"08:00", end:"12:00", brk:0}]};
-      await api("PUT","/settings",{settings});
-    } else {
-      if (!salt) salt = (await api("GET","/status")).salt;
-      keep((await api("POST","/login",{key:await derive(pw,salt)})).token);
-    }
+      const s = newSalt();
+      keep((await api("POST","/signup",{code: code || $("code").value, username:un, salt:s, key:await derive(pw,s), settings:{name:$("nm").value.trim(), schedules:[{from:today().slice(0,8)+"01", days:[1,2,3,4,5], start:"08:00", end:"17:00", brk:60, mon:0}]}})).token);
+      setup = false; code = "";
+    } else keep((await api("POST","/login",{username:un, key:await derive(pw,await saltOf(un))})).token);
     $("pw").value = $("pw2").value = ""; await open();
+    if (fresh){ $("settings").open = true; $("settings").scrollIntoView({behavior:"smooth"}); toast("Welcome! Check your regular shift first."); }
   } catch(x){ er.textContent = x.message; }
   b.disabled = false; b.textContent = t;
 };
@@ -279,6 +287,8 @@ async function open(){
   const d = await api("GET","/data");
   days = {}; d.days.forEach(x => days[x.date] = {ot:x.ot, off:!!x.off, note:x.note});
   settings = Object.assign({name:"",schedules:[]}, d.settings);
+  user = d.username; $("pwUser").value = user; $("lead").textContent = "Logged in as "+user+". Only you see these hours.";
+  $("admin").hidden = !d.invite; if (d.invite){ showInvite(d.invite); $("people").textContent = "Accounts so far: "+d.people.join(", "); }
   $("lock").hidden = true; $("app").hidden = false; $("logout").hidden = false;
   view = today().slice(0,7); pick(today()); fillSettings();
 }
@@ -380,10 +390,20 @@ $("setF").onsubmit = e => {
 $("pwF").onsubmit = async e => {
   e.preventDefault(); const er = $("pwErr"), b = e.submitter; er.textContent = ""; if ($("newP").value.length < 8) return er.textContent = "Use at least 8 characters.";
   if (b) b.disabled = true;
-  try { salt = (await api("GET","/status")).salt; const s = newSalt(); keep((await api("POST","/password",{oldKey:await derive($("oldP").value,salt), salt:s, key:await derive($("newP").value,s)})).token); salt = s; e.target.reset(); toast("Password changed"); }
+  try { const s = newSalt(); keep((await api("POST","/password",{oldKey:await derive($("oldP").value,await saltOf(user)), salt:s, key:await derive($("newP").value,s)})).token); e.target.reset(); $("pwUser").value = user; toast("Password changed"); }
   catch(x){ er.textContent = x.message; }
   if (b) b.disabled = false;
 };
+
+/* ---- invite link (admin only) ---- */
+const showInvite = c => $("link").value = location.origin+location.pathname+"#join="+c;
+$("link").onclick = e => e.target.select();
+$("copy").onclick = async () => {
+  const url = $("link").value;
+  if (navigator.share && matchMedia("(pointer:coarse)").matches){ try { await navigator.share({title:"After Hours", text:"Track your own overtime:", url}); return; } catch(x){ if (x.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch(x){ $("link").select(); toast("Press and hold the link to copy it"); }
+};
+$("renew").onclick = async () => { if (!confirm("Make a new link? The old link stops working. Existing accounts stay.")) return; try { showInvite((await api("POST","/invite",{})).invite); toast("New link ready"); } catch(x){ $("invErr").textContent = x.message; } };
 
 /* ---- PDF ---- */
 async function buildPdf(a, b, kind){
@@ -442,7 +462,7 @@ $("pdf").onclick = async () => {
 };
 
 /* ---- start ---- */
-const m = /^#setup=([\w-]+)$/.exec(location.hash); if (m){ code = m[1]; history.replaceState(null,"",location.pathname); }
+const m = /^#join=([\w-]+)$/.exec(location.hash); if (m){ code = m[1]; setup = true; history.replaceState(null,"",location.pathname); }
 if (token) open().catch(e => { if (e.status !== 401) showLock(e.message); }); else showLock();
 })();
 </script>
