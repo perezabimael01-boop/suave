@@ -1,6 +1,7 @@
 // Cloudflare Worker + D1 database for the private "After Hours" page (hours.html).
 // Everyone has their own account (username + password) and only sees their own hours. Signing up needs the
-// invite code, which the admin account sees under Settings. The password never reaches this Worker: the
+// invite code, which the admin account sees under Settings. A lost password is replaced with the person's own
+// recovery code, or with a one-time reset link from the admin. The password never reaches this Worker: the
 // browser turns it into a key (PBKDF2, 600,000 rounds) and only a hash of that key is stored.
 //
 // Worker name: suave-hours.  Bindings: DB (D1 database suave-hours), ALLOWED_ORIGINS (Text).
@@ -10,6 +11,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS entries (user INTEGER NOT NULL, date TEXT NOT NULL, ot INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', PRIMARY KEY (user, date))",
   "CREATE TABLE IF NOT EXISTS resets (user INTEGER PRIMARY KEY, hash TEXT NOT NULL, expires INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS recovery (user INTEGER PRIMARY KEY, hash TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
   "INSERT OR IGNORE INTO config (k, v) VALUES ('pepper', lower(hex(randomblob(16)))), ('invite', lower(hex(randomblob(8))))"
 ];
@@ -103,6 +105,26 @@ export default {
         return send({ token: await session(u.id) });
       }
 
+      // Recovery code: 16 characters, works once. Using it gives a new one.
+      const newCode = async user => {
+        const c = [...crypto.getRandomValues(new Uint8Array(16))].map(b => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b & 31]).join("");
+        await q("INSERT OR REPLACE INTO recovery (user, hash) VALUES (?1, ?2)", user, await sha(c)).run();
+        return c.match(/.{4}/g).join("-");
+      };
+      if (route === "POST /recover") {
+        const name = isName(body.username) ? body.username : "";
+        if (await tooMany("recover", 30) || await tooMany("recover|" + name, 8)) return slow();
+        if (!isHex(body.salt, 32) || !isHex(body.key, 64)) return send({ error: "Bad request" }, 400);
+        const ch = await sha(String(body.code || "").toUpperCase().replace(/[^A-Z0-9]/g, ""));
+        const u = await q("SELECT u.id FROM recovery r JOIN users u ON u.id = r.user WHERE u.username = ?1 AND r.hash = ?2", name, ch).first();
+        const d = u && await q("DELETE FROM recovery WHERE user = ?1 AND hash = ?2", u.id, ch).run();
+        if (!d || !d.meta.changes) return send({ error: "That username and recovery code don't go together. Check both." }, 401);
+        await q("UPDATE users SET salt = ?1, hash = ?2 WHERE id = ?3", body.salt, await sha(body.key), u.id).run();
+        await q("DELETE FROM logins WHERE user = ?1", u.id).run();
+        await clearTries("recover|" + name); await clearTries("login|" + name);
+        return send({ token: await session(u.id), recovery: await newCode(u.id) });
+      }
+
       // Everything below needs a valid login and only touches that person's own rows (me.id).
       const token = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
       const th = isHex(token, 64) ? await sha(token) : "";
@@ -111,7 +133,7 @@ export default {
 
       if (route === "GET /data") {
         const { results } = await q("SELECT date, ot, off, note FROM entries WHERE user = ?1 ORDER BY date", me.id).all();
-        const out = { username: me.username, settings: JSON.parse(me.settings), days: results };
+        const out = { username: me.username, settings: JSON.parse(me.settings), days: results, hasRecovery: !!await q("SELECT 1 AS ok FROM recovery WHERE user = ?1", me.id).first() };
         if (me.admin) Object.assign(out, { invite: await config("invite"), people: (await q("SELECT username FROM users ORDER BY id").all()).results.map(p => p.username) });
         return send(out);
       }
@@ -137,6 +159,7 @@ export default {
         await clearTries("password|" + me.id);
         return send({ token: await session(me.id) });
       }
+      if (route === "POST /recovery") return send({ recovery: await newCode(me.id) });
       if (route === "POST /invite") {
         if (!me.admin) return send({ error: "Not allowed" }, 403);
         await q("UPDATE config SET v = lower(hex(randomblob(8))) WHERE k = 'invite'").run();

@@ -76,6 +76,8 @@
   .sched li{ display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; border-top:1px solid var(--line); font-size:14.5px; }
   .sched button{ width:44px; height:44px; border:0; background:none; color:var(--danger); font-size:18px; cursor:pointer; }
   .sched .link{ width:auto; padding:0 4px; color:#2563D9; font:600 14px var(--font); }
+  #rec p:not(.err){ margin:0; max-width:60ch; }
+  .reccode{ margin:16px 0 0; padding:16px 8px; border-radius:14px; background:#EEF4FE; text-align:center; font:700 clamp(17px,5.2vw,24px)/1.3 ui-monospace,Menlo,Consolas,monospace; user-select:all; -webkit-user-select:all; white-space:nowrap; }
   .toast{ position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:60; background:#1C2A36; color:#fff; padding:12px 20px; border-radius:999px; font-weight:600; font-size:14.5px; max-width:calc(100vw - 32px); }
   .toast.bad{ background:var(--danger); border-radius:16px; }
   @media (max-width:560px){ .cal{ gap:4px; } .cal button{ height:56px; border-radius:10px; } .sky-in{ padding:14px 16px 0; min-height:320px; } .entry{ padding:14px 16px 20px; } .totals{ gap:8px; } .totals b{ font-size:17px; } .totals div:first-child b{ font-size:25px; line-height:.75; } .cal button b{ font-size:12.5px; letter-spacing:-.3px; } .btn-primary{ width:100%; } }
@@ -91,17 +93,26 @@
 
   <form class="section lock" id="lock" hidden>
     <h2 id="lockTitle">Log in</h2>
-    <div class="field setup" id="codeF"><label for="code">Invite code</label><input type="text" id="code" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+    <div class="field setup" id="codeF"><label for="code" id="codeL">Invite code</label><input type="text" id="code" autocomplete="off" autocapitalize="none" spellcheck="false"><div class="hint" id="codeH">No code? Ask the person who invited you for a reset link.</div></div>
     <div class="field setup"><label for="nm">Your name, for the PDF</label><input type="text" id="nm" autocomplete="name" maxlength="80"></div>
     <div class="field"><label for="un">Username</label><input type="text" id="un" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" required></div>
     <div class="field"><label for="pw" id="pwL">Password</label><input type="password" id="pw" required></div>
     <div class="field setup" id="pw2F"><label for="pw2">Same password again</label><input type="password" id="pw2" autocomplete="new-password"></div>
     <button class="btn btn-primary btn-wide" id="lockBtn">Log in</button>
     <p class="err" id="lockErr" role="alert"></p>
+    <button type="button" class="btn btn-quiet btn-wide" id="forgotB">Forgot password?</button>
     <button type="button" class="btn btn-quiet btn-wide" id="swap"></button>
   </form>
 
   <div id="app" hidden>
+    <section class="section" id="rec" hidden>
+      <h2 id="recT"></h2>
+      <p id="recP"></p>
+      <div id="recShow" hidden><div class="reccode" id="recCode"></div></div>
+      <div class="actions"><button type="button" class="btn btn-primary" id="recMake">Make my recovery code</button>
+        <button type="button" class="btn btn-primary" id="recSave" hidden>Save or share code</button><button type="button" class="btn btn-secondary" id="recDone" hidden>I saved it</button></div>
+      <p class="err" id="recErr" role="alert"></p>
+    </section>
     <form class="sky" id="sky">
       <div class="sky-in">
       <svg class="scene" viewBox="0 0 400 330" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -162,6 +173,8 @@
         <div class="field"><label for="newP">New password</label><input type="password" id="newP" autocomplete="new-password" minlength="8" required></div></div>
         <button class="btn btn-secondary">Change password</button><p class="err" id="pwErr" role="alert"></p>
       </form>
+      <h3>Recovery code</h3><p class="hint">Use it on the login page if you forget your password. Making a new code cancels the old one.</p>
+      <div class="actions"><button type="button" class="btn btn-secondary" id="recNew">Make a new code</button></div>
       <div id="admin" hidden><h3>Invite others</h3>
         <p class="hint">Anyone with this link can make their own account. They only see their own hours, and never yours.</p>
         <div class="field"><label for="link">Invite link</label><input type="text" id="link" readonly></div>
@@ -184,7 +197,7 @@ const API = "https://suave-hours.perezabimael01.workers.dev", TOKEN = "suave.hou
 const $ = id => document.getElementById(id);
 const MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const DAY = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-let token = "", days = {}, settings = {name:"",schedules:[]}, sel, view, ot = 0, dirty = false, user = "", setup = false, code = "", reset = "", rUser = "";
+let token = "", days = {}, settings = {name:"",schedules:[]}, sel, view, ot = 0, dirty = false, user = "", setup = false, code = "", reset = "", rUser = "", forgot = false;
 try { token = localStorage.getItem(TOKEN) || ""; } catch(e){}
 const keep = t => { token = t; try { t ? localStorage.setItem(TOKEN, t) : localStorage.removeItem(TOKEN); } catch(e){} };
 
@@ -256,36 +269,41 @@ let tt; function toast(t, bad){ const e = $("toast"); e.textContent = t; e.class
 
 /* ---- lock screen ---- */
 function showLock(msg){
-  $("app").hidden = true; $("logout").hidden = true; $("admin").hidden = true; $("link").value = $("rLink").value = ""; $("resetBox").hidden = true; days = {}; user = "";
+  $("app").hidden = true; $("logout").hidden = true; $("admin").hidden = true; $("link").value = $("rLink").value = ""; $("resetBox").hidden = true; days = {}; user = ""; $("recCode").textContent = "";
   $("lead").textContent = "Your overtime, kept private."; $("lockErr").textContent = msg || "";
   document.querySelectorAll(".setup").forEach(e => e.hidden = !setup);
   if (code) $("codeF").hidden = true;
+  $("codeH").hidden = !forgot; $("codeL").textContent = forgot ? "Recovery code" : "Invite code"; $("forgotB").hidden = setup || forgot || !!reset;
+  if (forgot) $("codeF").hidden = false;
   $("un").readOnly = !!reset; $("swap").hidden = !!reset; if (reset) $("un").value = rUser;
   $("lockTitle").textContent = setup ? "Create your account" : "Log in";
   $("pwL").textContent = setup ? "Password (8 characters or more)" : "Password";
   $("lockBtn").textContent = setup ? "Create my account" : "Log in";
-  $("swap").textContent = setup ? "I already have an account" : "Create an account";
-  if (reset){ $("pw2F").hidden = false; $("lockTitle").textContent = "Choose a new password"; $("pwL").textContent = "New password (8 characters or more)"; $("lockBtn").textContent = "Save new password"; }
-  $("pw").autocomplete = setup || reset ? "new-password" : "current-password";
+  $("swap").textContent = setup ? "I already have an account" : forgot ? "Back to log in" : "Create an account";
+  if (reset || forgot){ $("pw2F").hidden = false; $("lockTitle").textContent = "Choose a new password"; $("pwL").textContent = "New password (8 characters or more)"; $("lockBtn").textContent = "Save new password"; }
+  $("pw").autocomplete = setup || reset || forgot ? "new-password" : "current-password";
   $("lock").hidden = false;
 }
-$("swap").onclick = () => { setup = !setup; showLock(); };
+$("swap").onclick = () => { if (forgot) forgot = false; else setup = !setup; $("code").value = ""; showLock(); };
+$("forgotB").onclick = () => { forgot = true; $("code").value = $("pw").value = ""; showLock(); };
 $("lock").onsubmit = async e => {
   e.preventDefault(); const un = $("un").value.trim().toLowerCase(), pw = $("pw").value, b = $("lockBtn"), t = b.textContent, er = $("lockErr"); er.textContent = "";
   if (!/^[a-z0-9._-]{3,30}$/.test(un)) return er.textContent = setup ? "Use 3 to 30 letters, numbers, dots or dashes for the username, without spaces." : "Check your username.";
-  if ((setup || reset) && pw.length < 8) return er.textContent = "Use at least 8 characters.";
-  if ((setup || reset) && pw !== $("pw2").value) return er.textContent = "The two passwords are not the same.";
+  if ((setup || reset || forgot) && pw.length < 8) return er.textContent = "Use at least 8 characters.";
+  if ((setup || reset || forgot) && pw !== $("pw2").value) return er.textContent = "The two passwords are not the same.";
   b.disabled = true; b.textContent = "Checking…";
   try {
-    const fresh = setup;
+    const fresh = setup; let rc = "";
     if (reset){
       const s = newSalt(); keep((await api("POST","/reset",{code:reset, salt:s, key:await derive(pw,s)})).token); reset = "";
+    } else if (forgot){
+      const s = newSalt(), d = await api("POST","/recover",{username:un, code:$("code").value, salt:s, key:await derive(pw,s)}); keep(d.token); rc = d.recovery; forgot = false; $("code").value = "";
     } else if (setup){
       const s = newSalt();
       keep((await api("POST","/signup",{code: code || $("code").value, username:un, salt:s, key:await derive(pw,s), settings:{name:$("nm").value.trim(), schedules:[{from:today().slice(0,8)+"01", days:[1,2,3,4,5], start:"08:00", end:"17:00", brk:60, mon:0}]}})).token);
       setup = false; code = "";
     } else keep((await api("POST","/login",{username:un, key:await derive(pw,await saltOf(un))})).token);
-    $("pw").value = $("pw2").value = ""; await open();
+    $("pw").value = $("pw2").value = ""; await open(); if (rc) showCode(rc, true);
     if (fresh){ $("settings").open = true; $("settings").scrollIntoView({behavior:"smooth"}); toast("Welcome! Check your regular shift first."); }
   } catch(x){ er.textContent = x.message; }
   b.disabled = false; b.textContent = t;
@@ -298,6 +316,7 @@ async function open(){
   settings = Object.assign({name:"",schedules:[]}, d.settings);
   user = d.username; $("pwUser").value = user; $("lead").textContent = "Logged in as "+user+". Only you see these hours.";
   $("admin").hidden = !d.invite; if (d.invite){ showInvite(d.invite); showPeople(d.people); }
+  $("rec").hidden = d.hasRecovery; if (!d.hasRecovery) askCode("Never get locked out","If you forget your password, a recovery code lets you choose a new one. Make it now and keep it somewhere safe.");
   $("lock").hidden = true; $("app").hidden = false; $("logout").hidden = false;
   view = today().slice(0,7); pick(today()); fillSettings();
 }
@@ -403,6 +422,21 @@ $("pwF").onsubmit = async e => {
   catch(x){ er.textContent = x.message; }
   if (b) b.disabled = false;
 };
+
+/* ---- recovery code ---- */
+function askCode(t, p){ $("recT").textContent = t; $("recP").textContent = p; $("recShow").hidden = $("recSave").hidden = $("recDone").hidden = true; $("recMake").hidden = false; $("recErr").textContent = ""; $("rec").hidden = false; }
+function showCode(c, used){
+  askCode(used ? "Password changed. This is your new code" : "Your recovery code", (used ? "The code you just used no longer works. " : "")+"Save it now: it won't be shown again. It works once, together with your username "+user+".");
+  $("recCode").textContent = c; $("recMake").hidden = true; $("recShow").hidden = $("recSave").hidden = $("recDone").hidden = false; $("rec").scrollIntoView({behavior:"smooth",block:"center"});
+}
+$("recMake").onclick = async e => { const b = e.currentTarget; b.disabled = true; $("recErr").textContent = ""; try { showCode((await api("POST","/recovery",{})).recovery); } catch(x){ $("recErr").textContent = x.message; } b.disabled = false; };
+$("recNew").onclick = () => { if ($("recCode").textContent && !$("rec").hidden) return $("rec").scrollIntoView({behavior:"smooth",block:"center"}); askCode("Make a new recovery code","Your old code stops working as soon as you make a new one."); $("rec").scrollIntoView({behavior:"smooth",block:"center"}); };
+$("recSave").onclick = async () => {
+  const text = "After Hours recovery code\nUsername: "+user+"\nCode: "+$("recCode").textContent;
+  if (navigator.share && matchMedia("(pointer:coarse)").matches){ try { await navigator.share({text}); return; } catch(x){ if (x.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(text); toast("Copied. Paste it somewhere safe"); } catch(x){ toast("Take a screenshot of the code"); }
+};
+$("recDone").onclick = () => { $("rec").hidden = true; $("recCode").textContent = ""; };
 
 /* ---- invite link (admin only) ---- */
 const showInvite = c => $("link").value = location.origin+location.pathname+"#join="+c;
