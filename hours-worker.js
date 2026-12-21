@@ -4,8 +4,6 @@
 // recovery code, or with a one-time reset link from the admin. The password never reaches this Worker: the
 // browser turns it into a key (PBKDF2, 600,000 rounds) and only a hash of that key is stored.
 //
-// Sign in with Google: put the OAuth Client ID in table config, row k = 'google'.
-//
 // Worker name: suave-hours.  Bindings: DB (D1 database suave-hours), ALLOWED_ORIGINS (Text).
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL, settings TEXT NOT NULL DEFAULT '{}', admin INTEGER NOT NULL DEFAULT 0)",
@@ -14,7 +12,6 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS entries (user INTEGER NOT NULL, date TEXT NOT NULL, ot INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', PRIMARY KEY (user, date))",
   "CREATE TABLE IF NOT EXISTS resets (user INTEGER PRIMARY KEY, hash TEXT NOT NULL, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS recovery (user INTEGER PRIMARY KEY, hash TEXT NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS google (user INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, sub TEXT UNIQUE)",
   "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
   "INSERT OR IGNORE INTO config (k, v) VALUES ('pepper', lower(hex(randomblob(16)))), ('invite', lower(hex(randomblob(8))))"
 ];
@@ -26,29 +23,6 @@ const sha = async s => hex(await crypto.subtle.digest("SHA-256", new TextEncoder
 const isHex = (s, n) => typeof s === "string" && s.length === n && /^[0-9a-f]+$/.test(s);
 const isDate = s => typeof s === "string" && /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 const isName = s => typeof s === "string" && /^[a-z0-9._-]{3,30}$/.test(s);
-// Checks a "Sign in with Google" token: Google's signature, made for this site, not expired, verified e-mail.
-let gKeys = [], gAt = 0;
-async function googleUser(jwt, aud) {
-  const p = String(jwt || "").split(".");
-  if (!aud || p.length !== 3 || jwt.length > 4096) return null;
-  const dec = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-  let h, c, sig;
-  try { [h, c] = p.slice(0, 2).map(s => JSON.parse(new TextDecoder().decode(dec(s)))); sig = dec(p[2]); } catch { return null; }
-  if (h.alg !== "RS256") return null;
-  const age = Date.now() - gAt;
-  if (age > 36e5 || (age > 6e4 && !gKeys.some(k => k.kid === h.kid))) {
-    const r = await fetch("https://www.googleapis.com/oauth2/v3/certs");
-    if (!r.ok) throw new Error("Google keys " + r.status);
-    gKeys = (await r.json()).keys; gAt = Date.now();
-  }
-  const jwk = gKeys.find(k => k.kid === h.kid);
-  if (!jwk) return null;
-  const alg = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
-  const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e }, alg, false, ["verify"]);
-  if (!await crypto.subtle.verify(alg, key, sig, new TextEncoder().encode(p[0] + "." + p[1]))) return null;
-  if (!["accounts.google.com", "https://accounts.google.com"].includes(c.iss) || c.aud !== aud || !(c.exp * 1000 > Date.now())) return null;
-  return c.sub && c.email && c.email_verified === true ? { sub: String(c.sub), email: String(c.email).toLowerCase(), name: String(c.name || "") } : null;
-}
 const cleanSettings = s => s && typeof s === "object" && Array.isArray(s.schedules) ? JSON.stringify({ name: String(s.name || "").slice(0, 80), schedules: s.schedules.slice(0, 60) }) : null;
 
 export default {
@@ -92,7 +66,7 @@ export default {
         // Unknown names get a made-up salt, so this does not show who has an account.
         if (!isName(body.username)) return send({ error: "Check your username." }, 400);
         const u = await q("SELECT salt FROM users WHERE username = ?1", body.username).first();
-        return send({ salt: u && u.salt ? u.salt : (await sha(await config("pepper") + "|" + body.username)).slice(0, 32) });
+        return send({ salt: u ? u.salt : (await sha(await config("pepper") + "|" + body.username)).slice(0, 32) });
       }
       if (route === "POST /signup") {
         if (await tooMany("signup", 20)) return slow();
@@ -113,38 +87,6 @@ export default {
         if (!u || !isHex(body.key, 64) || await sha(body.key) !== u.hash) return send({ error: "Wrong username or password." }, 401);
         await clearTries("login|" + name);
         return send({ token: await session(u.id) });
-      }
-
-      if (route === "GET /config") return send({ google: ((await q("SELECT v FROM config WHERE k = 'google'").first()) || {}).v || null });
-      const fromGoogle = async () => googleUser(body.credential, ((await q("SELECT v FROM config WHERE k = 'google'").first()) || {}).v);
-      if (route === "POST /google") {
-        if (await tooMany("google", 30)) return slow();
-        const g = await fromGoogle();
-        if (!g) return send({ error: "Google sign-in didn't work. Try again." }, 401);
-        let u = await q("SELECT user FROM google WHERE sub = ?1", g.sub).first();
-        if (!u) {
-          // An account waiting for this e-mail address (sub still empty) is tied to it on first use.
-          await q("UPDATE google SET sub = ?1 WHERE email = ?2 AND sub IS NULL", g.sub, g.email).run();
-          u = await q("SELECT user FROM google WHERE sub = ?1", g.sub).first();
-        }
-        if (u) return send({ token: await session(u.user) });
-        const invite = String(body.code || "").trim();
-        if (!invite) return send({ error: "There is no After Hours account for " + g.email + " yet. Open your invite link first." }, 404);
-        if (invite !== await config("invite")) return send({ error: "That invite code is not right. Ask for a new invite link." }, 401);
-        const settings = cleanSettings(Object.assign({}, body.settings, { name: g.name }));
-        if (!settings) return send({ error: "Bad request" }, 400);
-        if ((await q("SELECT COUNT(*) AS n FROM users").first()).n >= MAX_USERS) return send({ error: "No more accounts can be made." }, 403);
-        const base = (g.email.split("@")[0].replace(/[^a-z0-9._-]/g, "") + "").slice(0, 24).padEnd(3, "0");
-        for (let i = 1; i < 50; i++) {
-          const name = base + (i > 1 ? i : "");
-          const r = await q("INSERT OR IGNORE INTO users (username, salt, hash, settings) VALUES (?1, '', '', ?2)", name, settings).run();
-          if (!r.meta.changes) continue;
-          const n = await q("SELECT id FROM users WHERE username = ?1", name).first();
-          const l = await q("INSERT OR IGNORE INTO google (user, email, sub) VALUES (?1, ?2, ?3)", n.id, g.email, g.sub).run();
-          if (!l.meta.changes) { await q("DELETE FROM users WHERE id = ?1", n.id).run(); return send({ error: "That Google account is already used here. Try again." }, 409); }
-          return send({ token: await session(n.id), fresh: true });
-        }
-        return send({ error: "Could not make an account. Try again." }, 409);
       }
 
       // One-time reset link, made by the admin. Without a new key it only tells whose link it is.
@@ -191,7 +133,7 @@ export default {
 
       if (route === "GET /data") {
         const { results } = await q("SELECT date, ot, off, note FROM entries WHERE user = ?1 ORDER BY date", me.id).all();
-        const out = { username: me.username, settings: JSON.parse(me.settings), days: results, hasRecovery: !!await q("SELECT 1 AS ok FROM recovery WHERE user = ?1", me.id).first(), hasPassword: !!me.hash, google: ((await q("SELECT email FROM google WHERE user = ?1 AND sub IS NOT NULL", me.id).first()) || {}).email || null };
+        const out = { username: me.username, settings: JSON.parse(me.settings), days: results, hasRecovery: !!await q("SELECT 1 AS ok FROM recovery WHERE user = ?1", me.id).first() };
         if (me.admin) Object.assign(out, { invite: await config("invite"), people: (await q("SELECT username FROM users ORDER BY id").all()).results.map(p => p.username) });
         return send(out);
       }
@@ -216,13 +158,6 @@ export default {
         await q("DELETE FROM logins WHERE user = ?1", me.id).run();
         await clearTries("password|" + me.id);
         return send({ token: await session(me.id) });
-      }
-      if (route === "POST /google-link") {
-        const g = await fromGoogle();
-        if (!g) return send({ error: "Google sign-in didn't work. Try again." }, 401);
-        if (await q("SELECT 1 AS ok FROM google WHERE (sub = ?1 OR email = ?2) AND user <> ?3", g.sub, g.email, me.id).first()) return send({ error: "That Google account belongs to another After Hours account." }, 409);
-        await q("INSERT OR REPLACE INTO google (user, email, sub) VALUES (?1, ?2, ?3)", me.id, g.email, g.sub).run();
-        return send({ google: g.email });
       }
       if (route === "POST /recovery") return send({ recovery: await newCode(me.id) });
       if (route === "POST /invite") {
