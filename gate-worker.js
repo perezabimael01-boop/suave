@@ -1,0 +1,163 @@
+// The lock in front of suave.davidadvice.uk: log in with Google first, approved people only.
+// /access is the admin page: approve or remove people, and switch the lock on or off.
+// Data lives in the D1 database suave-gate. Emergency switch-off (D1 console):
+//   UPDATE config SET v = 'off' WHERE k = 'lock';
+const SCHEMA = [
+  "CREATE TABLE IF NOT EXISTS people (email TEXT PRIMARY KEY, admin INTEGER NOT NULL DEFAULT 0, last_in TEXT NOT NULL DEFAULT '')",
+  "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
+  "INSERT OR IGNORE INTO config (k, v) VALUES ('secret', lower(hex(randomblob(32)))), ('lock', 'off')"
+];
+const COOKIE = "__Host-suave", DAYS = 30, FRESH_MS = 15000;
+const OPEN = new Set(["/privacy", "/privacy.html", "/favicon.svg", "/suave-logo.svg"]);
+const enc = s => new TextEncoder().encode(s);
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const isMail = s => typeof s === "string" && s.length <= 120 && /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(s);
+
+let state = null, stateAt = 0, schemaOk = false;
+async function load(env, fresh) {
+  if (!fresh && state && Date.now() - stateAt < FRESH_MS) return state;
+  if (!schemaOk) { await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))); schemaOk = true; }
+  const [c, p] = await env.DB.batch([env.DB.prepare("SELECT k, v FROM config"), env.DB.prepare("SELECT email, admin, last_in FROM people ORDER BY admin DESC, email")]);
+  const conf = Object.fromEntries(c.results.map(r => [r.k, r.v]));
+  state = { lock: conf.lock !== "off", secret: conf.secret, people: new Map(p.results.map(r => [r.email, r])) };
+  stateAt = Date.now();
+  return state;
+}
+const hmacKey = s => crypto.subtle.importKey("raw", enc(s), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+async function makeCookie(st, email) {
+  const body = b64u(enc(email)) + "." + (Date.now() + DAYS * 864e5);
+  return body + "." + b64u(await crypto.subtle.sign("HMAC", await hmacKey(st.secret), enc(body)));
+}
+const cookie = (req, name) => { for (const c of (req.headers.get("Cookie") || "").split(";")) { const i = c.indexOf("="); if (c.slice(0, i).trim() === name) return c.slice(i + 1).trim(); } return ""; };
+// Who is this? The person's row, or null. Removing someone locks them out within seconds.
+async function who(req, st) {
+  const p = cookie(req, COOKIE).split(".");
+  if (p.length !== 3 || !(Number(p[1]) > Date.now())) return null;
+  try {
+    if (!await crypto.subtle.verify("HMAC", await hmacKey(st.secret), unb64(p[2]), enc(p[0] + "." + p[1]))) return null;
+    return st.people.get(new TextDecoder().decode(unb64(p[0]))) || null;
+  } catch { return null; }
+}
+
+// Google's token: right signature, made for this site, not expired, verified e-mail address.
+let keys = [], keysAt = 0;
+async function googleEmail(jwt, aud) {
+  const p = String(jwt || "").split(".");
+  if (!aud || p.length !== 3 || jwt.length > 4096) return null;
+  let h, c, sig;
+  try { [h, c] = p.slice(0, 2).map(s => JSON.parse(new TextDecoder().decode(unb64(s)))); sig = unb64(p[2]); } catch { return null; }
+  if (h.alg !== "RS256") return null;
+  const age = Date.now() - keysAt;
+  if (age > 36e5 || (age > 6e4 && !keys.some(k => k.kid === h.kid))) {
+    const r = await fetch("https://www.googleapis.com/oauth2/v3/certs");
+    if (!r.ok) throw new Error("Google keys " + r.status);
+    keys = (await r.json()).keys; keysAt = Date.now();
+  }
+  const k = keys.find(x => x.kid === h.kid), alg = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
+  if (!k) return null;
+  const key = await crypto.subtle.importKey("jwk", { kty: k.kty, n: k.n, e: k.e }, alg, false, ["verify"]);
+  if (!await crypto.subtle.verify(alg, key, sig, enc(p[0] + "." + p[1]))) return null;
+  if (!["accounts.google.com", "https://accounts.google.com"].includes(c.iss) || c.aud !== aud || !(c.exp * 1000 > Date.now()) || c.email_verified !== true) return null;
+  return isMail(c.email) ? c.email.toLowerCase() : null;
+}
+
+const CSS = `*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:56px 16px;font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;color:#1C2A36;background:#F2E9D8 linear-gradient(#347AF0 0,#347AF0 230px,#C2D0E8 480px,#F2E9D8 720px) no-repeat}
+main{max-width:460px;margin:0 auto}.logo{display:block;height:34px;margin:0 auto 28px;filter:brightness(0) invert(1)}.card{background:#fff;border-radius:24px;padding:30px 26px;margin:0 0 16px;box-shadow:0 24px 48px -30px rgba(20,40,80,.5)}
+h1,h2{font-family:Montserrat,system-ui,sans-serif;font-weight:800;line-height:1.2;margin:0 0 8px}h1{font-size:25px}h2{font-size:19px}p{margin:0 0 18px;color:#52677A}.g{min-height:44px;display:flex;justify-content:center;color-scheme:light}
+.bad{color:#B42318;background:#FDEDEB;border-radius:12px;padding:12px 14px}a{color:#2563D9}button,.btn{font:600 15px "IBM Plex Sans",system-ui,sans-serif;min-height:46px;padding:10px 20px;border-radius:999px;border:0;background:#347AF0;color:#fff;cursor:pointer}button:disabled{opacity:.5}
+button.quiet{background:none;color:#B42318;padding:0 6px}button.off{background:#EEF4FE;color:#2563D9}input{width:100%;min-height:46px;font:16px "IBM Plex Sans",system-ui,sans-serif;padding:9px 12px;border:1px solid #B9CBDD;border-radius:9px;margin:0 0 12px}label{font-weight:600;font-size:14px;display:block;margin:0 0 6px}
+ul{list-style:none;padding:0;margin:0 0 20px}li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-top:1px solid #DCE6F0;overflow-wrap:anywhere}li small{display:block;color:#5C7286}.foot{text-align:center;font-size:14px}.foot.lite a{color:#fff}:focus-visible{outline:3px solid #FF6B4A;outline-offset:2px}`;
+const HEAD = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Robots-Tag": "noindex" };
+const page = (title, body, status = 200, extra = {}) => new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} – Suave Tools</title><link rel="icon" href="/favicon.svg"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Montserrat:wght@800&display=swap" rel="stylesheet"><style>${CSS}</style></head><body><main><img class="logo" src="/suave-logo.svg" alt="Suave">${body}</main></body></html>`, { status, headers: { ...HEAD, ...extra } });
+
+function loginPage(env, err, status = 401, extra) {
+  return page("Log in", `<div class="card"><h1>Log in to Suave Tools</h1><p>Use the Google account that has been approved for you.</p>${err ? `<p class="bad" role="alert">${esc(err)}</p>` : ""}<div class="g" id="g"></div></div><p class="foot lite"><a href="/privacy">Privacy</a></p>
+<script>
+if (!/^\\/auth\\//.test(location.pathname)) document.cookie = "suave_next=" + encodeURIComponent(location.pathname + location.search + location.hash) + "; path=/; max-age=900; secure; samesite=lax";
+function start(){ google.accounts.id.initialize({ client_id: ${JSON.stringify(env.GOOGLE_CLIENT_ID)}, ux_mode: "redirect", login_uri: ${JSON.stringify(env.SITE + "/auth/google")} }); google.accounts.id.renderButton(document.getElementById("g"), { theme: "filled_blue", size: "large", shape: "pill", text: "signin_with", locale: "en", width: 280 }); }
+</script><script src="https://accounts.google.com/gsi/client" onload="start()" onerror="document.getElementById('g').textContent='Google login could not load. Check your internet and reload.'"></script>`, status, extra);
+}
+
+function accessPage(st, me) {
+  const rows = [...st.people.values()].map(p => `<li><span>${esc(p.email)}<small>${p.admin ? "Admin" : p.last_in ? "Last login " + esc(p.last_in) : "Not logged in yet"}</small></span>${p.admin ? "" : `<button class="quiet" data-do="remove" data-email="${esc(p.email)}">Remove</button>`}</li>`).join("");
+  return page("Who can get in", `<div class="card"><h1>The lock is ${st.lock ? "on" : "off"}</h1><p>${st.lock ? "Only the people below can open the website, after logging in with Google." : "Anyone can open the website now. Add your colleagues first, then turn the lock on."}</p><button class="${st.lock ? "off" : ""}" data-do="${st.lock ? "off" : "on"}">${st.lock ? "Turn lock off" : "Turn lock on"}</button></div>
+<div class="card"><h2>Who can get in</h2><ul>${rows}</ul><form id="f"><label for="e">Google email address</label><input id="e" type="email" autocomplete="off" autocapitalize="none" required><button>Add person</button></form><p id="m" class="bad" role="alert" style="margin:14px 0 0" hidden></p></div>
+<p class="foot">Logged in as ${esc(me.email)}. <a href="/">All tools</a> · <a href="/auth/logout">Log out</a></p>
+<script>
+const m = document.getElementById("m");
+async function go(action, email){
+  if (action === "on" && !confirm("Turn the lock on? Everyone who is not on the list loses access to all Suave tools.")) return;
+  if (action === "off" && !confirm("Turn the lock off? Then anyone can open the website.")) return;
+  if (action === "remove" && !confirm("Remove " + email + "? They can no longer open the website.")) return;
+  m.hidden = true;
+  try { const r = await fetch("/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, email }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error); location.reload(); }
+  catch (e) { m.textContent = e.message || "Something went wrong. Try again."; m.hidden = false; }
+}
+document.querySelectorAll("[data-do]").forEach(b => b.onclick = () => go(b.dataset.do, b.dataset.email));
+document.getElementById("f").onsubmit = e => { e.preventDefault(); go("add", document.getElementById("e").value); };
+</script>`);
+}
+
+async function handle(req, env) {
+  const url = new URL(req.url), path = url.pathname, home = new URL(env.SITE).origin;
+  const st = await load(env), json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+
+  // Other addresses of this Worker (workers.dev) lead to the real website, so they are no way around the lock.
+  if (url.origin !== home && (st.lock || path === "/access" || path.startsWith("/auth/"))) return Response.redirect(home + path + url.search, 302);
+
+  if (path === "/auth/google") {
+    if (req.method !== "POST") return Response.redirect(home + "/", 302);
+    const f = await req.formData(), csrf = String(f.get("g_csrf_token") || "");
+    if (!csrf || csrf !== cookie(req, "g_csrf_token")) return loginPage(env, "That login took too long. Try again.", 400);
+    const email = await googleEmail(f.get("credential"), env.GOOGLE_CLIENT_ID);
+    if (!email) return loginPage(env, "Google login didn't work. Try again.", 401);
+    const now = await load(env, true);
+    if (!now.people.has(email)) return loginPage(env, email + " is not approved for this website. Ask the owner to add you, or choose another Google account.", 403);
+    await env.DB.prepare("UPDATE people SET last_in = ?1 WHERE email = ?2").bind(new Date().toISOString().slice(0, 10), email).run();
+    let next = "/"; try { next = decodeURIComponent(cookie(req, "suave_next")) || "/"; } catch {}
+    if (!/^\/(?![\/\\])[\x21-\x7e]*$/.test(next)) next = "/";
+    const h = new Headers({ Location: home + next, "Cache-Control": "no-store" });
+    h.append("Set-Cookie", `${COOKIE}=${await makeCookie(now, email)}; Path=/; Max-Age=${DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`);
+    h.append("Set-Cookie", "suave_next=; Path=/; Max-Age=0; Secure; SameSite=Lax");
+    return new Response(null, { status: 303, headers: h });
+  }
+  if (path === "/auth/logout") return loginPage(env, "", 200, { "Set-Cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` });
+
+  if (path === "/access") {
+    const cur = await load(env, true), me = await who(req, cur);
+    if (!me) return req.method === "GET" ? loginPage(env) : json({ error: "Log in again." }, 401);
+    if (!me.admin) return req.method === "GET" ? page("No access", `<div class="card"><h1>Only for the admin</h1><p>You're logged in as ${esc(me.email)}, which can use the tools but not change who gets in.</p><a href="/">All tools</a></div>`, 403) : json({ error: "Only the admin can do this." }, 403);
+    if (req.method !== "POST") return accessPage(cur, me);
+    if (req.headers.get("Origin") !== home) return json({ error: "Not allowed" }, 403);
+    const b = await req.json().catch(() => ({})), email = String(b.email || "").trim().toLowerCase();
+    if (b.action === "on" || b.action === "off") await env.DB.prepare("UPDATE config SET v = ?1 WHERE k = 'lock'").bind(b.action).run();
+    else if (b.action === "add") { if (!isMail(email)) return json({ error: "Check the email address." }, 400); await env.DB.prepare("INSERT OR IGNORE INTO people (email) VALUES (?1)").bind(email).run(); }
+    else if (b.action === "remove") await env.DB.prepare("DELETE FROM people WHERE email = ?1 AND admin = 0").bind(email).run();
+    else return json({ error: "Bad request" }, 400);
+    await load(env, true);
+    return json({ ok: true });
+  }
+
+  if (!st.lock || OPEN.has(path)) return env.ASSETS.fetch(req);
+  if (!await who(req, st)) {
+    const html = req.method === "GET" && (req.headers.get("Accept") || "").includes("text/html");
+    return html ? loginPage(env) : new Response("Log in first.", { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+  const r = await env.ASSETS.fetch(req), out = new Response(r.body, r);
+  out.headers.set("Cache-Control", "private, max-age=0, must-revalidate");
+  return out;
+}
+
+export default {
+  async fetch(req, env) {
+    try { return await handle(req, env); }
+    catch (e) {
+      console.error(e);
+      // If the database is unreachable the lock stays shut, unless we know it was off.
+      if (state && !state.lock && !/^\/(auth\/|access)/.test(new URL(req.url).pathname)) return env.ASSETS.fetch(req);
+      return page("Try again", `<div class="card"><h1>Something went wrong</h1><p>Wait a moment and reload the page.</p></div>`, 503);
+    }
+  }
+};
