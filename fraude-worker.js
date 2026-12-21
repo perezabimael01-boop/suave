@@ -15,6 +15,8 @@
 //      INTERCOM_TOKEN   (Secret, optional) Intercom access token (Developer Hub → your app → Authentication) with
 //                       "Read and list users and companies" + "Read conversations". Used by the Agency Check page
 //                       to show per customer: waiting for our reply, last reply, messages without reply, payment plan.
+//      AGENCY_AUTO_HOUR_UTC (Text, optional) hour (UTC) the morning auto-read starts; default 10 = 6:00 Aruba/Curaçao
+// 5. Worker → Settings → Triggers → Cron Triggers → Add: */5 * * * *   (runs the Agency Check auto-read; see below)
 // The table is created automatically on the first request.
 //
 // Also stores the latest "Collection Agency Check" list (collection-agency.html) in
@@ -31,6 +33,186 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS fraud (
   updated_at TEXT NOT NULL,
   last_sent  TEXT NOT NULL DEFAULT ''
 )`;
+
+
+// ---------- Agency Check: automatic morning read (no bookmark, no copy/paste) ----------
+// Once connected (Collection Agency page → "Connect auto-read" → click the Agency Check bookmark in the admin tab that opens),
+// the Suave admin login token is stored here, encrypted with FRAUDE_KEY. A Cron Trigger (Settings → Triggers → Cron: */5 * * * *)
+// then reads the past due list, every user's payments and the loan tape each morning and saves it as the Agency Check list.
+// The read runs in small steps (one per cron run) so it stays inside the Worker limits. Users whose past due amount did not
+// change since the last read reuse their cached payment details (re-read at least once a week), so a normal morning takes ~1 run.
+// Optional variables: AGENCY_AUTO_HOUR_UTC (Text, default 10 = 6:00 in Aruba/Curaçao), AGENCY_BATCH (Text, users per run, default 150).
+// Keep the reading logic in step with agencyCheck() in collection-agency.html.
+const SUAVE_API = "https://admin.paywithsuave.com/api/v1/admin";
+const AUTO_SCHEMA = [
+  "CREATE TABLE IF NOT EXISTS agency_auto (id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT NOT NULL DEFAULT '', token_at TEXT NOT NULL DEFAULT '', last_ok TEXT NOT NULL DEFAULT '', last_err TEXT NOT NULL DEFAULT '', last_day TEXT NOT NULL DEFAULT '', job TEXT NOT NULL DEFAULT '', lock_at INTEGER NOT NULL DEFAULT 0)",
+  "CREATE TABLE IF NOT EXISTS agency_cache (user_id TEXT PRIMARY KEY, pd REAL NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS agency_work (user_id TEXT PRIMARY KEY, pos INTEGER NOT NULL, data TEXT NOT NULL)"
+];
+async function ensureAuto(env){ for (const s of AUTO_SCHEMA) await env.DB.prepare(s).run(); await env.DB.prepare("INSERT OR IGNORE INTO agency_auto (id) VALUES (1)").run(); }
+async function autoRow(env){ return env.DB.prepare("SELECT * FROM agency_auto WHERE id = 1").first(); }
+async function autoSet(env, f){ const ks = Object.keys(f); await env.DB.prepare(`UPDATE agency_auto SET ${ks.map((k, i) => k + " = ?" + (i + 1)).join(", ")} WHERE id = 1`).bind(...ks.map(k => f[k])).run(); }
+async function tokKey(env){ const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("agency-token|" + env.FRAUDE_KEY)); return crypto.subtle.importKey("raw", h, "AES-GCM", false, ["encrypt", "decrypt"]); }
+async function sealTok(env, t){ const iv = crypto.getRandomValues(new Uint8Array(12)); const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await tokKey(env), new TextEncoder().encode(t))); const b = new Uint8Array(12 + c.length); b.set(iv); b.set(c, 12); let s = ""; b.forEach(x => s += String.fromCharCode(x)); return btoa(s); }
+async function openTok(env, s){ if (!s) return ""; try { const b = Uint8Array.from(atob(s), c => c.charCodeAt(0)); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, await tokKey(env), b.slice(12))); } catch(e){ return ""; } }
+function autoStatus(r){
+  if (!r) return { connected: false };
+  let job = null; try { job = r.job ? JSON.parse(r.job) : null; } catch(e){}
+  return { connected: !!r.token, tokenAt: r.token_at || "", lastOk: r.last_ok || "", lastErr: r.last_err || "", running: job ? { at: job.startedAt, done: job.i, n: job.list.length, phase: job.phase } : null };
+}
+const anum = s => +String(s == null ? 0 : s).replace(/,/g, "") || 0;
+async function suaveCall(tok, path, body){
+  const r = await fetch(SUAVE_API + path, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer " + tok, "Origin": "https://admin.paywithsuave.com", "Referer": "https://admin.paywithsuave.com/" }, body: JSON.stringify(body || {}) });
+  if (r.status === 401 || r.status === 403) throw new Error("LOGIN");
+  if (!r.ok) throw new Error("Suave error " + r.status);
+  return r.json();
+}
+// The slow call: one user's account + payments, reduced to a small record that does not depend on today's date.
+async function autoDetail(tok, id){
+  let j = null, err = null;
+  for (let t = 0; t < 3 && !(j && j.data && typeof j.data === "object" && Object.keys(j.data).length); t++){
+    if (t) await new Promise(r => setTimeout(r, 1500 * t));
+    try { j = await suaveCall(tok, "/manage-user/detail/" + id, {}); } catch(e){ if (e.message === "LOGIN") throw e; err = e; j = null; }
+  }
+  if (!(j && j.data && typeof j.data === "object" && Object.keys(j.data).length)) return null;
+  const dd = j.data, D = { paid: 0, tot: 0, pays: [], fails: [], done: 0, onTime: 0, paidN: 0, late30: 0, left: 0, firstDue: [], inst: 0, decl: "", declAt: "" };
+  const slips = [].concat(dd.payslip || [], dd.payslip_past || []);
+  D.emp = slips.some(x => x && x.company_name) ? 1 : 0;
+  D.phoneStr = dd.phone_number ? String(dd.phone_code || "") + String(dd.phone_number) : "";
+  D.smallClaim = dd.has_small_claim ? 1 : 0;
+  D.since = String(dd.created_at || "").slice(0, 10);
+  const cd = dd.method_default && dd.method_default.card;
+  D.noCard = cd ? 0 : 1; D.cardYm = cd && cd.exp_year ? +cd.exp_year * 100 + +cd.exp_month : 0;
+  const appr = slips.filter(x => x && /approv/i.test(x.status_name || "")).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+  if (appr){ D.slip = String(appr.created_at || "").slice(0, 10); const sal = anum(appr.textractPayslip && (appr.textractPayslip.salary || appr.textractPayslip.salary_declared)); if (sal > 0) D.sal = Math.round(sal); }
+  const d180 = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
+  (dd.payment_history || []).forEach(pl => {
+    if (pl.is_completed || pl.is_paid_off) D.done++;
+    const ms = (pl.payment_monthly || []).filter(m => !m.is_canceled);
+    D.paid += ms.filter(m => m.status === 1).length; D.tot += ms.length;
+    if (!pl.is_completed && !pl.is_paid_off && !pl.is_canceled){ const nx = ms.find(m => m.status !== 1); if (nx) D.inst += anum(nx.amount); D.left += ms.filter(m => m.status !== 1).length; const f1 = ms.slice().sort((a, b) => String(a.payable_date).localeCompare(String(b.payable_date)))[0]; if (f1 && f1.status !== 1 && f1.payable_date) D.firstDue.push(String(f1.payable_date).slice(0, 10)); }
+    ms.forEach(m => {
+      if (m.status === 1 && m.payment_date){ D.pays.push([String(m.payment_date).slice(0, 10), anum(m.amount)]); if (m.payable_date){ const late = (new Date(m.payment_date) - new Date(m.payable_date)) / 864e5; D.paidN++; if (late <= 7) D.onTime++; if (late > 30) D.late30++; } }
+      if (m.status === -1){ const ud = String(m.updated_at || "").slice(0, 10); if (ud >= d180) D.fails.push(ud); }
+      if (m.status === -1 && m.decline_code && String(m.updated_at || "") >= D.declAt){ D.decl = String(m.decline_code).slice(0, 40); D.declAt = String(m.updated_at || ""); }
+    });
+  });
+  return D;
+}
+async function autoTape(tok, email){
+  const lt = { op: 0, ib: 0 };
+  if (!email) return lt;
+  try {
+    const lj = await suaveCall(tok, "/subscription/list", { search: email });
+    (lj.data || []).filter(x => String(x.email || "").trim().toLowerCase() === email).forEach(x => {
+      const st = String(x.status || "").toLowerCase();
+      if (st === "active" || st === "collection"){ lt.op += anum(x.principal_balance); lt.ib += anum(x.interest_balance); }
+    });
+  } catch(e){ if (e.message === "LOGIN") throw e; }
+  return lt;
+}
+// Build the same user record the bookmark makes (date-dependent figures from today).
+function autoUser(base, D, lt){
+  const today = new Date().toISOString().slice(0, 10), d30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), d90 = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), d180 = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
+  const u = Object.assign({}, base);
+  let last = "", a30 = 0, a90 = 0, lastAmt = 0; const m6 = new Set();
+  const P = D ? D.pays.filter(x => x[0] && x[0] <= today) : [];
+  P.forEach(([d, a]) => { if (d > last) last = d; if (d >= d30) a30 += a; if (d >= d90) a90 += a; if (d >= d180) m6.add(d.slice(0, 7)); });
+  P.forEach(([d, a]) => { if (d === last) lastAmt += a; });
+  const nw = new Date(), ymNow = nw.getUTCFullYear() * 100 + nw.getUTCMonth() + 1, r2 = v => Math.round(v * 100) / 100;
+  if (D && D.phoneStr) u.phone = D.phoneStr;
+  Object.assign(u, { op: r2(lt.op), rem: r2(lt.op + lt.ib), paid: D ? D.paid : 0, tot: D ? D.tot : 0, last, lastAmt: r2(lastAmt), a30: r2(a30), a90: r2(a90), detailFailed: D ? 0 : 1,
+    sig: D ? { done: D.done, ontime: D.paidN ? Math.round(100 * D.onTime / D.paidN) / 100 : null, emp: D.emp, phone: D.phoneStr ? 1 : 0, since: D.since, cardExp: D.cardYm && D.cardYm < ymNow ? 1 : 0, noCard: D.noCard, decl: D.decl, sal: D.sal || null, slip: D.slip || "", inst: Math.round(D.inst || 0), fails90: D.fails.filter(x => x >= d90).length, late30: D.late30, left: D.left, firstMissed: D.firstDue.some(x => x < today) ? 1 : 0, m6: m6.size, smallClaim: D.smallClaim || 0 }
+           : { done: 0, ontime: null, emp: 0, phone: u.phone ? 1 : 0, since: "", cardExp: 0, noCard: 0, decl: "", sal: null, slip: "", inst: 0, fails90: 0, late30: 0, left: 0, firstMissed: 0, m6: 0, smallClaim: 0 } });
+  return u;
+}
+// Start a new read: the past due list (one call) becomes the job's user list.
+async function autoStart(env, tok, why){
+  const pj = await suaveCall(tok, "/past-due-by-country", {});
+  const seen = new Set(), list = [];
+  ((pj.data && pj.data.dataPastDue) || []).forEach(b => (b.datas || []).forEach(x => {
+    const u = x.user || {}; if (!u.id || seen.has(u.id)) return; seen.add(u.id);
+    list.push({ id: String(u.id), name: u.name, email: String(u.email || "").trim().toLowerCase(), cty: u.market_code, dpd: +x.diff || 0, pd: anum(x.total_past_due), notes: +x.notes_count || 0, stripe: x.stripe_subscription_ended ? 1 : 0, blocked: u.blocked ? 1 : 0, phone: u.phone_number ? String(u.phone_code || "") + String(u.phone_number) : "" });
+  }));
+  if (!list.length) throw new Error("Suave returned an empty past due list");
+  await env.DB.prepare("DELETE FROM agency_work").run();
+  const job = { startedAt: new Date().toISOString(), why, phase: "read", i: 0, list, retry: [], reused: 0 };
+  await autoSet(env, { job: JSON.stringify(job), last_err: "" });
+  return job;
+}
+// One step: read the next batch of users. Returns true when the whole list is done and saved.
+async function autoStep(env, tok, job, budget){
+  const BATCH = Math.max(5, Math.min(300, parseInt(env.AGENCY_BATCH) || 150)), t0 = Date.now(), WEEK = 7 * 864e5;
+  const todo = job.phase === "read" ? job.list.slice(job.i, job.i + BATCH) : job.retry.slice(0, Math.max(5, Math.floor(BATCH / 4)));
+  const ids = todo.map(u => u.id);
+  const cached = {};
+  for (let k = 0; k < ids.length; k += 50){
+    const part = ids.slice(k, k + 50);
+    const { results } = await env.DB.prepare(`SELECT user_id, pd, at, data FROM agency_cache WHERE user_id IN (${part.map((_, i) => "?" + (i + 1)).join(",")})`).bind(...part).all();
+    (results || []).forEach(r => cached[r.user_id] = r);
+  }
+  let p = 0; const out = [], newCache = [], failed = [];
+  async function worker(){
+    while (p < todo.length && Date.now() - t0 < budget){
+      const u = todo[p++], c = cached[u.id];
+      const fresh = job.phase === "read" && c && Math.abs(anum(c.pd) - u.pd) < 0.01 && Date.now() - c.at < WEEK;
+      const [D, lt] = await Promise.all([fresh ? Promise.resolve(JSON.parse(c.data)) : autoDetail(tok, u.id), autoTape(tok, u.email)]);
+      if (fresh) job.reused++; else if (D) newCache.push([u.id, u.pd, Date.now(), JSON.stringify(D)]);
+      if (!D && job.phase === "read") failed.push(u);
+      out.push([u.id, job.list.findIndex(x => x.id === u.id), JSON.stringify(autoUser(u, D, lt))]);
+    }
+  }
+  await Promise.all(Array.from({ length: job.phase === "read" ? 6 : 2 }, worker));
+  const ins = env.DB.prepare("INSERT OR REPLACE INTO agency_work (user_id, pos, data) VALUES (?1, ?2, ?3)"), cst = env.DB.prepare("INSERT OR REPLACE INTO agency_cache (user_id, pd, at, data) VALUES (?1, ?2, ?3, ?4)");
+  const stm = out.map(x => ins.bind(...x)).concat(newCache.map(x => cst.bind(...x)));
+  for (let k = 0; k < stm.length; k += 50) await env.DB.batch(stm.slice(k, k + 50));
+  const handled = new Set(out.map(x => x[0]));
+  if (job.phase === "read"){
+    job.i += todo.filter(u => handled.has(u.id)).length; job.retry.push(...failed);
+    if (job.i >= job.list.length) job.phase = job.retry.length ? "retry" : "save";
+  } else {
+    job.retry = job.retry.filter(u => !handled.has(u.id));
+    if (!job.retry.length) job.phase = "save";
+  }
+  if (job.phase !== "save"){ await autoSet(env, { job: JSON.stringify(job) }); return false; }
+  // Save: same table and format as /agency/save, then forget the job and keep the cache to today's users only.
+  const { results } = await env.DB.prepare("SELECT data FROM agency_work ORDER BY pos").all();
+  const users = (results || []).map(r => cleanAgencyUser(JSON.parse(r.data)));
+  const now = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM agency_check"),
+    env.DB.prepare("INSERT INTO agency_check (id, read_at, saved_at, source, users, data) VALUES (1, ?1, ?2, ?3, ?4, ?5)")
+      .bind(job.startedAt, now, ("read automatically from Suave (" + job.why + ", " + job.reused + " unchanged users reused)").slice(0, 200), users.length, JSON.stringify(users)),
+    env.DB.prepare("DELETE FROM agency_work")
+  ]);
+  const keep = new Set(job.list.map(u => u.id));
+  const { results: cids } = await env.DB.prepare("SELECT user_id FROM agency_cache").all();
+  const drop = (cids || []).map(r => r.user_id).filter(id => !keep.has(id));
+  for (let k = 0; k < drop.length; k += 50) await env.DB.batch(drop.slice(k, k + 50).map(id => env.DB.prepare("DELETE FROM agency_cache WHERE user_id = ?1").bind(id)));
+  await autoSet(env, { job: "", last_ok: now, last_err: "", last_day: now.slice(0, 10) });
+  return true;
+}
+// Called by the Cron Trigger (and by "Read now"): start the morning read if it is due, otherwise continue a running one.
+async function autoTick(env, force, budget){
+  await ensureSchema(env); await ensureAuto(env);
+  const r = await autoRow(env);
+  if (!r || !r.token) return;
+  if (r.lock_at && Date.now() - r.lock_at < 270000) return;   // the previous step is still running
+  const tok = await openTok(env, r.token);
+  if (!tok){ await autoSet(env, { last_err: "The saved Suave login cannot be read (was FRAUDE_KEY changed?). Connect auto-read again." }); return; }
+  let job = null; try { job = r.job ? JSON.parse(r.job) : null; } catch(e){}
+  const hour = parseInt(env.AGENCY_AUTO_HOUR_UTC); const startHour = isFinite(hour) ? hour : 10;
+  const today = new Date().toISOString().slice(0, 10), due = new Date().getUTCHours() >= startHour && r.last_day !== today;
+  if (!job && !due && !force) return;
+  await autoSet(env, { lock_at: Date.now() });
+  try {
+    if (!job) job = await autoStart(env, tok, force ? "on request" : "daily");
+    await autoStep(env, tok, job, budget || 240000);
+  } catch(e){
+    const msg = e.message === "LOGIN" ? "Suave login expired – open the Collection Agency page and click Connect auto-read again." : String(e && e.message || e).slice(0, 300);
+    await autoSet(env, e.message === "LOGIN" ? { last_err: msg, job: "", token: "" } : { last_err: msg });   // other errors: the next cron run tries again
+  } finally { await autoSet(env, { lock_at: 0 }); }
+}
 
 // The Suave admin may call /payslip/read (from the "Suave → Deurwaarder" bookmark).
 const ALWAYS_ALLOWED = ["https://admin.paywithsuave.com"];
@@ -118,6 +300,7 @@ async function ensureSchema(env){
   await env.DB.prepare(AGENCY_SCHEMA).run();
   await env.DB.prepare(AGENCY_STATS_SCHEMA).run();
   await env.DB.prepare(IDCHECK_SCHEMA).run();
+  await ensureAuto(env);
   schemaReady = true;
 }
 
@@ -125,7 +308,7 @@ async function ensureSchema(env){
 function cleanSig(g){
   if (!g || typeof g !== "object" || Array.isArray(g)) return null;
   const o = {};
-  for (const k of Object.keys(g).slice(0, 12)){
+  for (const k of Object.keys(g).slice(0, 30)){
     const v = g[k], key = String(k).slice(0, 20);
     if (v === null || typeof v === "number" && isFinite(v)) o[key] = v;
     else if (typeof v === "boolean") o[key] = v ? 1 : 0;
@@ -139,7 +322,7 @@ function cleanAgencyUser(u){
   return {
     id: String(u.id == null ? "" : u.id).slice(0, 30), name: String(u.name || "").slice(0, 120), email: String(u.email || "").trim().toLowerCase().slice(0, 200), phone: String(u.phone || "").slice(0, 30), cty: String(u.cty || "").slice(0, 4),
     dpd: n(u.dpd), pd: n(u.pd), op: n(u.op), rem: n(u.rem), paid: n(u.paid), tot: n(u.tot), last: String(u.last || "").slice(0, 10), lastAmt: u.lastAmt == null || u.lastAmt === "" ? null : n(u.lastAmt),
-    a30: n(u.a30), a90: n(u.a90), notes: n(u.notes), stripe: u.stripe ? 1 : 0, blocked: u.blocked ? 1 : 0,
+    a30: n(u.a30), a90: n(u.a90), notes: n(u.notes), stripe: u.stripe ? 1 : 0, blocked: u.blocked ? 1 : 0, detailFailed: u.detailFailed ? 1 : 0,
     sig: cleanSig(u.sig)
   };
 }
@@ -415,7 +598,8 @@ async function icConversation(env, id){
 }
 
 export default {
-  async fetch(request, env){
+  async scheduled(event, env, ctx){ ctx.waitUntil(autoTick(env, false, 240000)); },
+  async fetch(request, env, ctx){
     const origin = request.headers.get("Origin") || "";
     const h = cors(origin, env);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
@@ -441,7 +625,10 @@ export default {
         return json({ rows: await list(env) }, 200, h);
       }
       if (request.method === "GET" && url.pathname === "/agency"){
-        return json(await agencyGet(env), 200, h);
+        return json({ ...(await agencyGet(env)), auto: autoStatus(await autoRow(env)) }, 200, h);
+      }
+      if (request.method === "GET" && url.pathname === "/agency/auto"){
+        return json({ auto: autoStatus(await autoRow(env)) }, 200, h);
       }
       if (request.method === "GET" && url.pathname === "/idcheck"){
         return json(await idcheckGet(env), 200, h);
@@ -465,6 +652,26 @@ export default {
           await upsertStmt(env, r, now).run();
         }
         return json({ ok: true, rows: await list(env) }, 200, h);
+      }
+      if (url.pathname === "/agency/auto/token"){
+        // Connect auto-read: the Suave admin login token, sent by the page after the Agency Check bookmark passed it over.
+        const tok = String(body.token || "").trim();
+        if (!/^[A-Za-z0-9|._\-]{20,400}$/.test(tok)) return json({ error: "That does not look like a Suave login token." }, 400, h);
+        try { await suaveCall(tok, "/past-due-by-country", {}); } catch(e){ return json({ error: e.message === "LOGIN" ? "Suave did not accept this login – log in to admin again and retry." : "Suave could not be reached from Cloudflare: " + e.message }, 400, h); }
+        await autoSet(env, { token: await sealTok(env, tok), token_at: now, last_err: "", job: "", lock_at: 0 });
+        ctx.waitUntil(autoTick(env, true, 20000));   // first read starts now; the cron finishes it
+        return json({ ok: true, auto: autoStatus(await autoRow(env)) }, 200, h);
+      }
+      if (url.pathname === "/agency/auto/run"){
+        const r = await autoRow(env);
+        if (!r || !r.token) return json({ error: "Auto-read is not connected." }, 400, h);
+        ctx.waitUntil(autoTick(env, true, 20000));
+        return json({ ok: true, auto: autoStatus(r) }, 200, h);
+      }
+      if (url.pathname === "/agency/auto/disconnect"){
+        await autoSet(env, { token: "", job: "", lock_at: 0, last_err: "" });
+        await env.DB.prepare("DELETE FROM agency_work").run();
+        return json({ ok: true, auto: autoStatus(await autoRow(env)) }, 200, h);
       }
       if (url.pathname === "/agency/save"){
         // Replace the saved Agency Check list: the old one is deleted, the new one stored.
