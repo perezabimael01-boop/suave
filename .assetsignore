@@ -5,3 +5,5 @@
 node_modules
 wrangler.jsonc
 gate-worker.js
+_config.yml
+404.html

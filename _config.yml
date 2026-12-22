@@ -1,0 +1,4 @@
+# GitHub Pages used to publish an open copy of this site. The real site is behind a Google login at
+# https://suave.davidadvice.uk, so GitHub Pages now only shows 404.html, which points people there.
+exclude: ["*"]
+include: ["404.html"]

@@ -4,6 +4,7 @@
 //   UPDATE config SET v = 'off' WHERE k = 'lock';
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS people (email TEXT PRIMARY KEY, admin INTEGER NOT NULL DEFAULT 0, last_in TEXT NOT NULL DEFAULT '')",
+  "CREATE TABLE IF NOT EXISTS requests (email TEXT PRIMARY KEY, asked TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
   "INSERT OR IGNORE INTO config (k, v) VALUES ('secret', lower(hex(randomblob(32)))), ('lock', 'off')"
 ];
@@ -73,16 +74,18 @@ const HEAD = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-
 const page = (title, body, status = 200, extra = {}) => new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} – Suave Tools</title><link rel="icon" href="/favicon.svg"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Montserrat:wght@800&display=swap" rel="stylesheet"><style>${CSS}</style></head><body><main><img class="logo" src="/suave-logo.svg" alt="Suave">${body}</main></body></html>`, { status, headers: { ...HEAD, ...extra } });
 
 function loginPage(env, err, status = 401, extra) {
-  return page("Log in", `<div class="card"><h1>Log in to Suave Tools</h1><p>Use the Google account that has been approved for you.</p>${err ? `<p class="bad" role="alert">${esc(err)}</p>` : ""}<div class="g" id="g"></div></div><p class="foot lite"><a href="/privacy">Privacy</a></p>
+  return page("Log in", `<div class="card"><h1>Log in to Suave Tools</h1><p>Only approved people can get in. If this is your first time, log in to ask for approval.</p>${err ? `<p class="bad" role="alert">${esc(err)}</p>` : ""}<div class="g" id="g"></div></div><p class="foot lite"><a href="/privacy">Privacy</a></p>
 <script>
 if (!/^\\/auth\\//.test(location.pathname)) document.cookie = "suave_next=" + encodeURIComponent(location.pathname + location.search + location.hash) + "; path=/; max-age=900; secure; samesite=lax";
 function start(){ google.accounts.id.initialize({ client_id: ${JSON.stringify(env.GOOGLE_CLIENT_ID)}, ux_mode: "redirect", login_uri: ${JSON.stringify(env.SITE + "/auth/google")} }); google.accounts.id.renderButton(document.getElementById("g"), { theme: "filled_blue", size: "large", shape: "pill", text: "signin_with", locale: "en", width: 280 }); }
 </script><script src="https://accounts.google.com/gsi/client" onload="start()" onerror="document.getElementById('g').textContent='Google login could not load. Check your internet and reload.'"></script>`, status, extra);
 }
 
-function accessPage(st, me) {
+function accessPage(st, me, asks) {
+  const wait = asks.map(a => `<li style="flex-wrap:wrap;padding:10px 0"><span>${esc(a.email)}<small>Asked on ${esc(a.asked)}</small></span><span style="white-space:nowrap"><button data-do="add" data-email="${esc(a.email)}">Approve</button> <button class="quiet" data-do="refuse" data-email="${esc(a.email)}">Refuse</button></span></li>`).join("");
   const rows = [...st.people.values()].map(p => `<li><span>${esc(p.email)}<small>${p.admin ? "Admin" : p.last_in ? "Last login " + esc(p.last_in) : "Not logged in yet"}</small></span>${p.admin ? "" : `<button class="quiet" data-do="remove" data-email="${esc(p.email)}">Remove</button>`}</li>`).join("");
-  return page("Who can get in", `<div class="card"><h1>The lock is ${st.lock ? "on" : "off"}</h1><p>${st.lock ? "Only the people below can open the website, after logging in with Google." : "Anyone can open the website now. Add your colleagues first, then turn the lock on."}</p><button class="${st.lock ? "off" : ""}" data-do="${st.lock ? "off" : "on"}">${st.lock ? "Turn lock off" : "Turn lock on"}</button></div>
+  return page("Who can get in", `<div class="card"><h1>The lock is ${st.lock ? "on" : "off"}</h1><p>${st.lock ? "Only the people below can open the website, after logging in with Google." : "Anyone can open the website now. Turn the lock on to let in only people you approve."}</p><button class="${st.lock ? "off" : ""}" data-do="${st.lock ? "off" : "on"}">${st.lock ? "Turn lock off" : "Turn lock on"}</button></div>
+${wait ? `<div class="card"><h2>Waiting for your approval</h2><p>Only approve people you know.</p><ul style="margin:0">${wait}</ul></div>` : ""}
 <div class="card"><h2>Who can get in</h2><ul>${rows}</ul><form id="f"><label for="e">Google email address</label><input id="e" type="email" autocomplete="off" autocapitalize="none" required><button>Add person</button></form><p id="m" class="bad" role="alert" style="margin:14px 0 0" hidden></p></div>
 <p class="foot">Logged in as ${esc(me.email)}. <a href="/">All tools</a> · <a href="/auth/logout">Log out</a></p>
 <script>
@@ -114,7 +117,11 @@ async function handle(req, env) {
     const email = await googleEmail(f.get("credential"), env.GOOGLE_CLIENT_ID);
     if (!email) return loginPage(env, "Google login didn't work. Try again.", 401);
     const now = await load(env, true);
-    if (!now.people.has(email)) return loginPage(env, email + " is not approved for this website. Ask the owner to add you, or choose another Google account.", 403);
+    if (!now.people.has(email)) {
+      // Not approved: put the request on the admin page (at most 100 waiting) and let nobody in.
+      await env.DB.prepare("INSERT OR IGNORE INTO requests (email, asked) SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM requests) < 100").bind(email, new Date().toISOString().slice(0, 10)).run();
+      return page("Waiting for approval", `<div class="card"><h1>Waiting for approval</h1><p>The owner can now see that <b>${esc(email)}</b> wants to come in. Once you're approved, log in again.</p><a class="btn" style="display:inline-block;text-decoration:none" href="/">Try again</a></div><p class="foot lite"><a href="/privacy">Privacy</a></p>`, 403);
+    }
     await env.DB.prepare("UPDATE people SET last_in = ?1 WHERE email = ?2").bind(new Date().toISOString().slice(0, 10), email).run();
     let next = "/"; try { next = decodeURIComponent(cookie(req, "suave_next")) || "/"; } catch {}
     if (!/^\/(?![\/\\])[\x21-\x7e]*$/.test(next)) next = "/";
@@ -129,11 +136,12 @@ async function handle(req, env) {
     const cur = await load(env, true), me = await who(req, cur);
     if (!me) return req.method === "GET" ? loginPage(env) : json({ error: "Log in again." }, 401);
     if (!me.admin) return req.method === "GET" ? page("No access", `<div class="card"><h1>Only for the admin</h1><p>You're logged in as ${esc(me.email)}, which can use the tools but not change who gets in.</p><a href="/">All tools</a></div>`, 403) : json({ error: "Only the admin can do this." }, 403);
-    if (req.method !== "POST") return accessPage(cur, me);
+    if (req.method !== "POST") return accessPage(cur, me, (await env.DB.prepare("SELECT email, asked FROM requests ORDER BY asked, email").all()).results);
     if (req.headers.get("Origin") !== home) return json({ error: "Not allowed" }, 403);
     const b = await req.json().catch(() => ({})), email = String(b.email || "").trim().toLowerCase();
     if (b.action === "on" || b.action === "off") await env.DB.prepare("UPDATE config SET v = ?1 WHERE k = 'lock'").bind(b.action).run();
-    else if (b.action === "add") { if (!isMail(email)) return json({ error: "Check the email address." }, 400); await env.DB.prepare("INSERT OR IGNORE INTO people (email) VALUES (?1)").bind(email).run(); }
+    else if (b.action === "add") { if (!isMail(email)) return json({ error: "Check the email address." }, 400); await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO people (email) VALUES (?1)").bind(email), env.DB.prepare("DELETE FROM requests WHERE email = ?1").bind(email)]); }
+    else if (b.action === "refuse") await env.DB.prepare("DELETE FROM requests WHERE email = ?1").bind(email).run();
     else if (b.action === "remove") await env.DB.prepare("DELETE FROM people WHERE email = ?1 AND admin = 0").bind(email).run();
     else return json({ error: "Bad request" }, 400);
     await load(env, true);
