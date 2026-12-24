@@ -282,6 +282,7 @@ function intercomVersturen(){
       <div class="muted" style="margin-top:6px">Plakken lukt niet? Plak de lijst hieronder met Ctrl+V.</div>
       <textarea id="manual" placeholder="Hier plakken (Ctrl+V)…"></textarea>
       <div id="info"></div>
+      <div id="notes"></div>
       <div id="list"></div>
     </div>
     <div class="f">
@@ -353,6 +354,28 @@ function intercomVersturen(){
     return "+297" + d.replace(/^0+/, "");
   }
 
+  // ---------- admin notes: tell the Collection Agency Check page who got a message; it adds the note in Suave admin ----------
+  const SITE = "https://suave.davidadvice.uk";
+  const N = { wait: new Map(), ok: 0, err: "" };
+  function noteSent(p, how){
+    if (!S.notes || !/^\d+$/.test(String(p.user_id || ""))) return;
+    const row = { k: S.notes.id + ":" + p.user_id, id: String(p.user_id), how, g: S.notes.group, tpl: TEMPLATES[p.tpl].key, days: p.days, amount: p.amount, at: new Date().toISOString() };
+    N.wait.set(row.k, row); postNotes([row]);
+  }
+  function postNotes(rows){ try { if (window.opener && rows.length) window.opener.postMessage({ type: "suave-ic-sent", rows }, SITE); } catch(e){} }
+  function drawNotes(){
+    if (!N.ok && !N.wait.size) return;
+    $("notes").innerHTML = `<div class="msg ${N.wait.size ? "" : "good"}">Notities in Suave admin: <b>${N.ok}</b> opgeslagen${N.wait.size ? `, <b>${N.wait.size}</b> nog niet${N.err ? " (" + esc(N.err) + ")" : ""}. <button class="btn sec" id="noteGo">Notities opslaan</button>` : "."}</div>`;
+    const b = $("noteGo");
+    // Opens the Collection Agency Check page with the missing notes (only ids and amounts, no names).
+    if (b) b.addEventListener("click", () => window.open(SITE + "/collection-agency#ic-notes=" + encodeURIComponent(JSON.stringify([...N.wait.values()])), "_blank"));
+  }
+  window.addEventListener("message", e => {
+    if (e.origin !== SITE || !e.data || e.data.type !== "suave-ic-noted") return;
+    (Array.isArray(e.data.done) ? e.data.done : []).forEach(k => { if (N.wait.delete(k)) N.ok++; });
+    N.err = String(e.data.error || ""); if (!S.running) drawNotes();
+  });
+
   // ---------- list ----------
   function tplOf(days){ return TEMPLATES.findIndex(t => days >= t.min && days <= t.max); }
   function recently(p){ const l = S.log[(p.user_id || p.email) + ":" + p.tpl]; return l && (Date.now() - new Date(l).getTime()) < 7 * 864e5; }
@@ -361,6 +384,7 @@ function intercomVersturen(){
     if (!text.startsWith("SUAVE-HERINNERINGEN:")) { info("Dit is geen lijst van <b>1 · Suave Lijst</b>, de <b>Collection Agency Check</b> of de <b>Fraude Contacten</b>-pagina. Klik daar eerst op <b>Kopieer voor Intercom</b>.", "err"); return; }
     let data; try { data = JSON.parse(text.slice(20)); } catch(e){ info("De lijst is niet compleet gekopieerd. Probeer opnieuw.", "err"); return; }
     const fraud = data.kind === "fraude";
+    S.notes = data.kind === "agency-check" && data.id ? { id: String(data.id), group: String(data.group || "rem") } : null;
     S.rows = (data.rows || []).map(r => {
       const name = String(r.name || "").trim();
       const w = name.split(" ")[0] || "";
@@ -456,6 +480,7 @@ function intercomVersturen(){
           catch(e){ await sleep(500); await sendEmail(c.id, t, p); how = "E-mail (WhatsApp mislukt: " + e.message + ")"; em++; }
         } else { await sendEmail(c.id, t, p); how = "E-mail (geen telefoon)"; em++; }
         p.status = how + added; p.on = false;
+        noteSent(p, /^WhatsApp/.test(how) ? "whatsapp" : "email");
         S.log[(p.user_id || p.email) + ":" + p.tpl] = new Date().toISOString(); put("log", S.log);
       } catch (e){ p.status = "Fout: " + (e.message || e); bad++; }
       render(); await sleep(1200);
@@ -464,6 +489,7 @@ function intercomVersturen(){
     info(test ? `Testrun klaar: ${wa} klanten zouden een bericht krijgen. Vink Testrun uit om echt te sturen.`
               : `Klaar: ${wa} via WhatsApp, ${em} via e-mail${bad ? ", " + bad + " niet gelukt" : ""}${S.stop ? " (gestopt)" : ""}.`, bad ? "err" : "good");
     count();
+    if (!test && N.wait.size) setTimeout(() => { postNotes([...N.wait.values()]); setTimeout(drawNotes, 6000); }, 3000); else drawNotes();
   });
   $("stop").addEventListener("click", () => { S.stop = true; });
 
