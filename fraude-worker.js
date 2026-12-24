@@ -214,6 +214,44 @@ async function autoTick(env, force, budget){
   } finally { await autoSet(env, { lock_at: 0 }); }
 }
 
+// ---------- Admin notes: after a message is sent via Intercom, add a note to that customer in Suave admin ----------
+// Uses the same saved admin login as the auto-read. Table ic_notes remembers every send (key k), so one send gives one note.
+const NOTES_SCHEMA = "CREATE TABLE IF NOT EXISTS ic_notes (k TEXT PRIMARY KEY, user_id TEXT NOT NULL, at TEXT NOT NULL)";
+const NOTE_WHAT = { rem: "Payment reminder", final: "Final notice", agency: "Message before hand-over to agency" };
+const NOTE_TPL = { "1_29days": "1–29 days", "30_59": "30–59 days", "60plus": "60+ days" };
+function cleanNote(r){
+  r = r && typeof r === "object" ? r : {};
+  const at = new Date(r.at || Date.now());
+  return { k: String(r.k || "").slice(0, 80), id: String(r.id == null ? "" : r.id), email: r.how === "email", g: NOTE_WHAT[r.g] ? r.g : "rem",
+    tpl: NOTE_TPL[r.tpl] ? r.tpl : "", days: Math.max(0, Math.round(Number(r.days) || 0)), amount: Math.max(0, Number(r.amount) || 0), at: isNaN(at) ? new Date() : at };
+}
+function noteText(n){
+  const day = n.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Aruba" });
+  return `${NOTE_WHAT[n.g]} sent via Intercom (${n.email ? "email" : "WhatsApp"}) on ${day}${n.tpl ? ", template " + NOTE_TPL[n.tpl] : ""}. ${n.days} days late, Fl ${n.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} past due.`;
+}
+async function addNotes(env, rows){
+  await env.DB.prepare(NOTES_SCHEMA).run();
+  const r = await autoRow(env), tok = r && r.token ? await openTok(env, r.token) : "";
+  if (!tok) return { done: [], error: "Suave admin is not connected – click Connect auto-read." };
+  const done = []; let error = "";
+  for (const n of rows){
+    // Claim the key first: a second request for the same send then never writes a second note.
+    const c = await env.DB.prepare("INSERT OR IGNORE INTO ic_notes (k, user_id, at) VALUES (?1, ?2, ?3)").bind(n.k, n.id, new Date().toISOString()).run();
+    if (!(c.meta && c.meta.changes)){ done.push(n.k); continue; }
+    let status = 0;
+    try {
+      const x = await fetch(SUAVE_API + "/user-notes/" + n.id, { method: "PUT", headers: { "Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer " + tok, "Origin": "https://admin.paywithsuave.com", "Referer": "https://admin.paywithsuave.com/" },
+        body: JSON.stringify({ type: n.email ? "email" : "whatsapp_sms", note: noteText(n), promise_date: null }) });
+      status = x.status;
+      if (x.ok){ done.push(n.k); continue; }
+    } catch(e){}
+    await env.DB.prepare("DELETE FROM ic_notes WHERE k = ?1").bind(n.k).run();
+    error = status === 401 ? "Suave login expired – click Connect auto-read again." : status ? "Suave did not save the note (error " + status + ")." : "Suave could not be reached.";
+    if (status === 401 || status === 403 || status === 429 || !status) break;
+  }
+  return { done, error };
+}
+
 // The Suave admin may call /payslip/read (from the "Suave → Deurwaarder" bookmark).
 const ALWAYS_ALLOWED = ["https://admin.paywithsuave.com"];
 function cors(origin, env){
@@ -672,6 +710,12 @@ export default {
         await autoSet(env, { token: "", job: "", lock_at: 0, last_err: "" });
         await env.DB.prepare("DELETE FROM agency_work").run();
         return json({ ok: true, auto: autoStatus(await autoRow(env)) }, 200, h);
+      }
+      if (url.pathname === "/agency/notes"){
+        // Messages sent via Intercom: one admin note per customer (max 15 per call; the page sends the rest after that).
+        const rows = (Array.isArray(body.rows) ? body.rows : []).slice(0, 15).map(cleanNote).filter(n => n.k && /^\d{1,12}$/.test(n.id));
+        if (!rows.length) return json({ error: "No valid notes" }, 400, h);
+        return json({ ok: true, ...(await addNotes(env, rows)) }, 200, h);
       }
       if (url.pathname === "/agency/save"){
         // Replace the saved Agency Check list: the old one is deleted, the new one stored.
