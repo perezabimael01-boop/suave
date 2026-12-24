@@ -647,7 +647,7 @@
     </section>
     <section class="section">
       <h2 class="section-title">3. Sending in Intercom <span class="tag">Once</span></h2>
-      <p>On the <a href="herinneringen.html">Reminders</a> page, drag <b>2 · Intercom Versturen</b> to your bookmarks bar (again, if you already had it). The buttons under <b>Send messages via Intercom</b> (Today tab) open Intercom; click that bookmark there and sending starts by itself. The first time, Chrome asks to allow pasting – choose <b>Allow</b>.</p>
+      <p>On the <a href="herinneringen.html">Reminders</a> page, drag <b>2 · Intercom Versturen</b> to your bookmarks bar (delete the old one first, if you already had it). The buttons under <b>Send messages via Intercom</b> (Today tab) open Intercom; click that bookmark there and sending starts by itself. The first time, Chrome asks to allow pasting – choose <b>Allow</b>. After every message sent, a note is added to that customer in Suave admin (Past due → Notes); this needs <b>Connect auto-read</b>, and this page open while sending.</p>
     </section>
     <section class="section">
       <h2 class="section-title">4. Deurwaarder bookmark <span class="tag">Once</span></h2>
@@ -1793,13 +1793,40 @@ async function copyIc(k){
  if(!list.length) return;
  if(!confirm(`Send “${g[1]}” to ${list.length} customer${list.length===1?'':'s'} via Intercom now?\n\nIntercom opens; click your 2 · Intercom Versturen bookmark there and it starts sending right away (WhatsApp, or e-mail when that is not possible). Anyone who got this message in the last 7 days is skipped.`)) return;
  const rows=list.map(u=>({user_id:u.id,name:u.name,email:u.email,phone:u.phone||'',days:u.dpd,amount:(+u.pd||0).toFixed(2),due:'',...(g[4]?{tpl:g[4]}:{})}));
- const text='SUAVE-HERINNERINGEN:'+JSON.stringify({kind:'agency-check',autostart:true,id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),at:new Date().toISOString(),rows});
+ const text='SUAVE-HERINNERINGEN:'+JSON.stringify({kind:'agency-check',group:k,autostart:true,id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),at:new Date().toISOString(),rows});
  const st=$('icStatus'); st.hidden=false; st.className='status';
  try{ await navigator.clipboard.writeText(text); }
  catch(e){ st.className='status err'; st.textContent='Copying was blocked by the browser – click the button again.'; return; }
- st.innerHTML=`Ready: <b>${rows.length}</b> “${esc(g[1])}” messages. Intercom opened in a new tab – click your <b>2 · Intercom Versturen</b> bookmark there and sending starts by itself (within 15 minutes).`;
+ st.innerHTML=`Ready: <b>${rows.length}</b> “${esc(g[1])}” messages. Intercom opened in a new tab – click your <b>2 · Intercom Versturen</b> bookmark there and sending starts by itself (within 15 minutes). Keep this page open: it adds a note in Suave admin for every message sent.`;
  window.open('https://app.intercom.com/','suave-intercom');
 }
+
+// ---------- Admin notes: the 2 · Intercom Versturen bookmark reports every message sent; the worker adds the note in Suave admin ----------
+// Notes that could not be saved stay in this browser and are tried again when the page opens. The worker makes sure one send = one note.
+const NQ_KEY='suave.agencyCheck.notes.v1', IC_ORIGIN='https://app.intercom.com'; let NQ=[], NQ_BUSY=false, NQ_OK=0, nqSrc=null;
+try{ const q=JSON.parse(localStorage.getItem(NQ_KEY)||'[]'); if(Array.isArray(q)) NQ=q; }catch(e){}
+const nqSave=()=>{ try{ localStorage.setItem(NQ_KEY,JSON.stringify(NQ)); }catch(e){} };
+function nqAdd(rows){ const have=new Set(NQ.map(r=>r.k));
+ (Array.isArray(rows)?rows:[]).slice(0,1000).forEach(r=>{ if(r&&typeof r.k==='string'&&/^\d{1,12}$/.test(String(r.id))&&!have.has(r.k)){ have.add(r.k); NQ.push({k:r.k.slice(0,80),id:String(r.id),how:r.how,g:r.g,tpl:r.tpl,days:r.days,amount:r.amount,at:r.at}); } });
+ nqSave(); nqFlush(); }
+async function nqFlush(){
+ if(NQ_BUSY||!NQ.length) return; NQ_BUSY=true; let error='';
+ while(NQ.length&&!error){
+  const part=NQ.slice(0,15); let done=[];
+  try{ const j=await api('/agency/notes',{rows:part}); done=j.done||[]; error=j.error||(done.length?'':'nothing was saved'); }
+  catch(e){ error=e.message==='LOGIN'?'log in to this page first':e.message; }
+  const d=new Set(done); NQ=NQ.filter(r=>!d.has(r.k)); NQ_OK+=done.length; nqSave();
+  if(nqSrc) try{ nqSrc.postMessage({type:'suave-ic-noted',done,error},IC_ORIGIN); }catch(e){}
+ }
+ NQ_BUSY=false; const st=$('icStatus'); if(!st) return; st.hidden=false; st.className='status'+(error?' err':'');
+ st.textContent=`Admin notes: ${NQ_OK} saved in Suave`+(NQ.length?`, ${NQ.length} not saved yet: ${error} – they are tried again when this page opens.`:'.');
+}
+window.addEventListener('message',e=>{ if(e.origin!==IC_ORIGIN||!e.data||e.data.type!=='suave-ic-sent') return; nqSrc=e.source; nqAdd(e.data.rows); });
+// Opened from the bookmark's "Notities opslaan" button (when Intercom could not reach this page directly): ask first.
+(function(){ const m=location.hash.match(/^#ic-notes=(.+)$/); if(!m) return; history.replaceState(null,'',location.pathname+location.search);
+ let rows=[]; try{ rows=JSON.parse(decodeURIComponent(m[1])); }catch(e){} if(!Array.isArray(rows)||!rows.length) return;
+ setTimeout(()=>{ if(confirm(`Add a note in Suave admin for ${rows.length} customer${rows.length===1?'':'s'} who just got a message via Intercom?`)) nqAdd(rows); },800); })();
+setTimeout(nqFlush,4000);
 
 // ---------- Intercom (read-only): who is waiting for a reply, who replied, who never replies, payment plan ----------
 // The worker looks every customer up in Intercom (external_id = Suave user id, or e-mail) – see Setup 5 (Connect Intercom).
