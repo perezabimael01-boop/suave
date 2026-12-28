@@ -41,13 +41,14 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS fraud (
 // then reads the past due list, every user's payments and the loan tape each morning and saves it as the Agency Check list.
 // The read runs in small steps (one per cron run) so it stays inside the Worker limits. Users whose past due amount did not
 // change since the last read reuse their cached payment details (re-read at least once a week), so a normal morning takes ~1 run.
-// Optional variables: AGENCY_AUTO_HOUR_UTC (Text, default 10 = 6:00 in Aruba/Curaçao), AGENCY_BATCH (Text, users per run, default 150).
+// Optional variables: AGENCY_AUTO_HOUR_UTC (Text, default 10 = 6:00 in Aruba/Curaçao).
 // Keep the reading logic in step with agencyCheck() in collection-agency.html.
 const SUAVE_API = "https://admin.paywithsuave.com/api/v1/admin";
 const AUTO_SCHEMA = [
   "CREATE TABLE IF NOT EXISTS agency_auto (id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT NOT NULL DEFAULT '', token_at TEXT NOT NULL DEFAULT '', last_ok TEXT NOT NULL DEFAULT '', last_err TEXT NOT NULL DEFAULT '', last_day TEXT NOT NULL DEFAULT '', job TEXT NOT NULL DEFAULT '', lock_at INTEGER NOT NULL DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS agency_cache (user_id TEXT PRIMARY KEY, pd REAL NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS agency_work (user_id TEXT PRIMARY KEY, pos INTEGER NOT NULL, data TEXT NOT NULL)"
+  "CREATE TABLE IF NOT EXISTS agency_work (user_id TEXT PRIMARY KEY, pos INTEGER NOT NULL, data TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS agency_todo (user_id TEXT PRIMARY KEY, pos INTEGER NOT NULL, prio INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0, base TEXT NOT NULL, claimed INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0)"
 ];
 async function ensureAuto(env){ for (const s of AUTO_SCHEMA) await env.DB.prepare(s).run(); await env.DB.prepare("INSERT OR IGNORE INTO agency_auto (id) VALUES (1)").run(); }
 async function autoRow(env){ return env.DB.prepare("SELECT * FROM agency_auto WHERE id = 1").first(); }
@@ -58,21 +59,26 @@ async function openTok(env, s){ if (!s) return ""; try { const b = Uint8Array.fr
 function autoStatus(r){
   if (!r) return { connected: false };
   let job = null; try { job = r.job ? JSON.parse(r.job) : null; } catch(e){}
-  return { connected: !!r.token, tokenAt: r.token_at || "", lastOk: r.last_ok || "", lastErr: r.last_err || "", running: job ? { at: job.startedAt, done: job.i, n: job.list.length, phase: job.phase } : null };
+  return { connected: !!r.token, tokenAt: r.token_at || "", lastOk: r.last_ok || "", lastErr: r.last_err || "", running: job && job.deadline ? { at: job.startedAt, done: r.done_n || 0, n: job.n, deadline: job.deadline } : null };
+}
+async function autoStat(env){
+  const r = await autoRow(env);
+  if (r && r.job){ const c = await env.DB.prepare("SELECT COUNT(*) AS c FROM agency_todo WHERE done = 1").first(); r.done_n = c ? c.c : 0; }
+  return autoStatus(r);
 }
 const anum = s => +String(s == null ? 0 : s).replace(/,/g, "") || 0;
 async function suaveCall(tok, path, body){
-  const r = await fetch(SUAVE_API + path, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer " + tok, "Origin": "https://admin.paywithsuave.com", "Referer": "https://admin.paywithsuave.com/" }, body: JSON.stringify(body || {}) });
+  const r = await fetch(SUAVE_API + path, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer " + tok, "Origin": "https://admin.paywithsuave.com", "Referer": "https://admin.paywithsuave.com/" }, body: JSON.stringify(body || {}), signal: AbortSignal.timeout(45000) });
   if (r.status === 401 || r.status === 403) throw new Error("LOGIN");
   if (!r.ok) throw new Error("Suave error " + r.status);
   return r.json();
 }
 // Stripe customer ID (cus_…), for the link to the customer in Stripe.
-const sidOf = o => { if (!o) return ""; const c = [o.stripe_id, o.stripe_customer_id, o.customer_stripe_id, o.payslip && o.payslip.stripe_id, o.method_default && o.method_default.customer]; return c.find(x => /^cus_[A-Za-z0-9]+$/.test(String(x || ""))) || ""; };
+const sidOf = o => { if (!o) return ""; const c = [o.stripe_id, o.user && o.user.stripe_id, o.method_default && o.method_default.customer]; return c.find(x => /^cus_[A-Za-z0-9]+$/.test(String(x || ""))) || ""; };
 // The slow call: one user's account + payments, reduced to a small record that does not depend on today's date.
 async function autoDetail(tok, id){
   let j = null, err = null;
-  for (let t = 0; t < 3 && !(j && j.data && typeof j.data === "object" && Object.keys(j.data).length); t++){
+  for (let t = 0; t < 2 && !(j && j.data && typeof j.data === "object" && Object.keys(j.data).length); t++){
     if (t) await new Promise(r => setTimeout(r, 1500 * t));
     try { j = await suaveCall(tok, "/manage-user/detail/" + id, {}); } catch(e){ if (e.message === "LOGIN") throw e; err = e; j = null; }
   }
@@ -112,7 +118,7 @@ async function autoTape(tok, email){
       const st = String(x.status || "").toLowerCase();
       if (st === "active" || st === "collection"){ lt.op += anum(x.principal_balance); lt.ib += anum(x.interest_balance); }
     });
-  } catch(e){ if (e.message === "LOGIN") throw e; }
+  } catch(e){ if (e.message === "LOGIN") throw e; return null; }   // not read: try again, never save a zero balance
   return lt;
 }
 // Build the same user record the bookmark makes (date-dependent figures from today).
@@ -131,8 +137,16 @@ function autoUser(base, D, lt){
            : { done: 0, ontime: null, emp: 0, phone: u.phone ? 1 : 0, since: "", cardExp: 0, noCard: 0, decl: "", sal: null, slip: "", inst: 0, fails90: 0, late30: 0, left: 0, firstMissed: 0, m6: 0, smallClaim: 0 } });
   return u;
 }
-// Start a new read: the past due list (one call) becomes the job's user list.
+// ---------- The read: at most 5 minutes ----------
+// 1. One call gives everybody's days late and past due. Customers whose past due did not change are ready at once (saved copy).
+// 2. The others are read one by one, by several workers side by side (the page, when it is open, and the cron). Each worker
+//    claims a customer in agency_todo, so nobody is read twice.
+// 3. After READ_MS the list is saved. Customers not reached yet keep their previous details (with today's days late and
+//    past due); the cron reads them afterwards and puts them in the saved list.
+const READ_MS = 240000, CLAIM_MS = 100000, DAY = 864e5;
+const parseJob = r => { try { const j = r && r.job ? JSON.parse(r.job) : null; return j && j.deadline ? j : null; } catch(e){ return null; } };
 async function autoStart(env, tok, why){
+  const startedAt = new Date().toISOString(), t0 = Date.now();
   const pj = await suaveCall(tok, "/past-due-by-country", {});
   const seen = new Set(), list = [];
   ((pj.data && pj.data.dataPastDue) || []).forEach(b => (b.datas || []).forEach(x => {
@@ -140,84 +154,124 @@ async function autoStart(env, tok, why){
     list.push({ id: String(u.id), name: u.name, email: String(u.email || "").trim().toLowerCase(), cty: u.market_code, dpd: +x.diff || 0, pd: anum(x.total_past_due), notes: +x.notes_count || 0, stripe: x.stripe_subscription_ended ? 1 : 0, blocked: u.blocked ? 1 : 0, phone: u.phone_number ? String(u.phone_code || "") + String(u.phone_number) : "" });
   }));
   if (!list.length) throw new Error("Suave returned an empty past due list");
-  await env.DB.prepare("DELETE FROM agency_work").run();
-  const job = { startedAt: new Date().toISOString(), why, phase: "read", i: 0, list, retry: [], reused: 0 };
-  await autoSet(env, { job: JSON.stringify(job), last_err: "" });
-  return job;
+  const cache = {};
+  ((await env.DB.prepare("SELECT user_id, pd, at, data FROM agency_cache").all()).results || []).forEach(r => cache[r.user_id] = r);
+  const stm = [env.DB.prepare("DELETE FROM agency_work"), env.DB.prepare("DELETE FROM agency_todo")]; let reused = 0;
+  const wk = env.DB.prepare("INSERT OR REPLACE INTO agency_work (user_id, pos, data) VALUES (?1, ?2, ?3)"), td = env.DB.prepare("INSERT OR REPLACE INTO agency_todo (user_id, pos, prio, seen, base, done) VALUES (?1, ?2, ?3, ?4, ?5, ?6)");
+  list.forEach((u, pos) => {
+    const c = cache[u.id], D = c ? JSON.parse(c.data) : null, same = c && Math.abs(anum(c.pd) - u.pd) < 0.01;
+    const ready = !!(D && D.sid && D.lt && same && Date.now() - c.at < 7 * DAY);
+    if (ready){ reused++; stm.push(wk.bind(u.id, pos, JSON.stringify(autoUser(u, D, D.lt)))); }
+    stm.push(td.bind(u.id, pos, !D ? 0 : !same ? 1 : 2, c ? c.at : 0, JSON.stringify(u), ready ? 1 : 0));
+  });
+  for (let k = 0; k < stm.length; k += 100) await env.DB.batch(stm.slice(k, k + 100));
+  await autoSet(env, { job: JSON.stringify({ startedAt, why, n: list.length, reused, deadline: t0 + READ_MS }), last_err: "" });
 }
-// One step: read the next batch of users. Returns true when the whole list is done and saved.
-async function autoStep(env, tok, job, budget){
-  const BATCH = Math.max(5, Math.min(300, parseInt(env.AGENCY_BATCH) || 150)), t0 = Date.now(), WEEK = 7 * 864e5;
-  const todo = job.phase === "read" ? job.list.slice(job.i, job.i + BATCH) : job.retry.slice(0, Math.max(5, Math.floor(BATCH / 4)));
-  const ids = todo.map(u => u.id);
-  const cached = {};
-  for (let k = 0; k < ids.length; k += 50){
-    const part = ids.slice(k, k + 50);
-    const { results } = await env.DB.prepare(`SELECT user_id, pd, at, data FROM agency_cache WHERE user_id IN (${part.map((_, i) => "?" + (i + 1)).join(",")})`).bind(...part).all();
-    (results || []).forEach(r => cached[r.user_id] = r);
-  }
-  let p = 0; const out = [], newCache = [], failed = [];
-  async function worker(){
-    while (p < todo.length && Date.now() - t0 < budget){
-      const u = todo[p++], c = cached[u.id];
-      const old = c ? JSON.parse(c.data) : null;
-      const fresh = job.phase === "read" && old && old.sid !== undefined && Math.abs(anum(c.pd) - u.pd) < 0.01 && Date.now() - c.at < WEEK;
-      const [D, lt] = await Promise.all([fresh ? Promise.resolve(old) : autoDetail(tok, u.id), autoTape(tok, u.email)]);
-      if (fresh) job.reused++; else if (D) newCache.push([u.id, u.pd, Date.now(), JSON.stringify(D)]);
-      if (!D && job.phase === "read") failed.push(u);
-      out.push([u.id, job.list.findIndex(x => x.id === u.id), JSON.stringify(autoUser(u, D, lt))]);
+// Read claimed customers until the time is up or nothing is left. Returns how many were read.
+async function autoWork(env, tok, until, lanes, hardStop){
+  let n = 0, fatal = null;
+  async function lane(){
+    while (!fatal && Date.now() < until){
+      const now = Date.now();
+      const { results } = await env.DB.prepare("UPDATE agency_todo SET claimed = ?1 WHERE user_id = (SELECT user_id FROM agency_todo WHERE done = 0 AND claimed < ?2 AND (SELECT COUNT(*) FROM agency_todo WHERE done = 0 AND claimed > ?3) < 16 ORDER BY prio, seen, pos LIMIT 1) RETURNING user_id, pos, base").bind(now, now - CLAIM_MS, now - 30000).all();   // at most 16 at the same time, to go easy on Suave
+      const c = results && results[0];
+      if (!c) return;
+      const u = JSON.parse(c.base);
+      try {
+        const [D, lt] = await Promise.all([autoDetail(tok, u.id), autoTape(tok, u.email)]);
+        if (!D || !lt) continue;                                  // stays open: tried again after CLAIM_MS
+        D.lt = lt; n++;
+        await env.DB.batch([
+          env.DB.prepare("INSERT OR REPLACE INTO agency_cache (user_id, pd, at, data) VALUES (?1, ?2, ?3, ?4)").bind(u.id, u.pd, Date.now(), JSON.stringify(D)),
+          env.DB.prepare("INSERT OR REPLACE INTO agency_work (user_id, pos, data) VALUES (?1, ?2, ?3)").bind(u.id, c.pos, JSON.stringify(autoUser(u, D, lt))),
+          env.DB.prepare("UPDATE agency_todo SET done = 1 WHERE user_id = ?1").bind(u.id)
+        ]);
+      } catch(e){ if (e.message === "LOGIN") fatal = e; else console.error(e); }
     }
   }
-  await Promise.all(Array.from({ length: job.phase === "read" ? 6 : 2 }, worker));
-  const ins = env.DB.prepare("INSERT OR REPLACE INTO agency_work (user_id, pos, data) VALUES (?1, ?2, ?3)"), cst = env.DB.prepare("INSERT OR REPLACE INTO agency_cache (user_id, pd, at, data) VALUES (?1, ?2, ?3, ?4)");
-  const stm = out.map(x => ins.bind(...x)).concat(newCache.map(x => cst.bind(...x)));
-  for (let k = 0; k < stm.length; k += 50) await env.DB.batch(stm.slice(k, k + 50));
-  const handled = new Set(out.map(x => x[0]));
-  if (job.phase === "read"){
-    job.i += todo.filter(u => handled.has(u.id)).length; job.retry.push(...failed);
-    if (job.i >= job.list.length) job.phase = job.retry.length ? "retry" : "save";
-  } else {
-    job.retry = job.retry.filter(u => !handled.has(u.id));
-    if (!job.retry.length) job.phase = "save";
-  }
-  if (job.phase !== "save"){ await autoSet(env, { job: JSON.stringify(job) }); return false; }
-  // Save: same table and format as /agency/save, then forget the job and keep the cache to today's users only.
-  const { results } = await env.DB.prepare("SELECT data FROM agency_work ORDER BY pos").all();
-  const users = (results || []).map(r => cleanAgencyUser(JSON.parse(r.data)));
-  const now = new Date().toISOString();
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM agency_check"),
-    env.DB.prepare("INSERT INTO agency_check (id, read_at, saved_at, source, users, data) VALUES (1, ?1, ?2, ?3, ?4, ?5)")
-      .bind(job.startedAt, now, ("read automatically from Suave (" + job.why + ", " + job.reused + " unchanged users reused)").slice(0, 200), users.length, JSON.stringify(users)),
-    env.DB.prepare("DELETE FROM agency_work")
-  ]);
-  const keep = new Set(job.list.map(u => u.id));
-  const { results: cids } = await env.DB.prepare("SELECT user_id FROM agency_cache").all();
-  const drop = (cids || []).map(r => r.user_id).filter(id => !keep.has(id));
-  for (let k = 0; k < drop.length; k += 50) await env.DB.batch(drop.slice(k, k + 50).map(id => env.DB.prepare("DELETE FROM agency_cache WHERE user_id = ?1").bind(id)));
-  await autoSet(env, { job: "", last_ok: now, last_err: "", last_day: now.slice(0, 10) });
+  // Customers being read may finish after 'until', but nobody waits for them once the list has to be saved (hardStop).
+  const all = Promise.all(Array.from({ length: lanes || 4 }, lane));
+  await (hardStop ? Promise.race([all, new Promise(x => setTimeout(x, Math.max(0, hardStop - Date.now())))]) : all);
+  if (fatal) throw fatal;
+  return n;
+}
+// Save the list when everybody is read or the time is up. Only one worker can win the job, so it is saved once.
+async function autoFinish(env){
+  const r = await autoRow(env), job = parseJob(r);
+  if (!job) return false;
+  const open = (await env.DB.prepare("SELECT COUNT(*) AS c FROM agency_todo WHERE done = 0").first()).c;
+  if (open && Date.now() < job.deadline) return false;
+  const won = await env.DB.prepare("UPDATE agency_auto SET job = '' WHERE id = 1 AND job = ?1 RETURNING id").bind(r.job).all();
+  if (!(won.results || []).length) return false;
+  try {
+    const rows = async q => (await env.DB.prepare(q).all()).results || [];
+    const todo = await rows("SELECT user_id, base FROM agency_todo ORDER BY pos"), work = {}, cache = {}, prev = {};
+    (await rows("SELECT user_id, data FROM agency_work")).forEach(x => work[x.user_id] = JSON.parse(x.data));
+    if (open) (await rows("SELECT user_id, data FROM agency_cache")).forEach(x => cache[x.user_id] = JSON.parse(x.data));
+    if (open){ const a = await env.DB.prepare("SELECT data FROM agency_check WHERE id = 1").first(); if (a) JSON.parse(a.data).forEach(x => prev[x.id] = x); }
+    const users = todo.map(x => {
+      if (work[x.user_id]) return cleanAgencyUser(work[x.user_id]);
+      const u = JSON.parse(x.base), D = cache[x.user_id], p = prev[x.user_id];
+      const lt = D && D.lt || (p ? { op: p.op || 0, ib: (p.rem || 0) - (p.op || 0) } : null);
+      if (D && lt) return cleanAgencyUser(autoUser(u, D, lt));
+      return cleanAgencyUser(p ? Object.assign({}, p, u, { phone: u.phone || p.phone }) : autoUser(u, null, { op: 0, ib: 0 }));
+    });
+    const now = new Date().toISOString(), src = "read automatically from Suave (" + job.why + ", " + job.reused + " unchanged users reused" + (open ? ", " + open + " still being refreshed" : "") + ")";
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM agency_check"),
+      env.DB.prepare("INSERT INTO agency_check (id, read_at, saved_at, source, users, data) VALUES (1, ?1, ?2, ?3, ?4, ?5)").bind(job.startedAt, now, src.slice(0, 200), users.length, JSON.stringify(users)),
+      env.DB.prepare("DELETE FROM agency_work"),
+      env.DB.prepare("DELETE FROM agency_cache WHERE user_id NOT IN (SELECT user_id FROM agency_todo)")
+    ]);
+    await autoSet(env, { last_ok: now, last_err: "", last_day: now.slice(0, 10) });
+  } catch(e){ await autoSet(env, { job: r.job }); throw e; }       // not saved: the next run tries again
   return true;
 }
-// Called by the Cron Trigger (and by "Read now"): start the morning read if it is due, otherwise continue a running one.
+// Customers read after the list was saved: put their fresh details in the saved list.
+async function autoMerge(env){
+  const { results } = await env.DB.prepare("SELECT user_id, data FROM agency_work").all();
+  if (!(results || []).length) return;
+  const a = await env.DB.prepare("SELECT saved_at, data FROM agency_check WHERE id = 1").first();
+  if (!a) return;
+  const fresh = {}; results.forEach(x => fresh[x.user_id] = cleanAgencyUser(JSON.parse(x.data)));
+  const users = JSON.parse(a.data).map(u => fresh[u.id] || u);
+  // saved_at is the guard: when somebody changed the list meanwhile, nothing is overwritten and the next run merges again.
+  const ok = await env.DB.prepare("UPDATE agency_check SET data = ?1, saved_at = ?2 WHERE id = 1 AND saved_at = ?3 RETURNING id").bind(JSON.stringify(users), new Date().toISOString(), a.saved_at).all();
+  if ((ok.results || []).length) for (let k = 0; k < results.length; k += 50) await env.DB.batch(results.slice(k, k + 50).map(x => env.DB.prepare("DELETE FROM agency_work WHERE user_id = ?1 AND data = ?2").bind(x.user_id, x.data)));
+}
+// Called by the Cron Trigger, by "Read Suave now" (force) and by the open page (budget = short turns).
 async function autoTick(env, force, budget){
   await ensureSchema(env); await ensureAuto(env);
-  const r = await autoRow(env);
+  let r = await autoRow(env);
   if (!r || !r.token) return;
-  if (r.lock_at && Date.now() - r.lock_at < 270000) return;   // the previous step is still running
   const tok = await openTok(env, r.token);
   if (!tok){ await autoSet(env, { last_err: "The saved Suave login cannot be read (was FRAUDE_KEY changed?). Connect auto-read again." }); return; }
-  let job = null; try { job = r.job ? JSON.parse(r.job) : null; } catch(e){}
-  const hour = parseInt(env.AGENCY_AUTO_HOUR_UTC); const startHour = isFinite(hour) ? hour : 10;
-  const today = new Date().toISOString().slice(0, 10), due = new Date().getUTCHours() >= startHour && r.last_day !== today;
-  if (!job && !due && !force) return;
-  await autoSet(env, { lock_at: Date.now() });
+  const until = Date.now() + (budget || 285000);
   try {
-    if (!job) job = await autoStart(env, tok, force ? "on request" : "daily");
-    await autoStep(env, tok, job, budget || 240000);
+    let job = parseJob(r);
+    if (!job){
+      const hour = parseInt(env.AGENCY_AUTO_HOUR_UTC); const startHour = isFinite(hour) ? hour : 10;
+      const due = new Date().getUTCHours() >= startHour && r.last_day !== new Date().toISOString().slice(0, 10);
+      if (due || force || r.job){                                 // r.job without a deadline = a read of the previous version: start again
+        const got = await env.DB.prepare("UPDATE agency_auto SET lock_at = ?1 WHERE id = 1 AND lock_at < ?2 RETURNING id").bind(Date.now(), Date.now() - 60000).all();
+        if (!(got.results || []).length) return;                  // somebody else is starting it
+        try { await autoStart(env, tok, force ? "on request" : "daily"); } finally { await autoSet(env, { lock_at: 0 }); }
+        job = parseJob(await autoRow(env));
+      }
+    }
+    if (job){
+      while (Date.now() < until){
+        await autoWork(env, tok, Math.min(until, job.deadline), 4, job.deadline + 2000);
+        if (await autoFinish(env) || !parseJob(await autoRow(env))) break;
+        await new Promise(x => setTimeout(x, 2000));              // the last customers are being read by another worker
+      }
+    } else if (!budget && r.last_ok && Date.now() - new Date(r.last_ok).getTime() < DAY / 12){                                          // cron, no read running: finish the customers that were not reached
+      if (await autoWork(env, tok, Date.now() + 200000, 4) || (await env.DB.prepare("SELECT 1 AS x FROM agency_work LIMIT 1").first())) if (!parseJob(await autoRow(env))) await autoMerge(env);
+    }
   } catch(e){
     const msg = e.message === "LOGIN" ? "Suave login expired – open the Collection Agency page and click Connect auto-read again." : String(e && e.message || e).slice(0, 300);
     await autoSet(env, e.message === "LOGIN" ? { last_err: msg, job: "", token: "" } : { last_err: msg });   // other errors: the next cron run tries again
-  } finally { await autoSet(env, { lock_at: 0 }); }
+  }
 }
 
 // ---------- Admin notes: after a message is sent via Intercom, add a note to that customer in Suave admin ----------
@@ -344,6 +398,7 @@ async function ensureSchema(env){
   await env.DB.prepare(AGENCY_SCHEMA).run();
   await env.DB.prepare(AGENCY_STATS_SCHEMA).run();
   await env.DB.prepare(IDCHECK_SCHEMA).run();
+  await env.DB.prepare(DEUR_SCHEMA).run();
   await ensureAuto(env);
   schemaReady = true;
 }
@@ -425,6 +480,16 @@ function toB64(bytes){
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
+// A real ID nr (sedula / cedula) is the birth date + 2 digits: yy.mm.dd.nn (8 digits) or yyyy.mm.dd.nn (10 digits).
+// Anything else (persoonsnr, employee nr, bank account, crib, …) is never returned as an ID nr.
+function idNrOf(v){
+  const s = String(v == null ? "" : v), d = "[.\\-\\s\\/]{0,3}", tail = d + "(0[1-9]|1[0-2])" + d + "(0[1-9]|[12]\\d|3[01])" + d + "(\\d{2})(?![.\\-\\/]?\\d)";
+  const m = s.match(new RegExp("(?<!\\d[.\\-\\/]?)(19[2-9]\\d|20[0-2]\\d)" + tail)) || s.match(new RegExp("(?<!\\d[.\\-\\/]?)(\\d{2})" + tail));
+  if (!m || (m[1].length === 2 && /\d{2}[.\-\/ ]\d{2}[.\-\/ ](19|20)\d{2}(?!\d)/.test(s))) return "";   // 28.05.1978 is a date, not an ID nr
+  return m.slice(1, 5).join(".");
+}
+// Labels that never belong to an ID nr. A number printed with one of these is dropped, even if it happens to look like a date.
+const NOT_ID = /pers(oon|onnel|oneel)?s?[ ._-]*(n[ro]|num|code)|personeel|employee|emp[ ._-]*n|werkn|medew|staff|badge|account|rekening|bank|iban|crib|loon|payroll|azv|svb|tax|belasting|phone|tel/i;
 async function readPayslip(env, link){
   let u;
   try { u = new URL(link); } catch(e){ throw new Error("Bad payslip link"); }
@@ -445,7 +510,11 @@ async function readPayslip(env, link){
   const system = "You read payslips (Aruba, Curaçao, Sint Maarten, Bonaire) for Suave's collections team. " +
     "Return ONLY a JSON object, no other text, with these string keys: " +
     "name (the employee's full name exactly as printed), " +
-    "id_number (the employee's ID / cedula / persoonsnummer / ID number as printed; not the employee number unless that is the only ID), " +
+    "id_number (the employee's national ID number, exactly as printed. It is ALWAYS the birth date plus 2 digits, so 8 digits (yy.mm.dd.nn, e.g. 78.05.28.01) or 10 digits (yyyy.mm.dd.nn, e.g. 1978.05.28.01), with or without dots, dashes or spaces. " +
+    "It is usually printed under the employee's address, or next to a label such as Sedula, Cedula, Ced. nr, ID nr, ID no or Identiteitsnr. " +
+    "NEVER use the persoonsnr / persoonsnummer, personnel or employee number, bank account number, account number, crib / tax number, AZV / SVB number, phone number or a plain date or pay period. If no number fits, return an empty string), " +
+    "id_label (the label printed next to that number, or 'under address', or an empty string), " +
+    "person_number (the persoonsnr / persoonsnummer if the payslip prints one, otherwise an empty string), " +
     "workplace (the employer / company name), " +
     "address (the EMPLOYEE's home address as printed, on one line; never the employer's address; empty string if the employee's address is not on the payslip). " +
     "Use an empty string for anything that is not clearly visible. Never guess.";
@@ -462,7 +531,8 @@ async function readPayslip(env, link){
   let p = {};
   try { p = JSON.parse(m ? m[0] : "{}"); } catch(e){ throw new Error("Could not understand Claude's answer"); }
   const s = v => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, 300);
-  return { payslip: { name: s(p.name), id_number: s(p.id_number), workplace: s(p.workplace), address: s(p.address) }, model };
+  const idNr = NOT_ID.test(s(p.id_label)) ? "" : idNrOf(p.id_number), pn = s(p.person_number).slice(0, 30);
+  return { payslip: { name: s(p.name), id_number: idNr, person_number: /\d{3}/.test(pn) ? pn : "", workplace: s(p.workplace), address: s(p.address) }, model };
 }
 
 // ---------- ID reader (Deurwaarder bookmark) ----------
@@ -489,7 +559,7 @@ async function readIdDoc(env, b64, images){
     "The ID can be a cedula / ID card (identiteitskaart), passport or driver's license from Aruba, Curaçao, Sint Maarten, Bonaire or elsewhere. " +
     "Return ONLY a JSON object, no other text, with these string keys: " +
     "id_name (the holder's full name exactly as printed ON THE ID DOCUMENT: given names and surname(s); on Dutch-Caribbean ID cards combine the given-names field and the surname field; the machine-readable zone at the bottom also contains SURNAME<<GIVEN<NAMES), " +
-    "id_number (the personal number / persoonsnummer / ID number as printed), " +
+    "id_number (the national ID number: ALWAYS the birth date plus 2 digits, so 8 digits yy.mm.dd.nn or 10 digits yyyy.mm.dd.nn. Never the document / card / licence number, a BSN or persoonsnummer, or a plain date. If no number fits, return an empty string), " +
     "document_type (e.g. ID card, passport, driver's license). " +
     "Use empty strings only if there is really no ID document or it is unreadable. Never guess.";
   // Fast model first; if it returns no name, try the stronger model once.
@@ -515,7 +585,7 @@ async function readIdDoc(env, b64, images){
     const m = text.match(/\{[\s\S]*\}/);
     let p = {};
     try { p = JSON.parse(m ? m[0] : "{}"); } catch(e){ p = {}; }
-    last = { name: s(p.id_name), number: s(p.id_number), type: s(p.document_type) };
+    last = { name: s(p.id_name), number: idNrOf(p.id_number), type: s(p.document_type) };
     if (last.name) break;
   }
   return { id: last, model: used };
@@ -641,8 +711,54 @@ async function icConversation(env, id){
   return { id: String(c.id), state: c.state, parts: [first].concat(parts).slice(-10) };
 }
 
+// ---------- Deurwaarder list (Suave admin → Loan tape → Deurwaarder) ----------
+// The whole list is read with a few quick calls and kept as one saved copy, so the page opens at once.
+// Refreshed by the cron every hour, and by the page when the copy is older than 10 minutes.
+const DEUR_SCHEMA = "CREATE TABLE IF NOT EXISTS deur_list (id INTEGER PRIMARY KEY CHECK (id = 1), at TEXT NOT NULL DEFAULT '', err TEXT NOT NULL DEFAULT '', busy INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL DEFAULT '[]')";
+async function deurRow(env){ return env.DB.prepare("SELECT at, err, busy, data FROM deur_list WHERE id = 1").first(); }
+async function deurGet(env){ const r = await deurRow(env); return { at: r ? r.at : "", err: r ? r.err : "", rows: r ? JSON.parse(r.data || "[]") : [] }; }
+function deurClean(x, inAW, inCW, payRows, prev){
+  const r2 = v => Math.round(anum(v) * 100) / 100, s = (v, n) => String(v == null ? "" : v).trim().slice(0, n);
+  const deur = s(x.deurwaarder, 40);
+  // Island: the admin filter puts Mycomputer cases in every island; those follow the deurwaarder (ROOS = Aruba, the others = Curaçao).
+  const cty = inAW !== inCW ? (inAW ? "AW" : "CW") : (!deur || /^roos$/i.test(deur) ? "AW" : "CW");
+  let pays = (payRows || x.user_deurwaarder_payments || []).filter(q => anum(q.amount) > 0).map(q => [s(q.created_at, 10), r2(q.amount)]).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  if (!pays.length && prev && prev.pays && Math.abs(prev.paid - r2(x.user_paid)) < 0.01) pays = prev.pays;
+  return { id: x.id, src: x.created_at ? "M" : "S", uid: s(x.user_id, 20), name: s(x.user_name, 120), email: s(x.email, 200).toLowerCase(), phone: s(x.phone, 30), cty, dos: s(x.id_number, 60), deur, at: s(x.deurwaarder_at, 10),
+    bal: r2(x.deurwaarder_balance), obal: r2(x.origin_deurwaarder_balance), int: r2(x.interest_balance), pr: r2(x.principal_balance), paid: r2(x.user_paid), pays,
+    sid: /^cus_[A-Za-z0-9]{1,60}$/.test(s(x.stripe_id, 70)) ? s(x.stripe_id, 70) : "" };
+}
+async function deurRefresh(env, maxAgeMs){
+  const r = await deurRow(env), t = Date.now();
+  if (r && r.at && t - new Date(r.at).getTime() < maxAgeMs) return;
+  if (r && r.busy && t - r.busy < 90000) return;                       // another refresh is running
+  const a = await autoRow(env), tok = a && a.token ? await openTok(env, a.token) : "";
+  if (!tok) return;
+  await env.DB.prepare("INSERT INTO deur_list (id, busy) VALUES (1, ?1) ON CONFLICT(id) DO UPDATE SET busy = excluded.busy").bind(t).run();
+  try {
+    const get = async country => { const j = await suaveCall(tok, "/deurwaarder/list-get-all", { search: "", type: "suave", orderBy: "", order: "", empty_payment: false, country, filter_deurwaarder: "all", no_dossier_number: false, no_deurwaarder: false }); if (!Array.isArray(j.data)) throw new Error("Suave returned no deurwaarder list"); return j.data; };
+    const [all, aw, cw] = await Promise.all([get("all"), get(1), get(2)]);
+    if (!all.length) throw new Error("Suave returned an empty deurwaarder list");
+    // The export has no payment dates for Suave cases (only Mycomputer). The normal list has them: sorted by amount paid, so only the pages with payers are read.
+    const pay = {}; let pg = 0, last = 200, stop = false;
+    const lane = async () => { while (!stop && pg < last){
+      const j = await suaveCall(tok, "/deurwaarder/list", { page: ++pg, search: "", type: "suave", orderBy: "user_paid", order: "desc", empty_payment: false, country: "all", filter_deurwaarder: "all", no_dossier_number: false, no_deurwaarder: false });
+      if (j.pagination && j.pagination.last_page) last = Math.min(last, j.pagination.last_page);
+      const D = j.data || []; if (!D.length) stop = true;
+      D.forEach(x => { if (anum(x.user_paid) > 0) pay[x.id] = x.user_deurwaarder_payments || []; else stop = true; });
+    } };
+    await Promise.all([lane(), lane(), lane(), lane()]);
+    const prev = {}; if (r) JSON.parse(r.data || "[]").forEach(x => prev[x.id] = x);
+    const A = new Set(aw.map(x => x.id)), C = new Set(cw.map(x => x.id));
+    await env.DB.prepare("UPDATE deur_list SET at = ?1, err = '', busy = 0, data = ?2 WHERE id = 1").bind(new Date().toISOString(), JSON.stringify(all.map(x => deurClean(x, A.has(x.id), C.has(x.id), pay[x.id], prev[x.id])))).run();
+  } catch(e){
+    const msg = e.message === "LOGIN" ? "Suave login expired – click ↻ → Reconnect auto-read." : String(e && e.message || e).slice(0, 200);
+    await env.DB.prepare("UPDATE deur_list SET err = ?1, busy = 0 WHERE id = 1").bind(msg).run();   // the last good list is kept
+  }
+}
+
 export default {
-  async scheduled(event, env, ctx){ ctx.waitUntil(autoTick(env, false, 240000)); },
+  async scheduled(event, env, ctx){ ctx.waitUntil(autoTick(env, false)); ctx.waitUntil(ensureSchema(env).then(() => deurRefresh(env, 3500000)).catch(e => console.error(e))); },
   async fetch(request, env, ctx){
     const origin = request.headers.get("Origin") || "";
     const h = cors(origin, env);
@@ -669,13 +785,16 @@ export default {
         return json({ rows: await list(env) }, 200, h);
       }
       if (request.method === "GET" && url.pathname === "/agency"){
-        return json({ ...(await agencyGet(env)), auto: autoStatus(await autoRow(env)) }, 200, h);
+        return json({ ...(await agencyGet(env)), auto: (await autoStat(env)) }, 200, h);
       }
       if (request.method === "GET" && url.pathname === "/agency/auto"){
-        return json({ auto: autoStatus(await autoRow(env)) }, 200, h);
+        return json({ auto: (await autoStat(env)) }, 200, h);
       }
       if (request.method === "GET" && url.pathname === "/idcheck"){
         return json(await idcheckGet(env), 200, h);
+      }
+      if (request.method === "GET" && url.pathname === "/deur"){
+        return json(await deurGet(env), 200, h);
       }
       if (request.method !== "POST") return json({ error: "Not found" }, 404, h);
       const maxLen = url.pathname === "/id/read" ? 30000000 : url.pathname === "/agency/save" ? 3000000 : 500000;
@@ -704,18 +823,27 @@ export default {
         try { await suaveCall(tok, "/past-due-by-country", {}); } catch(e){ return json({ error: e.message === "LOGIN" ? "Suave did not accept this login – log in to admin again and retry." : "Suave could not be reached from Cloudflare: " + e.message }, 400, h); }
         await autoSet(env, { token: await sealTok(env, tok), token_at: now, last_err: "", job: "", lock_at: 0 });
         ctx.waitUntil(autoTick(env, true, 20000));   // first read starts now; the cron finishes it
-        return json({ ok: true, auto: autoStatus(await autoRow(env)) }, 200, h);
+        return json({ ok: true, auto: (await autoStat(env)) }, 200, h);
+      }
+      if (url.pathname === "/deur/refresh"){
+        await deurRefresh(env, 60000);
+        return json(await deurGet(env), 200, h);
       }
       if (url.pathname === "/agency/auto/run"){
         const r = await autoRow(env);
         if (!r || !r.token) return json({ error: "Auto-read is not connected." }, 400, h);
         ctx.waitUntil(autoTick(env, true, 20000));
-        return json({ ok: true, auto: autoStatus(r) }, 200, h);
+        return json({ ok: true, auto: await autoStat(env) }, 200, h);
+      }
+      if (url.pathname === "/agency/auto/work"){
+        // The open page helps the read along: each call reads customers for about 20 seconds. Never starts a new read.
+        if (parseJob(await autoRow(env))) await autoTick(env, false, 20000);
+        return json({ ok: true, auto: await autoStat(env) }, 200, h);
       }
       if (url.pathname === "/agency/auto/disconnect"){
         await autoSet(env, { token: "", job: "", lock_at: 0, last_err: "" });
-        await env.DB.prepare("DELETE FROM agency_work").run();
-        return json({ ok: true, auto: autoStatus(await autoRow(env)) }, 200, h);
+        await env.DB.prepare("DELETE FROM agency_work").run(); await env.DB.prepare("DELETE FROM agency_todo").run();
+        return json({ ok: true, auto: (await autoStat(env)) }, 200, h);
       }
       if (url.pathname === "/agency/notes"){
         // Messages sent via Intercom: one admin note per customer (max 15 per call; the page sends the rest after that).
