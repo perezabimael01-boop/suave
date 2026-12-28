@@ -67,6 +67,8 @@ async function suaveCall(tok, path, body){
   if (!r.ok) throw new Error("Suave error " + r.status);
   return r.json();
 }
+// Stripe customer ID (cus_…), for the link to the customer in Stripe.
+const sidOf = o => { if (!o) return ""; const c = [o.stripe_id, o.stripe_customer_id, o.customer_stripe_id, o.payslip && o.payslip.stripe_id, o.method_default && o.method_default.customer]; return c.find(x => /^cus_[A-Za-z0-9]+$/.test(String(x || ""))) || ""; };
 // The slow call: one user's account + payments, reduced to a small record that does not depend on today's date.
 async function autoDetail(tok, id){
   let j = null, err = null;
@@ -81,6 +83,8 @@ async function autoDetail(tok, id){
   D.phoneStr = dd.phone_number ? String(dd.phone_code || "") + String(dd.phone_number) : "";
   D.smallClaim = dd.has_small_claim ? 1 : 0;
   D.since = String(dd.created_at || "").slice(0, 10);
+  D.sid = sidOf(dd);
+  if (!D.sid) try { D.sid = sidOf((await suaveCall(tok, "/manage-user/" + id, {})).data); } catch(e){ if (e.message === "LOGIN") throw e; }
   const cd = dd.method_default && dd.method_default.card;
   D.noCard = cd ? 0 : 1; D.cardYm = cd && cd.exp_year ? +cd.exp_year * 100 + +cd.exp_month : 0;
   const appr = slips.filter(x => x && /approv/i.test(x.status_name || "")).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
@@ -121,6 +125,7 @@ function autoUser(base, D, lt){
   P.forEach(([d, a]) => { if (d === last) lastAmt += a; });
   const nw = new Date(), ymNow = nw.getUTCFullYear() * 100 + nw.getUTCMonth() + 1, r2 = v => Math.round(v * 100) / 100;
   if (D && D.phoneStr) u.phone = D.phoneStr;
+  u.sid = D && D.sid || "";
   Object.assign(u, { op: r2(lt.op), rem: r2(lt.op + lt.ib), paid: D ? D.paid : 0, tot: D ? D.tot : 0, last, lastAmt: r2(lastAmt), a30: r2(a30), a90: r2(a90), detailFailed: D ? 0 : 1,
     sig: D ? { done: D.done, ontime: D.paidN ? Math.round(100 * D.onTime / D.paidN) / 100 : null, emp: D.emp, phone: D.phoneStr ? 1 : 0, since: D.since, cardExp: D.cardYm && D.cardYm < ymNow ? 1 : 0, noCard: D.noCard, decl: D.decl, sal: D.sal || null, slip: D.slip || "", inst: Math.round(D.inst || 0), fails90: D.fails.filter(x => x >= d90).length, late30: D.late30, left: D.left, firstMissed: D.firstDue.some(x => x < today) ? 1 : 0, m6: m6.size, smallClaim: D.smallClaim || 0 }
            : { done: 0, ontime: null, emp: 0, phone: u.phone ? 1 : 0, since: "", cardExp: 0, noCard: 0, decl: "", sal: null, slip: "", inst: 0, fails90: 0, late30: 0, left: 0, firstMissed: 0, m6: 0, smallClaim: 0 } });
@@ -155,8 +160,9 @@ async function autoStep(env, tok, job, budget){
   async function worker(){
     while (p < todo.length && Date.now() - t0 < budget){
       const u = todo[p++], c = cached[u.id];
-      const fresh = job.phase === "read" && c && Math.abs(anum(c.pd) - u.pd) < 0.01 && Date.now() - c.at < WEEK;
-      const [D, lt] = await Promise.all([fresh ? Promise.resolve(JSON.parse(c.data)) : autoDetail(tok, u.id), autoTape(tok, u.email)]);
+      const old = c ? JSON.parse(c.data) : null;
+      const fresh = job.phase === "read" && old && old.sid !== undefined && Math.abs(anum(c.pd) - u.pd) < 0.01 && Date.now() - c.at < WEEK;
+      const [D, lt] = await Promise.all([fresh ? Promise.resolve(old) : autoDetail(tok, u.id), autoTape(tok, u.email)]);
       if (fresh) job.reused++; else if (D) newCache.push([u.id, u.pd, Date.now(), JSON.stringify(D)]);
       if (!D && job.phase === "read") failed.push(u);
       out.push([u.id, job.list.findIndex(x => x.id === u.id), JSON.stringify(autoUser(u, D, lt))]);
@@ -360,7 +366,7 @@ function cleanAgencyUser(u){
   return {
     id: String(u.id == null ? "" : u.id).slice(0, 30), name: String(u.name || "").slice(0, 120), email: String(u.email || "").trim().toLowerCase().slice(0, 200), phone: String(u.phone || "").slice(0, 30), cty: String(u.cty || "").slice(0, 4),
     dpd: n(u.dpd), pd: n(u.pd), op: n(u.op), rem: n(u.rem), paid: n(u.paid), tot: n(u.tot), last: String(u.last || "").slice(0, 10), lastAmt: u.lastAmt == null || u.lastAmt === "" ? null : n(u.lastAmt),
-    a30: n(u.a30), a90: n(u.a90), notes: n(u.notes), stripe: u.stripe ? 1 : 0, blocked: u.blocked ? 1 : 0, detailFailed: u.detailFailed ? 1 : 0,
+    a30: n(u.a30), a90: n(u.a90), notes: n(u.notes), stripe: u.stripe ? 1 : 0, sid: /^cus_[A-Za-z0-9]{1,60}$/.test(String(u.sid || "")) ? String(u.sid) : "", blocked: u.blocked ? 1 : 0, detailFailed: u.detailFailed ? 1 : 0,
     sig: cleanSig(u.sig)
   };
 }
