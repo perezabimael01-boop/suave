@@ -764,6 +764,8 @@ function agencyCheck(){
       const CK = "suave.agencyCheck.cache.v1"; let cache = {};
       try { cache = JSON.parse(localStorage.getItem(CK) || "{}") || {}; } catch(e){ cache = {}; }
       const t0 = Date.now(), WEEK = 7 * 864e5;
+      // Stripe customer ID (cus_…), for the link to the customer in Stripe
+      const sidOf = o => { if (!o) return ""; const c = [o.stripe_id, o.stripe_customer_id, o.customer_stripe_id, o.payslip && o.payslip.stripe_id, o.method_default && o.method_default.customer]; return c.find(x => /^cus_[A-Za-z0-9]+$/.test(String(x || ""))) || ""; };
       // Read one user's account + payment details (the slow call) into a compact, date-independent record
       async function readDetail(id){
         let j = null;
@@ -778,6 +780,8 @@ function agencyCheck(){
         D.phoneStr = dd.phone_number ? String(dd.phone_code || "") + String(dd.phone_number) : "";
         D.smallClaim = dd.has_small_claim ? 1 : 0;
         D.since = String(dd.created_at || "").slice(0, 10);
+        D.sid = sidOf(dd);
+        if (!D.sid) try { const r = await fetch("/api/v1/admin/manage-user/" + id, { method: "POST", headers: H(), body: "{}" }); if (r.ok) D.sid = sidOf((await r.json()).data); } catch(e){}
         const cd = dd.method_default && dd.method_default.card;
         D.noCard = cd ? 0 : 1; D.cardYm = cd && cd.exp_year ? +cd.exp_year * 100 + +cd.exp_month : 0;
         const appr = slips.filter(x => x && /approv/i.test(x.status_name || "")).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
@@ -818,7 +822,7 @@ function agencyCheck(){
       async function worker(){
         while (i < queue.length){
           const u = queue[i++]; delete u.detailFailed;
-          const c = cache[u.id], fresh = c && c.D && Math.abs(num(c.pd) - u.pd) < 0.01 && (Date.now() - (c.at || 0)) < WEEK && queue === list;
+          const c = cache[u.id], fresh = c && c.D && c.D.sid !== undefined && Math.abs(num(c.pd) - u.pd) < 0.01 && (Date.now() - (c.at || 0)) < WEEK && queue === list;
           let D = null;
           const [dRes, lt] = await Promise.all([fresh ? Promise.resolve(c.D) : readDetail(u.id).catch(() => null), readTape(u.email)]);
           if (dRes){ D = dRes; if (fresh) reused++; else cache[u.id] = { pd: u.pd, at: Date.now(), D }; }
@@ -829,6 +833,7 @@ function agencyCheck(){
           P.forEach(([d, a]) => { if (d > last) last = d; if (d >= d30) a30 += a; if (d >= d90) a90 += a; if (d >= d180) m6.add(d.slice(0, 7)); });
           P.forEach(([d, a]) => { if (d === last) lastAmt += a; });
           const nw = new Date(), ymNow = nw.getFullYear() * 100 + nw.getMonth() + 1;
+          u.sid = D && D.sid || "";
           if (D && D.phoneStr) u.phone = D.phoneStr; else if (!u.phone) u.phone = "";
           const op = lt.op, rem = lt.op + lt.ib;   // principal balance + interest balance from the loan tape (Suave admin → Loan tape)
           u.lt = { n: lt.n, open: lt.open, done: lt.done, paid: lt.paid, months: lt.months, ia: Math.round(lt.ia), ib: Math.round(lt.ib * 100) / 100, first: lt.first, src: lt.got ? "tape" : "missing" };
@@ -1221,7 +1226,11 @@ function lastCell(u){
  const amt=u.lastAmt>0?`<div class="sub2" title="${esc(u.lastShow)}">${fl(u.lastAmt)}${u.pctLast>=0?` · ${Math.round(u.pctLast*100)}% of past due`:''}${u.token?' · <span class="no">token</span>':''}</div>`:'';
  return `<b>${u.ds===0?'Today':u.ds+' days ago'}</b>${amt}`;
 }
-function nameCell(u){ const c=card(u); return `<b>${esc(u.name)}</b> ${histTag(u)}${icChips(u)}<div class="sub2">ID ${esc(u.id)} · ${esc(u.cty)}${u.phone?' · '+esc(u.phone):''}${c.k&&c.k!=='ok'?` · <span class="no">💳 ${esc(c.l)}</span>`:''}</div>`; }
+// Link to the customer in Stripe. No Stripe ID saved yet (list read before this was added)? Then the user page in Suave admin, which has the Stripe link.
+function stripeLink(u,cls){ const ok=/^cus_[A-Za-z0-9]+$/.test(u.sid||''), c=cls?` class="${cls}"`:'';
+ if(ok) return `<a${c} href="https://dashboard.stripe.com/customers/${u.sid}" target="_blank" rel="noopener" title="Open this customer in Stripe">Open in Stripe</a>`;
+ return u.id?`<a${c} href="https://admin.paywithsuave.com/admin/users/${encodeURIComponent(u.id)}" target="_blank" rel="noopener" title="No Stripe ID saved for this customer yet – the user page in Suave admin has the Stripe link">Stripe via admin</a>`:''; }
+function nameCell(u){ const c=card(u); return `<b>${esc(u.name)}</b> ${histTag(u)}${icChips(u)}<div class="sub2">ID ${esc(u.id)} · ${esc(u.cty)}${u.phone?' · '+esc(u.phone):''}${c.k&&c.k!=='ok'?` · <span class="no">💳 ${esc(c.l)}</span>`:''} · ${stripeLink(u)}</div>`; }
 function moneyCell(u){ if(u.ltMissing) return `<b>${fl(u.tb)}</b><div class="sub2 no">not in loan tape – past due only</div>`; return `<b title="Principal + interest balance">${fl(u.tb)}</b><div class="sub2" title="Principal balance · interest balance · past due">${flk(u.op)} princ. · ${u.interest!=null?flk(u.interest):'<span class="no">?</span>'} int.</div><div class="sub2">${fl(u.pd)} past due</div>`; }
 function sigHtml(u){ return u.sigs&&u.sigs.length?`<div class="sigs"><span class="sigl">What helps decide:</span>${u.sigs.map(x=>`<span class="chip ${x[0]==='+'?'ok':'bad'}" title="${x[0]==='+'?'Makes handling it internally more likely to work':'Makes handling it internally less likely to work'}">${x[0]==='+'?'▲ ':'▼ '}${esc(x[1])}</span>`).join('')}</div>`:''; }
 function actCell(u){ return `<span class="pill ${u.act===ACT.hold?'hold':u.grp}">${esc(u.act)}</span><div class="actm">${confChip(u)}<span class="sub2">${fl(Math.max(u.evI,u.evA))} expected</span></div>`; }
@@ -1364,7 +1373,7 @@ function outcomeStats(oldU,oldAt,newU,newAt){
 }
 const BUCKETS=[['1–15',1,15,'c1'],['16–30',16,30,'c2'],['31–60',31,60,'c3'],['61–90',61,90,'c4'],['91+',91,1e9,'c5']];
 let PENDING_STATS=null;
-function savePayload(L){ return L.map(u=>({id:u.id,name:u.name,cty:u.cty,email:u.email||'',phone:u.phone||'',dpd:u.dpd,pd:u.pd,op:u.op,rem:u.rem,paid:u.paid,tot:u.tot,last:u.last,lastAmt:u.lastAmt,a30:u.a30,a90:u.a90,notes:u.notes,stripe:u.stripe,blocked:u.blocked,sig:u.sig||null})); }
+function savePayload(L){ return L.map(u=>({id:u.id,name:u.name,cty:u.cty,email:u.email||'',phone:u.phone||'',dpd:u.dpd,pd:u.pd,op:u.op,rem:u.rem,paid:u.paid,tot:u.tot,last:u.last,lastAmt:u.lastAmt,a30:u.a30,a90:u.a90,notes:u.notes,stripe:u.stripe,sid:u.sid||'',blocked:u.blocked,sig:u.sig||null})); }
 async function save(){
  status('Saving…');
  try{
@@ -1392,7 +1401,7 @@ $('paste').addEventListener('click',async()=>{
   const j=JSON.parse(await navigator.clipboard.readText());
   if(j.kind!=='suave-agency-check'||!Array.isArray(j.users))throw new Error('x');
   const OLD=USERS, OLDAT=META&&META.at;
-  USERS=j.users.map(u=>({id:u.id,name:u.name,email:u.email||'',phone:u.phone||'',cty:u.cty,dpd:+u.dpd||0,pd:num(u.pd),op:num(u.op),rem:num(u.rem),paid:+u.paid||0,tot:+u.tot||0,last:u.last||'',lastAmt:(u.lastAmt==null?null:num(u.lastAmt)),a30:num(u.a30),a90:num(u.a90),notes:+u.notes||0,stripe:+u.stripe||0,blocked:+u.blocked||0,sig:u.sig||null}));
+  USERS=j.users.map(u=>({id:u.id,name:u.name,email:u.email||'',phone:u.phone||'',cty:u.cty,dpd:+u.dpd||0,pd:num(u.pd),op:num(u.op),rem:num(u.rem),paid:+u.paid||0,tot:+u.tot||0,last:u.last||'',lastAmt:(u.lastAmt==null?null:num(u.lastAmt)),a30:num(u.a30),a90:num(u.a90),notes:+u.notes||0,stripe:+u.stripe||0,sid:String(u.sid||''),blocked:+u.blocked||0,sig:u.sig||null}));
   PENDING_STATS=outcomeStats(OLD,OLDAT,USERS,j.at);
   META={at:j.at,source:'read from Suave with Agency Check',n:USERS.length};render();showUpdated();openTab('overview');await save();
  }catch(e){status('No list found on the clipboard. In Suave, click Agency Check → Read list → Copy for analysis, then try again. (Chrome may ask to allow pasting – choose Allow.)',true)}
@@ -1580,7 +1589,7 @@ function advFiltered(){
 var ADV_OPEN={}, ADV_ROW=null;
 function offerShort(P){ return P.dec==='settle'||P.settle?`Settle ${fl(P.settle)}`+(P.plan.months?` or plan`:''):(P.plan.months?`${fl(P.plan.first)} now + ${P.plan.months} mo.`:'Full past due'); }
 function rowHtml(u){ const P=policy(u), open=ADV_ROW===String(u.id);
- return `<tr class="arow${open?' open':''}" data-row="${esc(u.id)}"><td><b>${esc(u.name||('User '+u.id))}</b>${(()=>{ const c=card(u); return c.k&&c.k!=='ok'?`<div class="sub2 no">💳 ${esc(c.l)}</div>`:''; })()}${(u.email||u.phone)?`<div class="sub2">${esc([u.email,u.phone].filter(Boolean).join(' · '))}</div>`:''}</td><td>${esc(u.cty||'')}</td><td class="num">${u.dpd} days</td><td class="num">${fl(u.op)}</td><td class="num">${u.interest!=null?fl(u.interest):'–'}</td><td class="num">${fl(u.pd)}</td><td>${u.ds===99999?'never':u.ds+' days ago'}</td><td>${histTag(u)}</td><td class="num" title="${esc((u.scoreParts||[]).map(x=>x[0]+': '+x[1]).join(' · '))}"><b>${u.score}</b></td><td>${P.dec==='agency'?'Hand over':esc(offerShort(P))}</td><td>${P.deadline?dstr(P.deadline):'<b>Now</b>'}</td><td class="chev"><button type="button" class="chev-b" data-rowt="${esc(u.id)}" title="${open?'Hide':'Show'} advice" aria-label="${open?'Hide':'Show'} advice">${open?'⌃':'⌄'}</button></td></tr>`
+ return `<tr class="arow${open?' open':''}" data-row="${esc(u.id)}"><td><b>${esc(u.name||('User '+u.id))}</b>${(()=>{ const c=card(u); return c.k&&c.k!=='ok'?`<div class="sub2 no">💳 ${esc(c.l)}</div>`:''; })()}${(u.email||u.phone)?`<div class="sub2">${esc([u.email,u.phone].filter(Boolean).join(' · '))}</div>`:''}<div class="sub2">${stripeLink(u)}</div></td><td>${esc(u.cty||'')}</td><td class="num">${u.dpd} days</td><td class="num">${fl(u.op)}</td><td class="num">${u.interest!=null?fl(u.interest):'–'}</td><td class="num">${fl(u.pd)}</td><td>${u.ds===99999?'never':u.ds+' days ago'}</td><td>${histTag(u)}</td><td class="num" title="${esc((u.scoreParts||[]).map(x=>x[0]+': '+x[1]).join(' · '))}"><b>${u.score}</b></td><td>${P.dec==='agency'?'Hand over':esc(offerShort(P))}</td><td>${P.deadline?dstr(P.deadline):'<b>Now</b>'}</td><td class="chev"><button type="button" class="chev-b" data-rowt="${esc(u.id)}" title="${open?'Hide':'Show'} advice" aria-label="${open?'Hide':'Show'} advice">${open?'⌃':'⌄'}</button></td></tr>`
   +(open?`<tr class="adet"><td colspan="12">${caseBody(u)}</td></tr>`:''); }
 function drawCases(){
  $('aiExport').hidden=!advCases().length;
@@ -2200,7 +2209,7 @@ function drawCallMode(k){
  const {P,floor,open,target}=negLadder(u), d=digits(u.phone), toAg=k.send-u.dpd;
  $('cmCard').innerHTML=last+`<div class="cm">
   <div class="cm-top"><div><div class="cm-name">${esc(u.name)} ${histTag(u)}</div><div class="sub2">ID ${esc(u.id)} · ${esc(u.cty)} · ${esc(u.email||'')}${card(u).k&&card(u).k!=='ok'?' · 💳 '+esc(card(u).l):''}</div>${icChips(u)}</div><span class="decision d-${P.dec}">${esc(DEC_NAME[P.dec])}</span></div>
-  <div class="cm-act">${d?`<a class="btn btn-primary cm-big" href="tel:+${d}" data-called="${esc(u.id)}">📞 Call now · +${d}</a><a class="btn btn-secondary" id="cmWa" data-id="${esc(u.id)}" href="${esc(waLink(u,cmSay(u)))}" target="_blank" rel="noopener">WhatsApp with message</a>`:'<span class="no">No phone number – use e-mail or Intercom</span>'}<button type="button" class="btn btn-secondary" id="cmCopy">Copy message</button><button type="button" class="btn btn-secondary" data-prep="${esc(u.id)}">Negotiation sheet</button></div>
+  <div class="cm-act">${d?`<a class="btn btn-primary cm-big" href="tel:+${d}" data-called="${esc(u.id)}">📞 Call now · +${d}</a><a class="btn btn-secondary" id="cmWa" data-id="${esc(u.id)}" href="${esc(waLink(u,cmSay(u)))}" target="_blank" rel="noopener">WhatsApp with message</a>`:'<span class="no">No phone number – use e-mail or Intercom</span>'}${stripeLink(u,'btn btn-secondary')}<button type="button" class="btn btn-secondary" id="cmCopy">Copy message</button><button type="button" class="btn btn-secondary" data-prep="${esc(u.id)}">Negotiation sheet</button></div>
   <div class="zone"><div class="zh"><span>1</span>Know</div>
   <div class="tgrid">${tStat(u.dpd+' days','late'+(toAg>0?` · agency at day ${k.send}`:''))}${tStat(fl(u.pd),'past due')}${tStat(fl(u.tb),'balance')}${tStat(Math.round(u.cure*100)+'%','chance they pay')}${tStat(u.ds===99999?'never':u.ds+' d',u.ds===99999?'paid':'since last payment')}</div>
   ${icBox(u)}
