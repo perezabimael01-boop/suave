@@ -66,6 +66,35 @@ async function autoStat(env){
   if (r && r.job){ const c = await env.DB.prepare("SELECT COUNT(*) AS c FROM agency_todo WHERE done = 1").first(); r.done_n = c ? c.c : 0; }
   return autoStatus(r);
 }
+// ---------- Procesdossier (procesdossier.html): contracts, invoices of sale and statement of ONE customer, read with the login of the auto-read. Read only; nothing is stored. ----------
+//   GET /dossier/info?uid=1            name, birth date, address and the contracts (id + status)
+//   GET /dossier/zip?uid=1&ids=5,6,7   ZIP with contracts and invoices of sale (max 5 at a time)
+//   GET /dossier/statement?uid=1       customer statement (PDF)
+async function dossier(env, url, h, json){
+  const uid = url.searchParams.get("uid") || "", part = url.pathname.slice(9);
+  if (!/^\d{1,9}$/.test(uid)) return json({ error: "Unknown customer." }, 400, h);
+  await ensureAuto(env); const a = await autoRow(env), tok = a && a.token ? await openTok(env, a.token) : "";
+  if (!tok) return json({ error: "LOGIN" }, 409, h);
+  const H = { "Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer " + tok, "Origin": "https://admin.paywithsuave.com", "Referer": "https://admin.paywithsuave.com/" };
+  const call = async (path, body) => { for (let k = 0; ; k++){ const r = await fetch(SUAVE_API + path, { method: "POST", headers: H, body: JSON.stringify(body || {}), signal: AbortSignal.timeout(45000) }); if (r.status === 401 || r.status === 403) throw new Error("LOGIN"); if (r.status >= 500 && k < 2){ await new Promise(q => setTimeout(q, 1200 * (k + 1))); continue; } if (!r.ok) throw new Error("Suave error " + r.status); return r; } };
+  const file = (r, type) => new Response(r.body, { status: 200, headers: { ...h, "Content-Type": type, "Cache-Control": "no-store" } });
+  try {
+    if (part === "info"){
+      const u = ((await (await call("/manage-user/" + uid)).json()).data || {}).user || {}; let c = {}; try { c = (await (await call("/manage-user/deurwaarder/" + uid + "/client-data")).json()).data.client || {}; } catch(e){ if (e.message === "LOGIN") throw e; }
+      const subs = ((await (await call("/manage-user/" + uid + "/subscriptions-documents")).json()).data || {}).subscriptions || [];
+      return json({ naam: u.name || "", geboren: String(u.birth_day || "").slice(0, 10), geslacht: u.gender == null ? null : u.gender, adres: c.address || "", subs: subs.map(s => ({ id: s.id, status: s.status_name })) }, 200, h);
+    }
+    if (part === "zip"){
+      const ids = (url.searchParams.get("ids") || "").split(",").map(Number).filter(n => Number.isInteger(n) && n > 0); if (!ids.length || ids.length > 5) return json({ error: "1 to 5 contracts at a time." }, 400, h);
+      return file(await call("/manage-user/" + uid + "/download-documents", { payment_history_ids: ids, document_types: ["contracts", "factoring"] }), "application/zip");
+    }
+    if (part === "statement"){
+      const link = new URL((await (await call("/signed-link", { page: "statement-updated", user_id: uid })).json()).data.url); if (link.origin !== "https://admin.paywithsuave.com") throw new Error("Unexpected statement link");
+      const r = await fetch(link, { signal: AbortSignal.timeout(45000) }); if (!r.ok || !/pdf/.test(r.headers.get("content-type") || "")) throw new Error("No statement"); return file(r, "application/pdf");
+    }
+    return json({ error: "Not found" }, 404, h);
+  } catch(e){ return json({ error: e.message }, e.message === "LOGIN" ? 409 : 502, h); }
+}
 const anum = s => +String(s == null ? 0 : s).replace(/,/g, "") || 0;
 async function suaveCall(tok, path, body){
   const r = await fetch(SUAVE_API + path, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json", "Authorization": "Bearer " + tok, "Origin": "https://admin.paywithsuave.com", "Referer": "https://admin.paywithsuave.com/" }, body: JSON.stringify(body || {}), signal: AbortSignal.timeout(45000) });
@@ -793,6 +822,7 @@ export default {
       if (request.method === "GET" && url.pathname === "/idcheck"){
         return json(await idcheckGet(env), 200, h);
       }
+      if (request.method === "GET" && url.pathname.startsWith("/dossier/")) return await dossier(env, url, h, json);
       if (request.method === "GET" && url.pathname === "/deur"){
         return json(await deurGet(env), 200, h);
       }
