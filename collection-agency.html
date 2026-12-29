@@ -368,8 +368,12 @@
   .dw-leg{ display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12.5px; color:var(--ink-soft); margin:0 0 10px; } .dw-leg i{ display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
   .dw-tip{ position:absolute; z-index:5; pointer-events:none; background:#1f2937; color:#fff; border-radius:8px; padding:8px 10px; font-size:12.5px; line-height:1.5; white-space:nowrap; } .dw-tip b{ color:#fff !important; } .dw-tip i{ display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:6px; }
   .dw-cols{ display:flex; gap:8px; align-items:flex-end; overflow-x:auto; padding-bottom:2px; } .dw-col{ flex:1 1 0; min-width:54px; text-align:center; font-size:12px; color:var(--ink-soft); } .dw-col .bar{ height:210px; width:24px; margin:0 auto 6px; display:flex; flex-direction:column; gap:2px; } .dw-col .bar span{ display:block; min-height:1px; } .dw-col .bar span:first-child{ border-radius:4px 4px 0 0; } .dw-col b{ display:block; color:var(--ink); margin-bottom:4px; }
-  .dw{ --s4:#f2a600; } .dw-plot svg text.b{ paint-order:stroke; stroke:#fff; stroke-width:4px; } .dw .tile2 .v{ font-size:18px; white-space:nowrap; } .dw-chips{ display:grid; gap:6px; margin:0 0 12px; } .dw-chips > div{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; } .dw-chips span{ min-width:92px; font-size:12.5px; color:var(--ink-soft); }
-  .dw-chips button{ font:inherit; font-size:13px; padding:5px 12px; border:1px solid var(--line); border-radius:999px; background:#fff; color:var(--ink); cursor:pointer; } .dw-chips button[aria-pressed=true]{ background:#257de0; border-color:#257de0; color:#fff; font-weight:600; }
+  .dw{ --s4:#f2a600; } .dw-plot svg text.b{ paint-order:stroke; stroke:#fff; stroke-width:4px; } .dw .tile2 .v{ font-size:18px; white-space:nowrap; } .dw-filter{ background:#F7F9FC; border:1px solid #E8EDF5; border-radius:14px; padding:16px 18px; margin:0 0 18px; display:grid; gap:10px; } .dw-chips{ display:grid; gap:10px; }
+  .dw-row{ display:grid; grid-template-columns:104px 1fr; gap:10px; align-items:center; } .dw-row > span{ font-size:13px; font-weight:600; color:var(--ink-soft); } .dw-row > div{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-width:0; }
+  .dw .dw-row select, .dw .dw-row input[type=date]{ height:32px; min-height:0; line-height:1; padding:0 12px; font:inherit; font-size:13px; color:var(--ink); background-color:#fff; border:1px solid var(--line); border-radius:999px; width:auto; min-width:0; margin:0; } .dw-row select{ min-width:160px; } #dwDates{ display:inline-flex; gap:8px; align-items:center; font-size:13px; color:var(--ink-soft); } #dwDates[hidden]{ display:none; }
+  #dwReset{ margin-left:auto; border:0; background:none; font:inherit; font-size:13px; font-weight:600; color:#257de0; cursor:pointer; padding:6px 4px; } #dwReset[hidden]{ display:none; } #dwReset:hover{ text-decoration:underline; }
+  @media (max-width:640px){ .dw-row{ grid-template-columns:1fr; gap:6px; } }
+  .dw-chips button{ font:inherit; font-size:13px; height:32px; padding:0 14px; border:1px solid var(--line); border-radius:999px; background:#fff; color:var(--ink); cursor:pointer; } .dw-chips button:hover{ border-color:#257de0; } .dw-chips button[aria-pressed=true]{ background:#257de0; border-color:#257de0; color:#fff; font-weight:600; }
   .dw input[type=date]{ padding:8px; border:1px solid var(--line); border-radius:6px; font:inherit; }
   #dwTbl td[data-l="Sent on"], #dwTbl td[data-l="Last payment"]{ white-space:nowrap; }
   .icc{ display:inline-block; font-size:12px; font-weight:600; border-radius:999px; padding:1px 8px; margin:3px 4px 0 0; background:#EEF2F7; color:#334; white-space:nowrap; }
@@ -552,19 +556,18 @@
     <section class="section dw">
       <h2 class="section-title">Sent to the deurwaarder <span class="tag" id="dwTag"></span></h2>
       <p class="hint" id="dwUpd" style="margin:0 0 10px">Loading…</p>
-      <div class="tools">
-        <select id="dwRange" title="Sent in"><option value="all">Sent: all time</option><option value="2024+">Sent: 2024 up to now</option><option value="ytd">Sent: this year</option><option value="ly">Sent: last year</option><option value="90">Sent: last 90 days</option><option value="m">Sent: this month</option><option value="lm">Sent: last month</option><option value="c">Sent: own dates</option></select>
-        <label class="hint">from <input type="date" id="dwFrom"></label><label class="hint">to <input type="date" id="dwTo"></label>
-        <select id="dwSrc" title="Suave or Mycomputer"><option value="">Suave + Mycomputer</option><option value="S">Suave</option><option value="M">Mycomputer</option></select>
-        <button type="button" class="btn btn-secondary" id="dwReset">Clear filters</button>
+      <div class="dw-filter">
+        <div class="dw-row"><span>Period sent</span><div>
+          <select id="dwRange" title="Sent in"><option value="all">All time</option><option value="2024+">2024 up to now</option><option value="ytd">This year</option><option value="ly">Last year</option><option value="90">Last 90 days</option><option value="m">This month</option><option value="lm">Last month</option><option value="c">Choose dates…</option></select>
+          <span id="dwDates" hidden><input type="date" id="dwFrom" aria-label="Sent from"> to <input type="date" id="dwTo" aria-label="Sent up to"></span>
+          <button type="button" id="dwReset" hidden>✕ Clear filters</button></div></div>
+        <div class="dw-chips" data-src="1"></div>
       </div>
-      <div class="dw-chips"></div>
-      <p class="hint" style="margin:0 0 12px">Click one or more buttons to combine them. The island buttons at the top work here too. All totals, graphs and the list follow these filters.</p>
       <div class="tgrid" id="dwTiles"></div>
     </section>
     <section class="section dw">
       <h2 class="section-title">How fast do they start paying? <span class="tag">sent from 2024</span></h2>
-      <div class="dw-chips" data-from="2024"></div>
+      <div class="dw-filter"><div class="dw-chips" data-from="2024"></div></div>
       <p class="lead" id="dwAnswer"></p>
       <div class="tools"><select id="dwMetric" title="What to show"><option value="n">Cases that started paying (%)</option><option value="f">Money received (% of the balance sent)</option></select><select id="dwSplit" title="Combine or compare"><option value="">All combined</option><option value="cty">Compare islands</option><option value="deur">Compare deurwaarders</option><option value="y">Compare years sent</option><option value="q">Compare quarters sent</option><option value="src">Compare Suave / Mycomputer</option></select></div>
       <div id="dwCurve" class="dw-plot"></div>
@@ -2355,22 +2358,23 @@ const DW_CUT={S:'2025-08-25',M:'2025-10-07'}, DW_ISL={AW:'Aruba',CW:'Curaçao',S
 const dwShow=s=>s?new Date(dwD(s)).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):'–';
 const dwPct=(a,b)=>b>0?(100*a/b).toFixed(2)+'%':'–', dwFl=v=>'Fl '+(+v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 // Buttons for deurwaarder, year and quarter. Nothing chosen = all; more than one can be on.
-const DWF={d:new Set(),y:new Set(),q:new Set()}, dwOff=x=>x.deur||'Not filled in', dwY=x=>x.at.slice(0,4), dwQ=x=>x.at?'Q'+(1+Math.floor((+x.at.slice(5,7)-1)/3)):'';
-function dwChips(){ const row=(k,l,v)=>`<div><span>${l}</span>`+[['','All'],...v.map(x=>[x,x])].map(([x,n])=>`<button type="button" data-k="${k}" data-v="${esc(x)}" aria-pressed="${x?DWF[k].has(x):!DWF[k].size}">${esc(n)}</button>`).join('')+'</div>', u=f=>[...new Set(DW.map(f).filter(Boolean))].sort();
- document.querySelectorAll('.dw-chips').forEach(b=>{ b.innerHTML=row('d','Deurwaarder',u(dwOff))+row('y','Sent in year',u(dwY).filter(y=>y>=(b.dataset.from||'')))+row('q','Quarter',['Q1','Q2','Q3','Q4']); }); }
+const DWF={d:new Set(),y:new Set(),q:new Set(),s:new Set()}, dwOff=x=>x.deur||'Not filled in', dwY=x=>x.at.slice(0,4), dwQ=x=>x.at?'Q'+(1+Math.floor((+x.at.slice(5,7)-1)/3)):'';
+function dwChips(){ const row=(k,l,v)=>`<div class="dw-row"><span>${l}</span><div>`+[['','All'],...v.map(x=>Array.isArray(x)?x:[x,x])].map(([x,n])=>`<button type="button" data-k="${k}" data-v="${esc(x)}" aria-pressed="${x?DWF[k].has(x):!DWF[k].size}">${esc(n)}</button>`).join('')+'</div></div>', u=f=>[...new Set(DW.map(f).filter(Boolean))].sort();
+ document.querySelectorAll('.dw-chips').forEach(b=>{ b.innerHTML=row('d','Deurwaarder',u(dwOff))+row('y','Sent in year',u(dwY).filter(y=>y>=(b.dataset.from||'')))+row('q','Quarter',['Q1','Q2','Q3','Q4'])+(b.dataset.src?row('s','Customers of',[['S','Suave'],['M','Mycomputer']]):''); });
+ $('dwDates').hidden=$('dwRange').value!=='c'; $('dwReset').hidden=$('dwRange').value==='all'&&!Object.values(DWF).some(s=>s.size); }
 async function loadDeur(){
  if(DW_BUSY||!conn.key) return; DW_BUSY=true;
  const put=j=>{ if(!Array.isArray(j.rows)) return; DW=j.rows; DW_AT=j.at; DW_ERR=j.err||''; dwEntryDays(); drawDeur(); };
  try{
   if(!DW) put(await api('/deur'));
-  if(!DW_AT||Date.now()-new Date(DW_AT)>6e5){ $('dwUpd').textContent=(DW_AT?'Updated '+ago(DW_AT)+' · ':'')+'getting the newest list from Suave…'; put(await api('/deur/refresh',{})); }
+  if(!DW_AT||Date.now()-new Date(DW_AT)>6e5){ if(!DW||!DW.length) $('dwUpd').textContent='Loading the list…'; put(await api('/deur/refresh',{})); }
  }catch(e){ DW_ERR=e.message==='LOGIN'?'Log in first.':e.message; drawDeur(); }
  finally{ DW_BUSY=false; }
 }
 function dwRange(){ const v=$('dwRange').value, n=new Date(), y=n.getFullYear(), m=n.getMonth(); let a='',b='';
  if(v==='2024+') a='2024-01-01'; else if(v==='ytd') a=y+'-01-01'; else if(v==='ly'){ a=(y-1)+'-01-01'; b=(y-1)+'-12-31'; } else if(v==='90') a=dwIso(new Date(Date.now()-90*DAYMS)); else if(v==='m') a=dwIso(new Date(y,m,1)); else if(v==='lm'){ a=dwIso(new Date(y,m-1,1)); b=dwIso(new Date(y,m,0)); } else if(v==='c') return;
  $('dwFrom').value=a; $('dwTo').value=b; }
-function dwBase(){ const a=$('dwFrom').value,b=$('dwTo').value,s=$('dwSrc').value,I=island(); return (DW||[]).filter(x=>(!I||x.cty===I)&&(!a||(x.at&&x.at>=a))&&(!b||(x.at&&x.at<=b))&&(!DWF.d.size||DWF.d.has(dwOff(x)))&&(!DWF.y.size||DWF.y.has(dwY(x)))&&(!DWF.q.size||DWF.q.has(dwQ(x)))&&(!s||x.src===s)); }
+function dwBase(){ const a=$('dwFrom').value,b=$('dwTo').value,I=island(); return (DW||[]).filter(x=>(!I||x.cty===I)&&(!a||(x.at&&x.at>=a))&&(!b||(x.at&&x.at<=b))&&(!DWF.d.size||DWF.d.has(dwOff(x)))&&(!DWF.y.size||DWF.y.has(dwY(x)))&&(!DWF.q.size||DWF.q.has(dwQ(x)))&&(!DWF.s.size||DWF.s.has(x.src))); }
 const dwSent=x=>x.obal||x.bal+x.paid, dwFirst=x=>x.pays.length?x.pays[0][0]:'', dwLast=x=>x.pays.length?x.pays[x.pays.length-1][0]:'';
 const dwHasDos=x=>/\d{4}/.test(x.dos.replace(/\D/g,''));
 // Is the date of the first payment real, or entered in one go when Suave started keeping payments?
@@ -2422,7 +2426,7 @@ function drawDwList(){ const R=dwRows(); $('dwCount').textContent=R.length+' cas
  $('dwMore').hidden=R.length<=DW_N; $('dwMore').textContent=`Show more (${R.length-DW_N} left)`; }
 function drawDeur(){ if(!$('dwTiles')) return; if($('deurCnt')&&DW) $('deurCnt').textContent=(DW.filter(x=>!island()||x.cty===island())).length;
  if(document.querySelector('[data-panel="deur"]').hidden) return;
- $('dwUpd').innerHTML=(DW_AT?'Updated '+esc(ago(DW_AT))+' from Suave admin → Loan tape → Deurwaarder. Refreshes by itself.':'No list saved yet.')+(DW_ERR?` <span class="no">⚠ ${esc(DW_ERR)}</span>`:''); if(!DW) return; dwChips();
+ $('dwUpd').innerHTML=DW_ERR?`<span class="no">⚠ ${esc(DW_ERR)}</span>`:DW&&DW.length?'':'Loading the list…'; $('dwUpd').hidden=!DW_ERR&&!!(DW&&DW.length); if(!DW) return; dwChips();
  const L=dwBase(),s=f=>L.reduce((a,x)=>a+f(x),0),n=L.length,sent=s(dwSent),paid=s(x=>x.paid),bal=s(x=>x.bal),payers=L.filter(x=>x.paid>0).length,cl=L.filter(x=>x.bal<=0).length,nd=L.filter(x=>!dwHasDos(x)&&x.bal>0).length,late=L.filter(x=>!x.at).length;
  $('dwTag').textContent={'':'All islands',AW:'Aruba',CW:'Curaçao',SX:'St. Maarten'}[island()]||''; const tile=(l,v,t)=>`<div class="tile2"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${t}</div></div>`;
  $('dwTiles').innerHTML=tile('People sent',n,`${n-cl} open · ${cl} fully paid${late?` · ${late} without a date`:''}`)+tile('Balance sent',dwFl(sent),n?`${dwFl(sent/n)} per case`:'')+tile('Balance now',dwFl(bal),`interest ${dwFl(s(x=>x.int))} · principal ${dwFl(s(x=>x.pr))}`)+tile('Paid back',dwFl(paid),`${dwPct(paid,paid+bal)} recovered`)+tile('Have paid something',payers,`${dwPct(payers,n)} of the cases`)+tile('No dossier nr',nd,'open cases – ask the deurwaarder');
@@ -2435,10 +2439,10 @@ function drawDeur(){ if(!$('dwTiles')) return; if($('deurCnt')&&DW) $('deurCnt')
 $('dwRange').addEventListener('change',()=>{ dwRange(); DW_N=50; drawDeur(); });
 ['dwFrom','dwTo'].forEach(i=>$(i).addEventListener('change',()=>{ $('dwRange').value='c'; DW_N=50; drawDeur(); }));
 document.querySelector('[data-panel="deur"]').addEventListener('click',e=>{ const b=e.target.closest('.dw-chips button'); if(!b) return; const s=DWF[b.dataset.k], v=b.dataset.v, box=[...document.querySelectorAll('.dw-chips')].indexOf(b.closest('.dw-chips')); if(!v) s.clear(); else s.has(v)?s.delete(v):s.add(v); DW_N=50; drawDeur(); const f=[...document.querySelectorAll('.dw-chips')[box].querySelectorAll('button')].find(z=>z.dataset.k===b.dataset.k&&z.dataset.v===v); if(f) f.focus({preventScroll:true}); });
-['dwSrc','dwMetric','dwSplit','dwPer'].forEach(i=>$(i).addEventListener('change',()=>{ DW_N=50; drawDeur(); }));
+['dwMetric','dwSplit','dwPer'].forEach(i=>$(i).addEventListener('change',()=>{ DW_N=50; drawDeur(); }));
 ['dwDos','dwSt','dwSort'].forEach(i=>$(i).addEventListener('change',()=>{ DW_N=50; drawDwList(); })); $('dwQ').addEventListener('input',()=>{ DW_N=50; drawDwList(); });
 $('dwMore').onclick=()=>{ DW_N+=100; drawDwList(); };
-$('dwReset').onclick=()=>{ Object.values(DWF).forEach(s=>s.clear()); ['dwSrc','dwQ','dwDos','dwSt','dwFrom','dwTo'].forEach(i=>$(i).value=''); $('dwRange').value='all'; DW_N=50; drawDeur(); };
+$('dwReset').onclick=()=>{ Object.values(DWF).forEach(s=>s.clear()); ['dwQ','dwDos','dwSt','dwFrom','dwTo'].forEach(i=>$(i).value=''); $('dwRange').value='all'; DW_N=50; drawDeur(); };
 $('dwCsv').onclick=()=>csvDownload('deurwaarder-list',['User ID','Name','Island','E-mail','Phone','Dossier nr','Deurwaarder','Suave / Mycomputer','Sent on','Balance sent','Paid','Balance now','Interest balance','Principal balance','First payment (days after sending)','Last payment','Stripe'],dwRows().map(x=>[x.uid,x.name,DW_ISL[x.cty]||x.cty,x.email,x.phone,x.dos,x.deur,x.src==='M'?'Mycomputer':'Suave',x.at,dwSent(x).toFixed(2),x.paid.toFixed(2),x.bal.toFixed(2),x.int.toFixed(2),x.pr.toFixed(2),x.paid>0?(dwKnown(x)?dwAge(x,dwFirst(x)):'not known'):'',dwKnown(x)||dwLast(x)>DW_CUT[x.src]?dwLast(x):'',x.sid?'https://dashboard.stripe.com/customers/'+x.sid:'']));
 let dwRz; window.addEventListener('resize',()=>{ clearTimeout(dwRz); dwRz=setTimeout(()=>drawDeur(),200); });
 // ---------- start ----------
