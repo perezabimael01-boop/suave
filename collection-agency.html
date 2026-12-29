@@ -353,7 +353,9 @@
   .cm-say{ background:#F8F8F8; border-left:3px solid #347AF0; border-radius:6px; padding:8px 12px; font-size:14px; } .cm-say span{ display:block; font-size:11px; font-weight:700; text-transform:uppercase; color:var(--ink-soft); }
   details.more{ margin-top:6px; border:0; padding:0; } details.more summary{ font-size:12.5px; color:#347AF0; } details.more dl{ margin-top:8px; }
   .callnow-row{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:12px; }
-  #callNow{ font-size:16px; min-height:44px; padding:10px 22px; }
+  #callNow{ font-size:16px; min-height:44px; padding:10px 22px; background:#fff; color:#347AF0; }
+  .app-bar{ position:static !important; } /* do not cover headings and filters while scrolling */
+  #dwTbl td.n{ white-space:nowrap !important; } .dw-st{ font-size:12.5px; white-space:nowrap; }
   .callbtn{ display:inline-flex; align-items:center; gap:6px; background:#12805C; color:#fff !important; border-radius:999px; padding:5px 12px; font-weight:600; font-size:13.5px; text-decoration:none; white-space:nowrap; }
   .callbtn:hover{ filter:brightness(1.08); }
   .ic-sub{ font-size:15px; margin:18px 0 8px; display:flex; gap:8px; align-items:center; }
@@ -581,8 +583,8 @@
     </section>
     <section class="section dw">
       <h2 class="section-title">Deurwaarder list <span class="tag" id="dwCount"></span></h2>
-      <div class="tools"><input id="dwQ" type="search" placeholder="Search name, e-mail or dossier nr" style="flex:1;min-width:180px">
-        <select id="dwDos" title="Dossier nr"><option value="">Dossier nr: all</option><option value="y">Has a dossier nr</option><option value="n">No dossier nr</option></select>
+      <div class="tools"><input id="dwQ" type="search" placeholder="Search name, e-mail or dossier nr" style="flex:1;min-width:270px">
+        <select id="dwDos" title="Dossier nr"><option value="">Dossier nr: all</option><option value="y">Has a dossier nr</option><option value="n">No dossier nr</option><option value="x">Dossier nr to check</option></select>
         <select id="dwSt" title="Payment"><option value="">Payment: all</option><option value="none">Nothing paid yet</option><option value="paying">Paid a part</option><option value="quiet">Paid a part, nothing in 90 days</option><option value="closed">Fully paid</option></select>
         <select id="dwSort" title="Order"><option value="at">Newest sent first</option><option value="old">Oldest sent first</option><option value="bal">Highest balance</option><option value="paid">Most paid</option><option value="last">Last payment</option></select>
         <button type="button" class="btn btn-secondary" id="dwCsv">Download list (CSV)</button></div>
@@ -1527,7 +1529,7 @@ function policy(u){
  } else { planTxt=`the full past due of ${fl(pd)} now`; planSay=`the past due amount of ${fl(pd)}`; }
  // Settlement: one payment of the principal plus part of the interest – from the Bevel tot betaling day, only when interest is a large part and it beats the agency.
  const canSettle=k.setl>0&&u.dpd>=k.btb&&interest>0&&interest>=0.3*u.tb&&!paying;
- const settle=canSettle?r10(op+interest*(1-k.setl/100)):0;
+ const settle=canSettle?Math.max(r10(op+interest*(1-k.setl/100)),settleFloor(u)):0; // never below the lowest amount we accept
  const settleOk=canSettle&&settle>Math.max(0,u.evA)&&settle<u.tb;
  const toAgency=Math.max(0,k.send-u.dpd), agencyWorth=u.evA>0;
  let dec, steps=[], ifNo, deadline;
@@ -1580,6 +1582,9 @@ function policy(u){
  return {dec,steps,ifNo,deadline,offer:offerTxt(),offers:offers(),settle:settleOk&&dec!=='agency'?settle:0,plan:{first,months,extra,inst},checks,whyAuto,sayAuto};
 }
 function advDecision(u){ return policy(u).dec; }
+// Claude's text names days late, amount and deadline: use it only while those are still the same.
+function advKey(u){ const P=policy(u); return [u.dpd,Math.round(u.pd),P.dec,dstr(P.deadline)].join('|'); }
+function advOf(u){ const a=ADV[u.id]; return a&&a.key===advKey(u)?a:null; }
 // Facts sent to Claude for one case: numbers only, no name, ID, e-mail or phone.
 function caseFacts(u){ const P=policy(u); return {
  decision:DEC_NAME[P.dec], offer:P.offer, deadline:P.deadline?dstr(P.deadline):'none – hand over now', payment_history:u.histTxt+' ('+u.hist+'/100)', if_no_payment_by_deadline:P.ifNo,
@@ -1595,10 +1600,10 @@ function parseAdv(text,n){ const out={}; String(text||'').split(/\n+/).forEach(l
 async function adviseBatch(batch){
  const cases=batch.map((u,i)=>Object.assign({case:'C'+(i+1)},caseFacts(u)));
  let got={}; try{ const j=await api('/agency/ai',{summary:{question:ADV_Q,cases}}); got=parseAdv(j.text,batch.length); }catch(e){ if(e.message==='LOGIN') throw e; }
- batch.forEach((u,i)=>{ if(got[i+1]) ADV[u.id]=Object.assign({at:Date.now()},got[i+1]); });
+ batch.forEach((u,i)=>{ if(got[i+1]) ADV[u.id]=Object.assign({at:Date.now(),key:advKey(u)},got[i+1]); });
  // Anything Claude skipped or cut off: ask for that one customer on its own.
- for(const u of batch){ if(ADV[u.id]||advStop) continue;
-  try{ const j2=await api('/agency/ai',{summary:{question:ADV_Q,cases:[Object.assign({case:'C1'},caseFacts(u))]}}); const g2=parseAdv(j2.text,1); if(g2[1]) ADV[u.id]=Object.assign({at:Date.now()},g2[1]); }catch(e){ if(e.message==='LOGIN') throw e; } }
+ for(const u of batch){ if(advOf(u)||advStop) continue;
+  try{ const j2=await api('/agency/ai',{summary:{question:ADV_Q,cases:[Object.assign({case:'C1'},caseFacts(u))]}}); const g2=parseAdv(j2.text,1); if(g2[1]) ADV[u.id]=Object.assign({at:Date.now(),key:advKey(u)},g2[1]); }catch(e){ if(e.message==='LOGIN') throw e; } }
 }
 function scorecardHtml(u){ const c=u.scard; if(!c) return '';
  const D=[['Ability to pay',c.ability,'Income vs installment, card, recent payments',0],['Willingness to pay',c.willing,'Payment history, promises, Intercom replies',0],['Reachability',c.reach,'Phone, employer, e-mail, Intercom contact',0],['Fraud / risk',c.risk,'First installment, payslip, several loans, failed charges',1],['Agency advantage',c.econ,'Agency result after fee vs chasing ourselves',2]];
@@ -1611,7 +1616,7 @@ function histTag(u){ return u.hist==null?'':`<span class="hg hg-${u.histTxt.toLo
 function factTags(u,max){ const S=(u.sigs||[]).slice().sort((a,b)=>(a[0]==='–')-(b[0]==='–')); const L=(u.grp==='send'?S.reverse():S).slice(0,max||8);
  return L.length?`<div class="ftags">${L.map(x=>`<span class="ft ${x[0]==='+'?'up':'dn'}">${x[0]==='+'?'▲':'▼'} ${esc(x[1])}</span>`).join('')}</div>`:''; }
 function caseBody(u){
- const P=policy(u), a=ADV[u.id], lt=u.lt||{};
+ const P=policy(u), a=advOf(u), lt=u.lt||{};
  const why=a&&a.why?a.why:P.whyAuto, say=a&&a.say?a.say:P.sayAuto, watch=a&&a.watch?[a.watch]:[];
  const facts=[`Principal balance ${fl(u.op)}`,`Interest balance ${u.interest!=null?fl(u.interest):'–'}`,lt.ia?`Interest amount ${fl(lt.ia)}`:'',lt.months?`Paid ${lt.paid}/${lt.months} installments${lt.n>1?` (${lt.n} loans)`:''}`:`Paid ${u.paid}/${u.tot} installments`,lt.done?`${lt.done} repaid`:'',lt.first?`Since ${lt.first.slice(0,7)}`:'',`Collected 30/90 d: ${fl(u.a30||0)} / ${fl(u.a90||0)}`,card(u).k?card(u).l:''].filter(Boolean);
  return `<div class="cb-h"><span class="decision d-${P.dec}">${DEC_NAME[P.dec]}${P.deadline?' · by '+dstr(P.deadline):' · now'}</span>${histTag(u)}<span class="cb-f">${facts.map(esc).join(' · ')}${lt.src==='tape'?' <span class="src2">loan tape</span>':lt.src==='missing'?' <span class="src2 no">not in loan tape</span>':''}</span></div>`
@@ -1671,14 +1676,14 @@ async function askCustomer(id,btn){
  const u=VIS.find(x=>String(x.id)===String(id)); if(!u) return;
  const out=btn.parentElement.querySelector('[data-aiout]');
  const head=()=>'';
- out.innerHTML=head()+caseBody(u); if(ADV[u.id]||!CLAUDE_PER_CASE) return;
+ out.innerHTML=head()+caseBody(u); if(advOf(u)||!CLAUDE_PER_CASE) return;
  btn.disabled=true; btn.textContent='Claude is writing…';
  try{ await adviseBatch([u]); saveAiStore(); drawCases(); }catch(e){ if(e.message==='LOGIN') btn.textContent='Log in first'; }
  out.innerHTML=head()+caseBody(u); btn.disabled=false; btn.textContent='Advice for this customer';
 }
 $('aiCasesBtn').addEventListener('click',async()=>{
  if(!VIS.length){ $('aiState').textContent='Load a list first.'; return; }
- const todo=advCases().filter(u=>!ADV[u.id]);
+ const todo=advCases().filter(u=>!advOf(u));
  if(!todo.length){ drawCases(); $('aiState').textContent='Claude has written the advice for all '+advCases().length+' customers.'; return; }
  advBusy=true; advStop=false; $('aiCasesBtn').disabled=true; $('aiStop').hidden=false; $('aiProgWrap').hidden=false;
  const SIZE=3, batches=[]; for(let i=0;i<todo.length;i+=SIZE) batches.push(todo.slice(i,i+SIZE));
@@ -1689,13 +1694,13 @@ $('aiCasesBtn').addEventListener('click',async()=>{
  await Promise.all([worker(),worker(),worker(),worker()]);
  advBusy=false; $('aiCasesBtn').disabled=false; $('aiStop').hidden=true; $('aiProgWrap').hidden=true; drawCases();
  if(!advStop&&!err) await keyFindings();
- const n2=advCases().filter(u=>ADV[u.id]).length, miss=advCases().length-n2;
+ const n2=advCases().filter(u=>advOf(u)).length, miss=advCases().length-n2;
  $('aiState').textContent=err||(advStop?`Stopped – Claude wrote ${n2} of ${advCases().length}. Click again to continue.`:`Claude wrote the why and message for ${n2} customers`+(miss?` (${miss} use the standard text – click again to retry)`:'')+'. Only numbers were sent – no names.');
 });
 $('aiExport').addEventListener('click',()=>{
  const L=advFiltered(); if(!L.length) return;
  csvDownload('collection-advice',['Decision','Deadline','ID','Name','Island','E-mail','Phone','Days late','Principal + interest balance','Principal balance','Interest balance','Past due','Payment history','Card','Last payment','Offer','Settlement amount','Why','Today','Message to send','If no payment by deadline','Check'],
-  L.map(u=>{ const P=policy(u), a=ADV[u.id]||{}; return [DEC_NAME[P.dec],dstr(P.deadline),u.id,u.name,u.cty,u.email||'',u.phone||'',u.dpd,u.tb.toFixed(2),num(u.op).toFixed(2),u.interest!=null?u.interest.toFixed(2):'',u.pd.toFixed(2),u.histTxt+' '+u.hist,card(u).l,u.lastShow||'',P.offer,P.settle||'',a.why||P.whyAuto,P.steps.map(x=>x[0]+': '+x[1]).join(' | '),a.say||P.sayAuto,P.ifNo,[a.watch].filter(Boolean).concat(P.checks).join(' | ')]; }));
+  L.map(u=>{ const P=policy(u), a=advOf(u)||{}; return [DEC_NAME[P.dec],dstr(P.deadline),u.id,u.name,u.cty,u.email||'',u.phone||'',u.dpd,u.tb.toFixed(2),num(u.op).toFixed(2),u.interest!=null?u.interest.toFixed(2):'',u.pd.toFixed(2),u.histTxt+' '+u.hist,card(u).l,u.lastShow||'',P.offer,P.settle||'',a.why||P.whyAuto,P.steps.map(x=>x[0]+': '+x[1]).join(' | '),a.say||P.sayAuto,P.ifNo,[a.watch].filter(Boolean).concat(P.checks).join(' | ')]; }));
 });
 // ---- Sent to collections: deletes the customer from the saved list (Cloudflare), so it is gone on every computer.
 // A new list from Suave admin (Agency Check button) brings them back if they are still past due. Undo works until the page is refreshed.
@@ -2256,7 +2261,7 @@ function cmQueue(k,srcO,noFocus){
  if(noFocus||!$('cmAll').checked) L=L.filter(u=>!doneToday(u.id)||(!noFocus&&String(u.id)===CM_FOCUS));
  if(CM_FOCUS&&!noFocus){ const f=findU(CM_FOCUS); L=L.filter(u=>String(u.id)!==CM_FOCUS); if(f) L.unshift(f); }
  return L; }
-function cmSay(u){ const a=ADV[u.id]; return a&&a.say?a.say:policy(u).sayAuto; }
+function cmSay(u){ const a=advOf(u); return a&&a.say?a.say:policy(u).sayAuto; }
 function drawCallMode(k){
  if(!$('cmCard')) return;
  const L=cmQueue(k); if(CM_I>=L.length) CM_I=Math.max(0,L.length-1);
@@ -2318,7 +2323,7 @@ $('callNow').onclick=()=>{ if(!VIS.length){ $('callNowHint').textContent='Load a
 // (only numbers are sent – no name, e-mail or phone). One customer at a time; the next one is fetched in the background.
 const AI_AUTO_KEY='suave.agencyCheck.aiAuto'; let AI_PENDING={}, AI_ERR='', AI_FAIL={};
 function aiOn(){ return $('cmAiAuto')?$('cmAiAuto').checked:true; }
-function aiHtml(u,compact){ const P=policy(u), a=ADV[u.id], why=a&&a.why?a.why:P.whyAuto, watch=(a&&a.watch?[a.watch]:[]).concat(P.checks);
+function aiHtml(u,compact){ const P=policy(u), a=advOf(u), why=a&&a.why?a.why:P.whyAuto, watch=(a&&a.watch?[a.watch]:[]).concat(P.checks);
  const state=a?'<span class="aitag">✦ Claude</span>':AI_PENDING[u.id]?'<span class="hint">✦ Claude is writing…</span>':`<button type="button" class="prep" data-ask="${esc(u.id)}">✦ Ask Claude</button>${AI_FAIL[u.id]?` <span class="hint">${esc(AI_FAIL[u.id])} – policy text shown.</span>`:''}`;
  const offer=P.offers.length?`<dt>Offer</dt><dd>${P.offers.map((o,i)=>`<div>${P.offers.length>1?`<b>${i+1}.</b> `:''}${esc(o)}</div>`).join('')}</dd>`:'', doRows=`<dt>Do</dt><dd>${P.steps.map(([w,t])=>`<div>${w==='Today'||w==='Now'?'':`<b>${esc(w)}:</b> `}${esc(t)}</div>`).join('')}</dd>`, ifNo=P.ifNo?`<dt>Not paid by ${esc(dstr(P.deadline))}</dt><dd>${esc(P.ifNo)}</dd>`:'', chk=watch.length?`<dt>Check</dt><dd class="chk">${watch.map(c=>`<span>${esc(c)}</span>`).join('')}</dd>`:'';
  const head=`<div class="cm-ai-h"><b>Advice</b>${compact?'':`<span class="decision d-${P.dec}">${DEC_NAME[P.dec]}${P.deadline?' · by '+dstr(P.deadline):' · now'}</span>`}${state}</div>`;
@@ -2327,9 +2332,9 @@ function aiHtml(u,compact){ const P=policy(u), a=ADV[u.id], why=a&&a.why?a.why:P
  ${a?'<div class="src">Why, message and first check written by Claude from the numbers only · decision and offer from Suave policy</div>':''}</div>`; }
 function aiRefresh(u){ const id=CSS.escape(String(u.id)); document.querySelectorAll(`[data-aibox="${id}"]`).forEach(b=>b.outerHTML=aiHtml(u,b.dataset.compact==='1')); document.querySelectorAll(`[data-aisay="${id}"]`).forEach(b=>b.textContent=cmSay(u)); const w=$('cmWa'); if(w&&w.dataset.id===String(u.id)) w.href=waLink(u,cmSay(u)); }
 async function aiFor(u,force){
- if(!u||ADV[u.id]||AI_PENDING[u.id]||(AI_FAIL[u.id]&&!force)) return; if(!conn.key){ AI_FAIL[u.id]='Log in to get Claude’s advice'; aiRefresh(u); return; }
+ if(!u||advOf(u)||AI_PENDING[u.id]||(AI_FAIL[u.id]&&!force)) return; if(!conn.key){ AI_FAIL[u.id]='Log in to get Claude’s advice'; aiRefresh(u); return; }
  AI_PENDING[u.id]=1; delete AI_FAIL[u.id]; aiRefresh(u);
- try{ await adviseBatch([u]); saveAiStore(); if(!ADV[u.id]) AI_FAIL[u.id]='Claude gave no usable answer'; }
+ try{ await adviseBatch([u]); saveAiStore(); if(!advOf(u)) AI_FAIL[u.id]='Claude gave no usable answer'; }
  catch(e){ AI_FAIL[u.id]=e.message==='LOGIN'?'Log in to get Claude’s advice':'Claude not reachable'; }
  delete AI_PENDING[u.id]; aiRefresh(u); if(typeof drawCases==='function'&&ADV_ROW===String(u.id)) drawCases();
 }
@@ -2357,7 +2362,7 @@ let DW=null, DW_AT='', DW_ERR='', DW_BUSY=false, DW_P=1; const DW_PER=10;
 const DAYMS=864e5, dwD=s=>s?Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)):NaN, dwIso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const DW_CUT={S:'2025-08-25',M:'2025-10-07'}, DW_ISL={AW:'Aruba',CW:'Curaçao',SX:'St. Maarten'};
 const dwShow=s=>s?new Date(dwD(s)).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):'–';
-const dwPct=(a,b)=>b>0?(100*a/b).toFixed(2)+'%':'–', dwFl=v=>'Fl '+(+v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const dwP=v=>v>0&&v<.5?'&lt;1%':(v<100&&v>=99.5?99:Math.round(v))+'%', dwPct=(a,b)=>b>0?dwP(100*a/b):'–', dwFl=v=>'Fl '+(+v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 // Buttons for deurwaarder, year and quarter. Nothing chosen = all; more than one can be on.
 const DWF={d:new Set(),y:new Set(),q:new Set(),s:new Set()}, dwOff=x=>x.deur||'Not filled in', dwY=x=>x.at.slice(0,4), dwQ=x=>x.at?'Q'+(1+Math.floor((+x.at.slice(5,7)-1)/3)):'';
 function dwChips(){ const row=(k,l,v)=>`<div class="dw-row"><span>${l}</span><div>`+[['','All'],...v.map(x=>Array.isArray(x)?x:[x,x])].map(([x,n])=>`<button type="button" data-k="${k}" data-v="${esc(x)}" aria-pressed="${x?DWF[k].has(x):!DWF[k].size}">${esc(n)}</button>`).join('')+'</div></div>', u=f=>[...new Set(DW.map(f).filter(Boolean))].sort();
@@ -2377,6 +2382,9 @@ function dwRange(){ const v=$('dwRange').value, n=new Date(), y=n.getFullYear(),
  $('dwFrom').value=a; $('dwTo').value=b; }
 function dwBase(){ const a=$('dwFrom').value,b=$('dwTo').value,I=island(); return (DW||[]).filter(x=>(!I||x.cty===I)&&(!a||(x.at&&x.at>=a))&&(!b||(x.at&&x.at<=b))&&(!DWF.d.size||DWF.d.has(dwOff(x)))&&(!DWF.y.size||DWF.y.has(dwY(x)))&&(!DWF.q.size||DWF.q.has(dwQ(x)))&&(!DWF.s.size||DWF.s.has(x.src))); }
 const dwSent=x=>x.obal||x.bal+x.paid, dwFirst=x=>x.pays.length?x.pays[0][0]:'', dwLast=x=>x.pays.length?x.pays[x.pays.length-1][0]:'';
+// Open = what is still owed; an overpaid case counts as 0 and never lowers what the others owe.
+const dwOpen=x=>Math.max(0,x.bal), dwOver=x=>Math.max(0,-x.bal);
+const dwOddDos=x=>/^\d\d\.\d+$/.test(x.dos.trim())&&!/^\d\d\.\d{5}$/.test(x.dos.trim()); // Suave itself has it like this, often without the last zero
 const dwHasDos=x=>/\d{4}/.test(x.dos.replace(/\D/g,''));
 // Is the date of the first payment real, or entered in one go when Suave started keeping payments?
 const dwKnown=x=>!!dwFirst(x)&&dwFirst(x)>=x.at&&(dwFirst(x)>DW_CUT[x.src]||x.at>DW_CUT[x.src]);
@@ -2408,9 +2416,9 @@ function dwDrawCurve(L){ const box=$('dwCurve'), money=$('dwMetric').value==='f'
  const step=mx>12?3:W<520?2:1; for(let m=0;m<=mx;m+=step) h+=`<text x="${X(m)}" y="${H-b+18}" text-anchor="middle">${m}</text>`; h+=`<text x="${(l+W-r)/2}" y="${H-4}" text-anchor="middle">months after sending to the deurwaarder</text>`;
  const ends=S.map(s=>({s,p:s.p[s.p.length-1]})).sort((a,c)=>Y(a.p.v)-Y(c.p.v)); let ly=-99; ends.forEach(e=>{ e.y=Math.max(Y(e.p.v)+4,ly+16); ly=e.y; });
  S.forEach(s=>{ h+=`<path d="${s.p.map((p,i)=>(i?'L':'M')+X(p.m)+' '+Y(p.v)).join('')}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`; });
- ends.forEach(({s,p,y})=>{ h+=`<circle cx="${X(p.m)}" cy="${Y(p.v)}" r="5" fill="${s.c}" stroke="#fff" stroke-width="2"/><text class="b" x="${X(p.m)+10}" y="${y}">${p.v.toFixed(2)}%${S.length>1?' '+esc(s.n):''}</text>`; });
+ ends.forEach(({s,p,y})=>{ h+=`<circle cx="${X(p.m)}" cy="${Y(p.v)}" r="5" fill="${s.c}" stroke="#fff" stroke-width="2"/><text class="b" x="${X(p.m)+10}" y="${y}">${dwP(p.v)}${S.length>1?' '+esc(s.n):''}</text>`; });
  box.innerHTML=(S.length>1?`<div class="dw-leg">${S.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.n)}</span>`).join('')}</div>`:'')+`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${money?'Money received':'Cases that started paying'} per month after sending">${h}<line class="x" y1="${t}" y2="${H-b}" stroke="#9aa1ab" visibility="hidden"/></svg>`+(few.length&&sp?`<p class="hint">Too few cases with known dates for a line: ${esc(few.join(', '))}.</p>`:'')+(cutoff.length?`<p class="hint">Showing the 4 newest. Choose a year or quarter above for: ${esc(cutoff.join(', '))}.</p>`:'');
- const sv=box.querySelector('svg'),xl=sv.querySelector('.x'); sv.onpointermove=e=>{ const q=sv.getBoundingClientRect(),m=Math.max(0,Math.min(mx,Math.round(((e.clientX-q.left)*W/q.width-l)/(W-l-r)*mx))); xl.setAttribute('x1',X(m)); xl.setAttribute('x2',X(m)); xl.setAttribute('visibility','visible'); dwTip(box,`<b>${m} month${m===1?'':'s'} after sending</b>`+S.map(s=>{ const p=s.p.find(z=>z.m===m); return p?`<br><i style="background:${s.c}"></i>${esc(s.n)}: <b>${p.v.toFixed(2)}%</b> (${p.n} cases followed)`:''; }).join(''),X(m)*q.width/W,30); }; sv.onpointerleave=()=>{ xl.setAttribute('visibility','hidden'); dwTip(box,''); };
+ const sv=box.querySelector('svg'),xl=sv.querySelector('.x'); sv.onpointermove=e=>{ const q=sv.getBoundingClientRect(),m=Math.max(0,Math.min(mx,Math.round(((e.clientX-q.left)*W/q.width-l)/(W-l-r)*mx))); xl.setAttribute('x1',X(m)); xl.setAttribute('x2',X(m)); xl.setAttribute('visibility','visible'); dwTip(box,`<b>${m} month${m===1?'':'s'} after sending</b>`+S.map(s=>{ const p=s.p.find(z=>z.m===m); return p?`<br><i style="background:${s.c}"></i>${esc(s.n)}: <b>${dwP(p.v)}</b> (${p.n} cases followed)`:''; }).join(''),X(m)*q.width/W,30); }; sv.onpointerleave=()=>{ xl.setAttribute('visibility','hidden'); dwTip(box,''); };
  return all; }
 const DW_B=[['Within 1 month','--b1'],['1–3 months','--b2'],['3–6 months','--b3'],['After 6 months','--b4'],['Paid, date not known','--bu'],['Nothing paid yet','--bn']];
 const dwBucket=x=>!(x.paid>0)?5:!dwKnown(x)?4:(d=>d<=30?0:d<=91?1:d<=183?2:3)(dwAge(x,dwFirst(x)));
@@ -2419,24 +2427,24 @@ function dwDrawBars(L){ const per=$('dwPer').value, key=x=>per==='a'?'All':per==
  box.querySelectorAll('.dw-col').forEach(c=>{ const o=by[c.dataset.k], show=()=>{ const q=c.getBoundingClientRect(),z=box.getBoundingClientRect(); dwTip(box,`<b>${c.dataset.k} · ${o.n} sent</b>`+DW_B.map((b,i)=>`<br><i style="background:var(${b[1]})"></i>${b[0]}: <b>${o.b[i]}</b> (${dwPct(o.b[i],o.n)})`).join(''),q.left-z.left+q.width/2,60); }; c.onpointerenter=c.onfocus=show; c.onpointerleave=c.onblur=()=>dwTip(box,''); });
  return [K,by]; }
 function dwRows(){ const q=$('dwQ').value.trim().toLowerCase(),d=$('dwDos').value,s=$('dwSt').value,o=$('dwSort').value,old=dwIso(new Date(Date.now()-90*DAYMS));
- return dwBase().filter(x=>(!q||[x.name,x.email,x.dos,x.uid].some(v=>v.toLowerCase().includes(q)))&&(!d||dwHasDos(x)===(d==='y'))&&(!s||(s==='none'?!(x.paid>0)&&x.bal>0:s==='closed'?x.bal<=0:s==='paying'?x.paid>0&&x.bal>0:x.paid>0&&x.bal>0&&(!dwLast(x)||dwLast(x)<old))))
+ return dwBase().filter(x=>(!q||[x.name,x.email,x.dos,x.uid].some(v=>v.toLowerCase().includes(q)))&&(!d||(d==='x'?dwOddDos(x):dwHasDos(x)===(d==='y')))&&(!s||(s==='none'?!(x.paid>0)&&x.bal>0:s==='closed'?x.bal<=0:s==='paying'?x.paid>0&&x.bal>0:x.paid>0&&x.bal>0&&(!dwLast(x)||dwLast(x)<old))))
  .sort((a,b)=>o==='bal'?b.bal-a.bal:o==='paid'?b.paid-a.paid:o==='last'?dwLast(b).localeCompare(dwLast(a)):o==='old'?(a.at||'9').localeCompare(b.at||'9'):b.at.localeCompare(a.at)); }
 const dwFirstTxt=x=>!(x.paid>0)?'–':!dwKnown(x)?'paid, date not known':dwAge(x,dwFirst(x))+' days after sending';
-function drawDwList(){ const R=dwRows(), pages=Math.max(1,Math.ceil(R.length/DW_PER)); DW_P=Math.min(Math.max(1,DW_P),pages); $('dwCount').textContent=R.length+' cases · '+dwFl(R.reduce((s,x)=>s+x.bal,0))+' open';
- $('dwTbl').tBodies[0].innerHTML=R.length?R.slice((DW_P-1)*DW_PER,DW_P*DW_PER).map(x=>`<tr><td data-l="Customer"><b>${esc(x.name||x.email)}</b><div class="sub2">${esc([DW_ISL[x.cty]||x.cty,x.deur||'no deurwaarder',x.src==='M'?'Mycomputer':'Suave'].join(' · '))}${x.email?' · '+esc(x.email):''}${x.uid?' · '+stripeLink({id:x.uid,sid:x.sid}):''}</div></td><td data-l="Dossier nr">${dwHasDos(x)?esc(x.dos):`<span class="no">${esc(x.dos||'none')}</span>`}</td><td data-l="Sent on">${dwShow(x.at)}</td><td class="n" data-l="Balance sent">${dwFl(dwSent(x))}</td><td class="n" data-l="Paid">${x.paid>0?dwFl(x.paid)+`<div class="sub2">${dwPct(x.paid,dwSent(x))}</div>`:'–'}</td><td class="n" data-l="Balance now"><b>${x.bal<=0?'Fully paid':dwFl(x.bal)}</b></td><td data-l="First payment">${dwFirstTxt(x)}</td><td data-l="Last payment">${dwKnown(x)||dwLast(x)>DW_CUT[x.src]?dwShow(dwLast(x))+`<div class="sub2">${dwFl(x.pays[x.pays.length-1][1])}</div>`:'–'}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No cases for these filters.</td></tr>';
+function drawDwList(){ const R=dwRows(), pages=Math.max(1,Math.ceil(R.length/DW_PER)); DW_P=Math.min(Math.max(1,DW_P),pages); $('dwCount').textContent=R.length+' cases · '+dwFl(R.reduce((s,x)=>s+dwOpen(x),0))+' open';
+ $('dwTbl').tBodies[0].innerHTML=R.length?R.slice((DW_P-1)*DW_PER,DW_P*DW_PER).map(x=>`<tr><td data-l="Customer"><b>${esc(x.name||x.email)}</b>${x.uid?' <span class="dw-st">'+stripeLink({id:x.uid,sid:x.sid})+'</span>':''}<div class="sub2">${esc([DW_ISL[x.cty]||x.cty,x.deur||'no deurwaarder',x.src==='M'?'Mycomputer':'Suave'].join(' · '))}${x.email?' · '+esc(x.email):''}</div></td><td data-l="Dossier nr">${dwHasDos(x)?esc(x.dos):`<span class="no">${esc(x.dos||'none')}</span>`}${dwOddDos(x)?'<div class="sub2 no" title="A dossier nr has 5 digits after the dot. Correct it in Suave admin.">check nr</div>':''}</td><td data-l="Sent on">${dwShow(x.at)}</td><td class="n" data-l="Balance sent">${dwFl(dwSent(x))}</td><td class="n" data-l="Paid">${x.paid>0?dwFl(x.paid)+`<div class="sub2">${dwPct(x.paid,dwSent(x))}</div>`:'–'}</td><td class="n" data-l="Balance now"><b>${x.bal<=0?'Fully paid':dwFl(x.bal)}</b></td><td data-l="First payment">${dwFirstTxt(x)}</td><td data-l="Last payment">${dwKnown(x)||dwLast(x)>DW_CUT[x.src]?dwShow(dwLast(x))+`<div class="sub2">${dwFl(x.pays[x.pays.length-1][1])}</div>`:'–'}</td></tr>`).join(''):'<tr><td colspan="8" class="empty">No cases for these filters.</td></tr>';
  const nums=[...new Set([1,DW_P-1,DW_P,DW_P+1,pages,...(DW_P<4?[2,3,4]:[]),...(DW_P>pages-3?[pages-3,pages-2,pages-1]:[])])].filter(n=>n>=1&&n<=pages).sort((a,b)=>a-b), btn=(n,l,x)=>`<button type="button" data-p="${n}" ${x||''}>${l}</button>`;
  $('dwPages').innerHTML=R.length?`<span class="cnt2">${(DW_P-1)*DW_PER+1}–${Math.min(R.length,DW_P*DW_PER)} of ${R.length}</span>`+(pages>1?btn(DW_P-1,'‹','aria-label="Previous page"'+(DW_P===1?' disabled':''))+nums.map((n,i)=>(i&&n-nums[i-1]>1?'<span>…</span>':'')+btn(n,n,n===DW_P?'aria-current="page"':'')).join('')+btn(DW_P+1,'›','aria-label="Next page"'+(DW_P===pages?' disabled':'')):''):''; }
 function drawDeur(){ if(!$('dwTiles')) return; if($('deurCnt')&&DW) $('deurCnt').textContent=(DW.filter(x=>!island()||x.cty===island())).length;
  if(document.querySelector('[data-panel="deur"]').hidden) return;
  $('dwUpd').innerHTML=DW_ERR?`<span class="no">⚠ ${esc(DW_ERR)}</span>`:DW&&DW.length?'':'Loading the list…'; $('dwUpd').hidden=!DW_ERR&&!!(DW&&DW.length); if(!DW) return; dwChips();
- const L=dwBase(),s=f=>L.reduce((a,x)=>a+f(x),0),n=L.length,sent=s(dwSent),paid=s(x=>x.paid),bal=s(x=>x.bal),payers=L.filter(x=>x.paid>0).length,cl=L.filter(x=>x.bal<=0).length,nd=L.filter(x=>!dwHasDos(x)&&x.bal>0).length,late=L.filter(x=>!x.at).length;
+ const L=dwBase(),s=f=>L.reduce((a,x)=>a+f(x),0),n=L.length,sent=s(dwSent),paid=s(x=>x.paid),bal=s(x=>x.bal),over=s(dwOver),payers=L.filter(x=>x.paid>0).length,cl=L.filter(x=>x.bal<=0).length,nd=L.filter(x=>!dwHasDos(x)&&x.bal>0).length,late=L.filter(x=>!x.at).length;
  $('dwTag').textContent={'':'All islands',AW:'Aruba',CW:'Curaçao',SX:'St. Maarten'}[island()]||''; const tile=(l,v,t)=>`<div class="tile2"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${t}</div></div>`;
- $('dwTiles').innerHTML=tile('People sent',n,`${n-cl} open · ${cl} fully paid${late?` · ${late} without a date`:''}`)+tile('Balance sent',dwFl(sent),n?`${dwFl(sent/n)} per case`:'')+tile('Balance now',dwFl(bal),`interest ${dwFl(s(x=>x.int))} · principal ${dwFl(s(x=>x.pr))}`)+tile('Paid back',dwFl(paid),`${dwPct(paid,paid+bal)} recovered`)+tile('Have paid something',payers,`${dwPct(payers,n)} of the cases`)+tile('No dossier nr',nd,'open cases – ask the deurwaarder');
+ $('dwTiles').innerHTML=tile('People sent',n,`${n-cl} open · ${cl} fully paid${late?` · ${late} without a date`:''}`)+tile('Balance sent',dwFl(sent),n?`${dwFl(sent/n)} per case`:'')+tile('Balance now',dwFl(s(dwOpen)),over>=.01?`still owed · ${dwFl(over)} overpaid by others, not subtracted`:'still owed')+tile('Paid back',dwFl(paid),`${dwPct(paid,paid+bal)} recovered`)+tile('Have paid something',payers,`${dwPct(payers,n)} of the cases`)+tile('No dossier nr',nd,'open cases – ask the deurwaarder');
  const C=L.filter(x=>x.at>='2024-01-01'), N=dwCurveN(C), Nx=dwCurveN(dwEarly(C)), F=dwCurveF(C), at=(P,m)=>{ const p=P.find(z=>z.m===m); return p?p.v:null; };
  const ms=[1,3,6,12].filter(m=>at(N,m)!==null), lm=ms[ms.length-1]; let half=''; if(lm>=3){ const goal=at(N,lm)/2, i=N.findIndex(p=>p.v>=goal); if(goal>0&&i>0){ const a=N[i-1],b=N[i]; half=` Half of the customers who pay in the first ${lm} months have started after about <b>${Math.round((a.m+(goal-a.v)/((b.v-a.v)||1))*MON)} days</b>.`; } }
- const fm=[12,6,3].find(m=>at(F,m)!==null); $('dwAnswer').innerHTML=ms.length?`After sending, about ${ms.map(m=>`<b>${at(N,m).toFixed(2)}%</b> have started paying within ${m} month${m>1?'s':''}${at(Nx,m)-at(N,m)>=0.5?` (at most ${at(Nx,m).toFixed(2)}%)`:''}`).join(', ')}.${half}${fm?` After ${fm} months about <b>${at(F,fm).toFixed(2)}%</b> of the money is in.`:''}`:'';
+ const fm=[12,6,3].find(m=>at(F,m)!==null); $('dwAnswer').innerHTML=ms.length?`After sending, about ${ms.map(m=>`<b>${dwP(at(N,m))}</b> have started paying within ${m} month${m>1?'s':''}${dwP(at(Nx,m))!==dwP(at(N,m))?` (at most ${dwP(at(Nx,m))})`:''}`).join(', ')}.${half}${fm?` After ${fm} months about <b>${dwP(at(F,fm))}</b> of the money is in.`:''}`:'';
  const cur=dwDrawCurve(C), [K,by]=dwDrawBars(C); dwWarn(C);
- $('dwTables').innerHTML=`<div class="tw"><table class="d"><thead><tr><th>Months after sending</th>${cur.map(c=>`<th class="n">${esc(c.n)}</th>`).join('')}</tr></thead><tbody>${[...Array(Math.max(0,...cur.map(c=>c.p.length))).keys()].map(m=>`<tr><td>${m}</td>${cur.map(c=>`<td class="n">${c.p[m]?c.p[m].v.toFixed(2)+'%':'–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="tw" style="margin-top:12px"><table class="d"><thead><tr><th>Sent in</th><th class="n">Sent</th>${DW_B.map(b=>`<th class="n">${b[0]}</th>`).join('')}</tr></thead><tbody>${K.map(k=>`<tr><td>${k}</td><td class="n">${by[k].n}</td>${by[k].b.map(v=>`<td class="n">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+ $('dwTables').innerHTML=`<div class="tw"><table class="d"><thead><tr><th>Months after sending</th>${cur.map(c=>`<th class="n">${esc(c.n)}</th>`).join('')}</tr></thead><tbody>${[...Array(Math.max(0,...cur.map(c=>c.p.length))).keys()].map(m=>`<tr><td>${m}</td>${cur.map(c=>`<td class="n">${c.p[m]?dwP(c.p[m].v):'–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="tw" style="margin-top:12px"><table class="d"><thead><tr><th>Sent in</th><th class="n">Sent</th>${DW_B.map(b=>`<th class="n">${b[0]}</th>`).join('')}</tr></thead><tbody>${K.map(k=>`<tr><td>${k}</td><td class="n">${by[k].n}</td>${by[k].b.map(v=>`<td class="n">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
  drawDwList(); }
 $('dwRange').addEventListener('change',()=>{ dwRange(); DW_P=1; drawDeur(); });
 ['dwFrom','dwTo'].forEach(i=>$(i).addEventListener('change',()=>{ $('dwRange').value='c'; DW_P=1; drawDeur(); }));
@@ -2445,7 +2453,7 @@ document.querySelector('[data-panel="deur"]').addEventListener('click',e=>{ cons
 ['dwDos','dwSt','dwSort'].forEach(i=>$(i).addEventListener('change',()=>{ DW_P=1; drawDwList(); })); $('dwQ').addEventListener('input',()=>{ DW_P=1; drawDwList(); });
 $('dwPages').onclick=e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; DW_P=+b.dataset.p; drawDwList(); const f=$('dwPages').querySelector('[aria-current]'); if(f) f.focus({preventScroll:true}); };
 $('dwReset').onclick=()=>{ Object.values(DWF).forEach(s=>s.clear()); ['dwQ','dwDos','dwSt','dwFrom','dwTo'].forEach(i=>$(i).value=''); $('dwRange').value='all'; DW_P=1; drawDeur(); };
-$('dwCsv').onclick=()=>csvDownload('deurwaarder-list',['User ID','Name','Island','E-mail','Phone','Dossier nr','Deurwaarder','Suave / Mycomputer','Sent on','Balance sent','Paid','Balance now','Interest balance','Principal balance','First payment (days after sending)','Last payment','Stripe'],dwRows().map(x=>[x.uid,x.name,DW_ISL[x.cty]||x.cty,x.email,x.phone,x.dos,x.deur,x.src==='M'?'Mycomputer':'Suave',x.at,dwSent(x).toFixed(2),x.paid.toFixed(2),x.bal.toFixed(2),x.int.toFixed(2),x.pr.toFixed(2),x.paid>0?(dwKnown(x)?dwAge(x,dwFirst(x)):'not known'):'',dwKnown(x)||dwLast(x)>DW_CUT[x.src]?dwLast(x):'',x.sid?'https://dashboard.stripe.com/customers/'+x.sid:'']));
+$('dwCsv').onclick=()=>csvDownload('deurwaarder-list',['User ID','Name','Island','E-mail','Phone','Dossier nr','Deurwaarder','Suave / Mycomputer','Sent on','Balance sent','Paid','Balance now','Interest in Suave (not a part of Balance now)','Principal in Suave (not a part of Balance now)','First payment (days after sending)','Last payment','Stripe'],dwRows().map(x=>[x.uid,x.name,DW_ISL[x.cty]||x.cty,x.email,x.phone,x.dos,x.deur,x.src==='M'?'Mycomputer':'Suave',x.at,dwSent(x).toFixed(2),x.paid.toFixed(2),x.bal.toFixed(2),x.int.toFixed(2),x.pr.toFixed(2),x.paid>0?(dwKnown(x)?dwAge(x,dwFirst(x)):'not known'):'',dwKnown(x)||dwLast(x)>DW_CUT[x.src]?dwLast(x):'',x.sid?'https://dashboard.stripe.com/customers/'+x.sid:'']));
 let dwRz; window.addEventListener('resize',()=>{ clearTimeout(dwRz); dwRz=setTimeout(()=>drawDeur(),200); });
 // ---------- start ----------
 try{ const lv=JSON.parse(localStorage.getItem(LSTORE)||'null'); if(lv) Object.entries(lv).forEach(([k,v])=>{ const el=$('k_'+k); if(el) el.value=v; }); }catch(e){}
