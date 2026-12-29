@@ -355,7 +355,8 @@
   .callnow-row{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:12px; }
   #callNow{ font-size:16px; min-height:44px; padding:10px 22px; background:#fff; color:#347AF0; }
   .app-bar{ position:static !important; } /* do not cover headings and filters while scrolling */
-  .row-btns{ gap:10px; align-items:center; } main button.btn-secondary{ border:1px solid #A9C6DE; }
+  body:has(.page-head) .page{ padding-top:18px; } body:has(.page-head) .page-head{ display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; margin:0 0 14px; text-align:left; } .page-head h1{ font-size:28px !important; margin:0 !important; flex:1 1 auto; } .page-head .island{ margin:0; background:rgba(255,255,255,.92); } .page-head .callnow-row{ margin:0; } #callNow{ min-height:40px !important; padding:8px 18px !important; font-size:15px !important; } #callNowHint{ color:#fff; } #callNowHint:empty{ display:none; } .admin .bar-row{ padding:8px 1.25rem !important; margin-bottom:10px; } .admin .tabs{ margin-bottom:10px !important; } .tsub{ margin-bottom:14px !important; }
+  .row-btns{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; } .pg-off{ display:none !important; } main button.btn-secondary{ border:1px solid #A9C6DE; }
   .reality{ border:1px solid #BFE3D0; background:#F3FAF6; border-radius:10px; padding:14px 16px; margin:12px 0; } .reality.warn{ border-color:#F0C9A8; background:#FFF8F1; } .reality p{ margin:6px 0 10px; } .reality .mini{ max-width:460px; }
   #dwTbl td.n{ white-space:nowrap !important; } .dw-st{ font-size:12.5px; white-space:nowrap; }
   .callbtn{ display:inline-flex; align-items:center; gap:6px; background:#12805C; color:#fff !important; border-radius:999px; padding:5px 12px; font-weight:600; font-size:13.5px; text-decoration:none; white-space:nowrap; }
@@ -381,6 +382,8 @@
   .dw-bar{ display:inline-block; width:110px; height:8px; border-radius:4px; background:#eceef1; margin-right:10px; vertical-align:1px; overflow:hidden; } .dw-bar i{ display:block; height:100%; background:#257de0; } .dw [hidden]{ display:none !important; } .dw table.d th.n{ text-align:right; } #dwQ{ min-width:200px !important; } #dwSt{ max-width:190px; }
   @media (max-width:760px){ .dw .tgrid{ grid-template-columns:1fr 1fr; } .dw .tile2 .v{ font-size:18px; } #dwSt{ max-width:none; } #dwCmp tbody tr, #dwTbl tbody tr{ display:grid; grid-template-columns:1fr 1fr; padding:10px 0; border-bottom:1px solid #E3ECF4; } #dwCmp tbody tr:last-child, #dwTbl tbody tr:last-child{ border-bottom:0; } #dwCmp td:first-child, #dwTbl td:first-child, #dwTbl td.empty{ grid-column:1/-1; } #dwCmp td:first-child::before, #dwTbl td:first-child::before{ display:none; } .dw-bar{ width:70px; } }
   @media (max-width:640px){ .dw-row{ grid-template-columns:1fr; gap:6px; } }
+  .admin .dw-top{ padding:10px 1.25rem !important; margin-bottom:14px; } .dw-top .dw-filter{ margin:12px 0 4px; } .dw-fbar{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; font-size:14px; } .dw-fbar .btn{ min-height:36px; padding:6px 16px; font-size:14px; } .dw-fbar #dwReset{ margin-left:auto; }
+  @media (max-width:760px){ :is(#tbl,#tblSend,#tblNear,#tblPipe,#tblBudget,#tblCall,#tblSusp,#tblFix,#tblSplit) tbody tr:not(.det):not(.pg-off){ display:grid !important; grid-template-columns:minmax(0,1fr) minmax(0,1fr); padding:10px 0; border-bottom:1px solid #E3ECF4; } :is(#tbl,#tblSend,#tblNear,#tblPipe,#tblBudget,#tblCall,#tblSusp,#tblFix,#tblSplit) td:is([data-l="Customer"],[data-l="Contact"],[data-l="Offer"],[data-l="What to fix"],[data-l="Why the agency"],[data-l="Criteria"],[data-l="Why call"],.empty,.hint){ grid-column:1/-1; } :is(#tbl,#tblSend,#tblNear,#tblPipe,#tblBudget,#tblCall,#tblSusp,#tblFix,#tblSplit) td[data-l="Customer"]::before, :is(#tblBudget,#tblCall) td[data-l="#"]{ display:none !important; } }
   .dw-tabs{ grid-template-columns:1fr; } .dw-tabs button{ font:inherit; font-size:13px; min-height:34px; padding:6px 14px; border:1px solid var(--line); border-radius:999px; background:#fff; color:var(--ink); cursor:pointer; } .dw-tabs button[aria-pressed=true]{ background:#257de0; border-color:#257de0; color:#fff; font-weight:600; } #dwChk td.n{ white-space:nowrap !important; }
   .setbar{ display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; justify-content:space-between; background:#FFF8F1; border:1px solid #F0C9A8; border-radius:10px; padding:12px 16px; margin:14px 0; font-size:14px; } .setbar[hidden]{ display:none; } .setbar .sb{ display:flex; gap:8px; } .setbar .btn{ min-height:38px; padding:6px 16px; font-size:14px; }
   @media (max-width:760px){ #dwChk tbody tr{ display:grid; grid-template-columns:1fr 1fr; padding:10px 0; border-bottom:1px solid #E3ECF4; } #dwChk td:first-child, #dwChk td:last-child{ grid-column:1/-1; } #dwChk td:first-child::before{ display:none; } }
@@ -398,8 +401,7 @@
   .cm-next{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px; }
   details.opts{ margin:-4px 0 12px; } details.opts summary{ cursor:pointer; color:#347AF0; font-size:13.5px; font-weight:600; } details.opts label{ display:block; margin:6px 0 0; }
   @media (max-width:640px){
-    .page-head h1{ font-size:30px; } .page-head p{ font-size:15px; }
-    #callNow{ width:100%; justify-content:center; }
+    .page-head h1{ font-size:22px !important; flex:1 1 100%; } .page-head .callnow-row{ width:100%; } #callNow{ width:100%; justify-content:center; }
     p.lead, details.how, .qm, .charts, .hint.keys{ display:none !important; }
     .tsub{ flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; } .tsub button{ white-space:nowrap; padding:9px 12px; }
     .tools > input, .tools > select, .tools > .btn, .tools > label{ width:100% !important; flex:1 1 100% !important; max-width:100%; min-width:0 !important; }
@@ -424,7 +426,9 @@
 <main class="page admin">
   <div class="page-head">
     <h1>Collection Agency Check</h1>
-    <p>Who to call, and who to send to the agency.</p>
+    <div class="island" role="group" aria-label="Island">
+      <button type="button" data-isl="" aria-pressed="true">All islands</button><button type="button" data-isl="AW" aria-pressed="false">Aruba</button><button type="button" data-isl="CW" aria-pressed="false">Curaçao</button><button type="button" data-isl="SX" aria-pressed="false">St. Maarten</button>
+    </div>
     <div class="callnow-row"><button type="button" class="btn btn-primary" id="callNow">📞 Call now</button><span class="hint" id="callNowHint"></span></div>
   </div>
 
@@ -454,9 +458,6 @@
     <button class="tab" role="tab" data-tab="all" title="Every customer with their decision, the advice per customer and suspicious payslips" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 010 8M22 21c0-3-2-5-4-5.5"/></svg><span class="lbl">Customers</span> <span class="cnt" id="allCnt">0</span></button>
     <button class="tab" role="tab" data-tab="reports" title="Key findings, charts and the management report" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><span class="lbl">Reports</span></button>
     <button class="tab" role="tab" data-tab="setup" title="Bookmarks, Intercom connection and how the logic works" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span class="lbl">Setup &amp; logic</span></button>
-    <div class="island" role="group" aria-label="Island">
-      <button type="button" data-isl="" aria-pressed="true">All islands</button><button type="button" data-isl="AW" aria-pressed="false">Aruba</button><button type="button" data-isl="CW" aria-pressed="false">Curaçao</button><button type="button" data-isl="SX" aria-pressed="false">St. Maarten</button>
-    </div>
   </nav>
 
   <div class="setbar" id="setBar" role="status" hidden></div>
@@ -489,7 +490,7 @@
     <div class="empty" id="toolsEmpty">No list loaded yet – load a list first (update icon ↻ → Paste new list).</div>
     <div id="toolsBody" hidden>
     <nav class="tsub" role="tablist" aria-label="Call">
-      <button type="button" data-sub="call">📞 Call mode <span class="cnt" id="tsCall"></span></button><button type="button" data-sub="today">Call list <span class="cnt" id="tsToday"></span></button><button type="button" data-sub="negotiate">Negotiation sheet</button>
+      <button type="button" data-sub="call">📞 Call mode <span class="cnt" id="tsCall"></span></button><button type="button" data-sub="today">Call list <span class="cnt" id="tsToday"></span></button><button type="button" data-sub="negotiate">Negotiation sheet</button><button type="button" data-sub="split">Split the work</button><button type="button" data-sub="fix">Fix data</button>
     </nav>
     <section class="section" data-sub="call" hidden>
       <h2 class="section-title">Call mode <span class="tag" id="cmProg"></span></h2>
@@ -503,14 +504,14 @@
       <div class="tools"><input id="tCallQ" type="search" placeholder="Search name, e-mail or phone" style="flex:1;min-width:180px"><select id="tCallN" title="How many"><option value="10">Top 10</option><option value="25" selected>Top 25</option><option value="50">Top 50</option><option value="9999">All</option></select><button type="button" class="btn btn-secondary" id="tCallCsv">Download call list (CSV)</button></div>
       <div class="tw"><table class="d" id="tblCall"><thead></thead><tbody></tbody></table></div>
     </section>
-    <section class="section" data-sub="today" hidden>
+    <section class="section" data-sub="split" hidden>
       <h2 class="section-title">Split the work between collectors</h2>
       <p class="lead">The call list shared out fairly between collectors.</p><details class="how"><summary>How this works</summary><p>The call list (tool 1) split so every collector gets about the same expected money, not only the same number of cases. Shows each collector's first 10; the CSV has everyone.</p></details>
       <div class="tools"><label class="hint" for="tSplitN" style="margin:0">Collectors</label><input id="tSplitN" type="number" min="1" max="12" value="2" style="width:80px"><input id="tSplitNames" placeholder="Names, comma separated (optional)" style="flex:1;min-width:200px"><button type="button" class="btn btn-secondary" id="tSplitCsv">Download work lists (CSV)</button></div>
       <div class="tgrid" id="tSplitSum"></div>
       <div class="tw"><table class="d" id="tblSplit"><thead></thead><tbody></tbody></table></div>
     </section>
-    <section class="section" data-sub="today" hidden>
+    <section class="section" data-sub="fix" hidden>
       <h2 class="section-title">Fix the data first <span class="tag">skip tracing</span></h2>
       <p class="lead">Missing phone, card, payslip or salary – fix it on the next call.</p><details class="how"><summary>How this works</summary><p>Agencies first make sure they can reach and charge the customer. Customers 16+ days late with missing or broken contact, card or income data, biggest balance first.</p></details>
       <div class="tgrid" id="tFixSum"></div>
@@ -528,7 +529,7 @@
 
   <!-- ================= AGENCY ================= -->
   <div data-panel="send" hidden>
-    <nav class="tsub vnav" data-vg="agency" aria-label="Views"><button type="button" data-v="now">Send now <span class="cnt hot" id="vSendCnt"></span></button><button type="button" data-v="near">70+ days, not sent <span class="cnt" id="vNearCnt"></span></button><button type="button" data-v="soon">Coming up – 30 days <span class="cnt" id="tsAgency"></span></button><button type="button" data-v="plan">Budget &amp; terms</button></nav>
+    <nav class="tsub vnav" data-vg="agency" aria-label="Views"><button type="button" data-v="now">Send now <span class="cnt hot" id="vSendCnt"></span></button><button type="button" data-v="near">70+ days, not sent <span class="cnt" id="vNearCnt"></span></button><button type="button" data-v="soon">Coming up – 30 days <span class="cnt" id="tsAgency"></span></button><button type="button" data-v="plan">Budget</button><button type="button" data-v="terms">Agency terms</button></nav>
     <section class="section" data-vs="agency" data-v="now" hidden>
       <h2 class="section-title">Send to the collection agency <span class="tag" id="sendTag">0 users</span></h2>
       <p>Everyone who is <b>70+ days late</b> and meets <b>all</b> criteria below is added to this list automatically. Customers who are 70+ days late but miss a criterion are under <b>70+ days, not sent</b>, with the reason.</p>
@@ -558,7 +559,7 @@
       <div class="hint" id="tBudgetNote" style="margin:-4px 0 10px"></div>
       <div class="tw"><table class="d" id="tblBudget"><thead></thead><tbody></tbody></table></div>
     </section>
-    <section class="section" data-vs="agency" data-v="plan" hidden>
+    <section class="section" data-vs="agency" data-v="terms" hidden>
       <h2 class="section-title">What if the agency terms change?</h2>
       <p class="lead">How many cases are worth sending for each recovery rate and fee.</p><details class="how"><summary>How this works</summary><p>For everyone <span class="kSend">70</span>+ days late who is not paying enough to keep internally: how many cases are worth sending, and the total gain over handling them ourselves, for each combination of agency recovery rate and fee per case. Use it when negotiating with the agency. The outlined cell is today's setting (Logic levers).</p></details>
       <div id="tWhatIf" style="overflow:auto"></div>
@@ -568,18 +569,21 @@
 
   <!-- ================= DEURWAARDER ================= -->
   <div data-panel="deur" hidden>
-    <section class="section dw">
-      <h2 class="section-title">Sent to the deurwaarder <span class="tag" id="dwTag"></span></h2>
-      <p class="hint" id="dwUpd" style="margin:0 0 10px">Loading…</p>
-      <div class="dw-filter">
+    <nav class="tsub vnav" data-vg="deur" aria-label="Views"><button type="button" data-v="over">Overview</button><button type="button" data-v="speed">Payment speed</button><button type="button" data-v="chk">Data check <span class="cnt" id="vChkCnt"></span></button><button type="button" data-v="list">All cases</button></nav>
+    <section class="section dw dw-top">
+      <div class="dw-fbar"><button type="button" class="btn btn-secondary" id="dwFt" aria-expanded="false" aria-controls="dwFbox">Filters</button><span><b id="dwTag"></b> <span id="dwFs"></span></span><button type="button" id="dwReset" hidden>✕ Clear filters</button></div>
+      <p class="hint" id="dwUpd" style="margin:8px 0 0">Loading…</p>
+      <div class="dw-filter" id="dwFbox" hidden>
         <div class="dw-row"><span>Period sent</span><div>
           <select id="dwRange" title="Sent in"><option value="all">All time</option><option value="2024+">2024 up to now</option><option value="ytd">This year</option><option value="ly">Last year</option><option value="90">Last 90 days</option><option value="m">This month</option><option value="lm">Last month</option><option value="c">Choose dates…</option></select>
-          <span id="dwDates" hidden><input type="date" id="dwFrom" aria-label="Sent from"> to <input type="date" id="dwTo" aria-label="Sent up to"></span>
-          <button type="button" id="dwReset" hidden>✕ Clear filters</button></div></div>
+          <span id="dwDates" hidden><input type="date" id="dwFrom" aria-label="Sent from"> to <input type="date" id="dwTo" aria-label="Sent up to"></span></div></div>
         <div class="dw-chips" data-src="1"></div>
       </div>
-      <div class="tgrid" id="dwTiles"></div>
       <div id="dwNone" class="empty" hidden>No cases match these filters.<br><button type="button" class="btn btn-secondary" id="dwNoneClear" style="margin-top:12px">Clear filters</button></div>
+    </section>
+    <div data-vs="deur" data-v="over">
+    <section class="section dw" data-dwb>
+      <div class="tgrid" id="dwTiles"></div>
       <div id="dwTodo"></div>
     </section>
     <section class="section dw" data-dwb id="dwCmpBox">
@@ -587,6 +591,8 @@
       <div class="tw"><table class="d" id="dwCmp"><thead><tr><th>Deurwaarder</th><th class="n">Cases</th><th class="n">Still owed</th><th>Paid back</th><th class="n">Have paid</th><th class="n">Average time there</th><th>Last payment</th></tr></thead><tbody></tbody></table></div>
       <p class="hint" style="margin-top:10px">New cases have had less time to pay, so look at the average time too.</p>
     </section>
+    </div>
+    <div data-vs="deur" data-v="speed">
     <section class="section dw" data-dwb>
       <h2 class="section-title">How fast do they start paying? <span class="tag">sent from 2024</span></h2>
       <div class="tgrid" id="dwAnswer"></div>
@@ -599,13 +605,17 @@
       <details class="how"><summary>How this is worked out</summary><p>The clock starts on the day the case was sent and stops at the first payment in Suave admin (Loan tape → Deurwaarder). Suave has payment dates since 25 Aug 2025 (Mycomputer since 7 Oct 2025); older payments were entered in one go on those days. Who paid before that is shown as <b>paid, date not known</b> and is not used for the speed line. Older cases that had not paid yet by then do count from that day on. Payments are often entered in Suave in batches, so the real payment can be some days or weeks earlier; <b>at most</b> is the number if every first payment came right after the batch before it. The line stops where fewer than 15 cases are left to measure.</p></details>
       <details class="how"><summary>Show as table</summary><div id="dwTables"></div></details>
     </section>
+    </div>
+    <div data-vs="deur" data-v="chk">
     <section class="section dw" data-dwb id="dwChkBox">
       <h2 class="section-title">Data check <span class="tag" id="dwChkTag"></span></h2>
       <div class="dw-row dw-tabs"><div id="dwChkTabs"></div></div>
       <p class="hint" id="dwChkWhy" style="margin:10px 0"></p>
       <div class="tw"><table class="d" id="dwChk"><thead><tr><th>Customer</th><th>Dossier nr</th><th>Sent on</th><th class="n">Sent</th><th class="n">Paid</th><th>What to check</th></tr></thead><tbody></tbody></table></div>
-      <div class="row-btns" style="margin-top:12px"><button type="button" class="btn btn-secondary" id="dwChkAll"></button><button type="button" class="btn btn-secondary" id="dwChkCsv">Download all checks (CSV)</button></div>
+      <div class="row-btns" style="margin-top:12px"><button type="button" class="btn btn-secondary" id="dwChkCsv">Download all checks (CSV)</button></div>
     </section>
+    </div>
+    <div data-vs="deur" data-v="list">
     <section class="section dw" data-dwb id="dwListBox">
       <h2 class="section-title">Deurwaarder list <span class="tag" id="dwCount"></span></h2>
       <div class="tools"><input id="dwQ" type="search" placeholder="Search name, e-mail or dossier nr" style="flex:1;min-width:270px">
@@ -616,6 +626,7 @@
       <div class="tw"><table class="d" id="dwTbl"><thead><tr><th>Customer</th><th>Dossier nr</th><th>Sent on</th><th class="n">Balance sent</th><th class="n">Paid</th><th class="n">Balance now</th><th>First payment</th><th>Last payment</th></tr></thead><tbody></tbody></table></div>
       <nav class="dw-pages" id="dwPages" aria-label="Pages of the deurwaarder list"></nav>
     </section>
+    </div>
   </div>
 
   <!-- ================= CUSTOMERS ================= -->
@@ -968,10 +979,16 @@ function openTab(t){
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>openTab(b.dataset.tab)));
 document.addEventListener('click',e=>{ const g=e.target.closest('[data-goto]'); if(g){ e.preventDefault(); openTab(g.dataset.goto); if(g.dataset.view){ const [vg,v]=g.dataset.view.split(':'); openView(vg,v); } } });
 // views inside a tab (Agency, Customers): small switch bar, remembered per tab
-const VIEW_DEF={agency:'now',cust:'all'};
+const VIEW_DEF={agency:'now',cust:'all',today:'dec',deur:'over',rep:'find',setup:'use'}; let VIEW_HOOK=null;
+// Today, Reports and Setup: give every block a view, so each page is a few short tabs instead of one long scroll.
+(function(){ const nav=(g,B)=>`<nav class="tsub vnav" data-vg="${g}" aria-label="Views">${B.map(([v,l,id])=>`<button type="button" data-v="${v}">${l}${id?` <span class="cnt hot" id="${id}"></span>`:''}</button>`).join('')}</nav>`, set=(g,v,e)=>{ if(e){ e.dataset.vs=g; e.dataset.v=v; } };
+ [...$('overview').children].forEach(e=>set('today',e.querySelector('#icLive')?'ic':'dec',e)); $('overview').insertAdjacentHTML('afterbegin',nav('today',[['dec','Decisions'],['ic','Intercom','vIcCnt']]));
+ [...$('repBody').children].forEach(e=>set('rep',e.querySelector('#tRepPrint')?'dl':e.matches('.charts')||e.querySelector('#tMatrix')?'charts':'find',e)); $('repBody').insertAdjacentHTML('afterbegin',nav('rep',[['find','Key findings'],['charts','Charts'],['dl','Download report']]));
+ const S=document.querySelector('[data-panel="setup"]'), box=$('levers').closest('details'), sec=document.createElement('section'); [...S.children].forEach((e,i)=>set('setup',i===0?'use':e.contains(box)?'how':'once',e));
+ sec.className='section'; sec.innerHTML='<h2 class="section-title">Settings</h2><p class="lead">Change a number and all advice is worked out again.</p>'; sec.append($('setInfo'),$('levers')); box.remove(); S.append(sec); set('setup','set',sec); S.insertAdjacentHTML('afterbegin',nav('setup',[['use','Update the list'],['once','One-time setup'],['set','Settings'],['how','How it works']])); })();
 function openView(grp,v){ const bs=[...document.querySelectorAll(`[data-vg="${grp}"] [data-v]`)]; if(!bs.some(b=>b.dataset.v===v)) v=VIEW_DEF[grp];
- bs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v))); document.querySelectorAll(`section[data-vs="${grp}"]`).forEach(x=>x.hidden=x.dataset.v!==v);
- try{ localStorage.setItem('suave.agencyCheck.view.'+grp,v); }catch(e){} }
+ bs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v))); document.querySelectorAll(`[data-vs="${grp}"]`).forEach(x=>x.hidden=x.dataset.v!==v);
+ try{ localStorage.setItem('suave.agencyCheck.view.'+grp,v); }catch(e){} if(VIEW_HOOK) VIEW_HOOK(grp); }
 document.querySelectorAll('[data-vg]').forEach(nv=>{ const grp=nv.dataset.vg; nv.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>openView(grp,b.dataset.v)));
  let v=VIEW_DEF[grp]; try{ v=localStorage.getItem('suave.agencyCheck.view.'+grp)||v; }catch(e){} openView(grp,v); });
 
@@ -1346,6 +1363,15 @@ function rows(){
  return VIS.filter(u=>(!cf||((u.grp==='send'||u.grp==='final')&&u.scard&&u.scard.conf===cf))&&(!fa||u.act===fa)&&(!g||fa||u.grp===g)&&(!fc||u.cty===fc)&&cardMatch(u,$('fCard').value)&&hit(u,q))
   .sort((a,b)=>key==='dpd'?byPastDue(a,b):(()=>{const x=a[key],y=b[key];return (typeof x==='string'?x.localeCompare(y):x-y)*dir})());
 }
+// Long lists: numbered pages. The rows stay in the table, so search, sorting and downloads keep working on everyone.
+function pager(id,per){ if(innerWidth<760) per=Math.ceil(per/2); const T=$(id), B=T.tBodies[0], N=document.createElement('nav'); let page=1, sig=''; N.className='dw-pages'; N.setAttribute('aria-label','Pages'); (T.closest('.tw')||T).after(N);
+ const show=()=>{ const G=[]; [...B.rows].forEach(x=>x.classList.contains('det')&&G.length?G[G.length-1].push(x):G.push([x])); const s=G.length+'|'+(G[0]?G[0][0].cells[Math.min(1,G[0][0].cells.length-1)].textContent+G[0][0].cells[0].textContent:''); if(s!==sig){ sig=s; page=1; }
+  const P=Math.max(1,Math.ceil(G.length/per)); page=Math.min(page,P); G.forEach((g,i)=>g.forEach(x=>x.classList.toggle('pg-off',i<(page-1)*per||i>=page*per)));
+  const K=[...new Set([1,page-1,page,page+1,P])].filter(i=>i>=1&&i<=P).sort((a,b)=>a-b), btn=(i,l,x)=>`<button type="button" data-p="${i}" ${x||''}>${l}</button>`;
+  N.innerHTML=P>1?`<span class="cnt2">${(page-1)*per+1}–${Math.min(G.length,page*per)} of ${G.length}</span>`+btn(page-1,'‹','aria-label="Previous page"'+(page===1?' disabled':''))+K.map((i,j)=>(j&&i-K[j-1]>1?'<span>…</span>':'')+btn(i,i,i===page?'aria-current="page"':'')).join('')+btn(page+1,'›','aria-label="Next page"'+(page===P?' disabled':'')):''; };
+ N.onclick=e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; page=+b.dataset.p; show(); const top=T.getBoundingClientRect().top; if(top<0) window.scrollBy(0,top-90); const c=N.querySelector('[aria-current]'); if(c) c.focus({preventScroll:true}); };
+ new MutationObserver(show).observe(B,{childList:true}); show(); }
+[['tbl',15],['tblSend',8],['tblNear',8],['tblPipe',8],['tblBudget',10],['tblCall',10],['tblSusp',10],['dwChk',8],['tblFix',10],['tblSplit',10]].forEach(([i,p])=>pager(i,p));
 function drawTable(){
  if(!$('sortBy')){ $('fCty').insertAdjacentHTML('afterend',`<select id="sortBy" title="Sort by">${SORTS.map(([k,l])=>`<option value="${k}">Sort: ${l}</option>`).join('')}</select>`); $('sortBy').addEventListener('input',drawTable); }
  $('tbl').tHead.innerHTML='<tr><th>Customer</th><th class="r">Days late</th><th class="r">Balance</th><th>Last payment</th><th>Decision</th></tr>';
@@ -2022,7 +2048,7 @@ function drawIcLive(msg){
  const t=(q,v,l,hot)=>v||hot?`<button type="button" class="${hot&&v?'hot':''}" data-icq="${q}"><b>${v}</b><span>${l}</span></button>`:'';
  box.innerHTML=`<div class="icl">${t('ic:wait',wait.length,'waiting for our reply – answer first',1)}${t('ic:paid',paid.length,'card charged after the list was read')}${t('ic:replied',rep.length,'replied in the last 7 days')}${t('ic:silent',sil.length,'messaged 2+ times, never replied')}${t('ic:plan',plan.length,'payment plan active in Suave')}</div>
  <div class="row-btns" style="margin-top:8px"><span class="hint">${IC.snap?'Daily Intercom match from':'Intercom read'} ${icAgo(IC.at)} · ${found} of ${seen} customers found${seen<A.length?' (only customers 31+ days late are looked up)':''}${IC.err?` · <span class="no">${esc(IC.err)}</span>`:''}</span><button type="button" class="btn btn-secondary" data-icload="1">Refresh from Intercom</button></div>`;
- $('icTag').textContent=wait.length?`${wait.length} waiting for reply`:`${found} found`; $('icTag').style.background=wait.length?'':'#E7F6EF';
+ $('vIcCnt').textContent=wait.length||''; $('icTag').textContent=wait.length?`${wait.length} waiting for reply`:`${found} found`; $('icTag').style.background=wait.length?'':'#E7F6EF';
  if($('icSetupState')) $('icSetupState').textContent=`Connected – last read ${icAgo(IC.at)}, ${found} customers found.`;
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-icload]'); if(b){ e.preventDefault(); IC_TRIED=false; icLoad(true); return; }
@@ -2299,7 +2325,7 @@ function drawGuide(k){
  const pipe7=pipeline(k).filter(u=>u.toAg<=7), calls=callList(k);
  $('tsCall').textContent=VIS.length?cmQueue(k,'calls',true).length:''; $('tsToday').textContent=calls.length; $('tsAgency').textContent=pipe7.length||''; $('tsAgency').classList.toggle('hot',pipe7.length>0);
 }
-try{ const v=localStorage.getItem(TS_KEY); openSub(['call','today','negotiate'].includes(v)?v:'call'); }catch(e){ openSub('call'); }
+try{ const v=localStorage.getItem(TS_KEY); openSub(['call','today','negotiate','split','fix'].includes(v)?v:'call'); }catch(e){ openSub('call'); }
 // ---------- Call mode, promises and call log ----------
 // Outcomes are kept in this browser (the Suave tools server only stores the list itself); share them with Export / Import.
 const LOG_KEY='suave.agencyCheck.callLog.v1', BY_KEY='suave.agencyCheck.collector';
@@ -2425,7 +2451,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeMenu(); });
 $('file').addEventListener('click',closeMenu);
 // ---------- Deurwaarder tab ----------
 // The worker keeps one saved copy of Suave admin → Loan tape → Deurwaarder; it is shown at once and refreshed in the background when older than 10 minutes.
-let DW=null, DW_AT='', DW_ERR='', DW_BUSY=false, DW_P=1; const DW_PER=10;
+let DW=null, DW_AT='', DW_ERR='', DW_BUSY=false, DW_P=1; const DW_PER=innerWidth<760?5:10;
 const DAYMS=864e5, dwD=s=>s?Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10)):NaN, dwIso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const DW_CUT={S:'2025-08-25',M:'2025-10-07'}, DW_ISL={AW:'Aruba',CW:'Curaçao',SX:'St. Maarten'};
 const dwShow=s=>s?new Date(dwD(s)).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):'–';
@@ -2434,6 +2460,7 @@ const dwP=v=>v>0&&v<.5?'&lt;1%':(v<100&&v>=99.5?99:Math.round(v))+'%', dwPct=(a,
 const DWF={d:new Set(),y:new Set(),q:new Set(),s:new Set()}, dwOff=x=>x.deur||'Not filled in', dwY=x=>x.at.slice(0,4), dwQ=x=>x.at?'Q'+(1+Math.floor((+x.at.slice(5,7)-1)/3)):'';
 function dwChips(){ const row=(k,l,v)=>`<div class="dw-row"><span>${l}</span><div>`+[['','All'],...v.map(x=>Array.isArray(x)?x:[x,x])].map(([x,n])=>`<button type="button" data-k="${k}" data-v="${esc(x)}" aria-pressed="${x?DWF[k].has(x):!DWF[k].size}">${esc(n)}</button>`).join('')+'</div></div>', u=f=>[...new Set(DW.map(f).filter(Boolean))].sort();
  document.querySelectorAll('.dw-chips').forEach(b=>{ b.innerHTML=row('d','Deurwaarder',u(dwOff))+row('y','Sent in year',u(dwY).filter(y=>y>=(b.dataset.from||'')))+(DWF.y.size||DWF.q.size?row('q','Quarter',['Q1','Q2','Q3','Q4']):'')+(b.dataset.src?row('s','Customers of',[['S','Suave'],['M','Mycomputer']]):''); });
+ { const rg=$('dwRange'), P=[rg.value==='c'?[dwShow($('dwFrom').value),dwShow($('dwTo').value)].join(' to '):rg.value==='all'?'':rg.selectedOptions[0].text,...['d','y','q'].map(k=>[...DWF[k]].join(', ')),[...DWF.s].map(x=>x==='M'?'Mycomputer':'Suave').join(', ')].filter(Boolean); $('dwFs').textContent=P.length?'· '+P.join(' · '):'· all cases'; }
  $('dwDates').hidden=$('dwRange').value!=='c'; $('dwReset').hidden=$('dwRange').value==='all'&&!Object.values(DWF).some(s=>s.size); }
 // Customers who already have an open deurwaarder case, by Suave ID or e-mail.
 let DW_OPEN=new Set(); const atDeur=u=>DW_OPEN.has('i'+u.id)||(!!u.email&&DW_OPEN.has('e'+String(u.email).toLowerCase()));
@@ -2505,7 +2532,7 @@ function drawDwTodo(L){ const T=DW_TODO.map(([l,f],i)=>{ const c=L.filter(f); re
  const q=new Set(DW_CHK.flatMap(c=>c.rows.map(r=>r.x))).size, C=q?`<button type="button" data-dwtodo="chk"><b>${q}</b><span>Records to correct</span><small>dossier numbers and payments</small></button>`:'';
  $('dwTodo').innerHTML=T||C?`<h3 class="dw-h3">To follow up</h3><div class="dw-todo">${T}${C}</div>`:''; }
 // ---- data check: records that look wrong. It only points them out; correct them in Suave admin.
-let DW_CHK=[], DW_CK='', DW_CALL=false;
+let DW_CHK=[], DW_CK='';
 const dwWords=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[^a-z ]/g,'').split(/\s+/).filter(w=>w.length>2);
 const dwSame=(a,b)=>(!!a.uid&&a.uid===b.uid)||(!!a.email&&a.email===b.email)||dwWords(a.name).filter(w=>dwWords(b.name).includes(w)).length>=2;
 function dwChecks(L){ const inL=new Set(L), by={}, nr=x=>x.dos.trim(); DW.forEach(x=>{ if(dwHasDos(x)) (by[nr(x)]=by[nr(x)]||[]).push(x); });
@@ -2517,11 +2544,10 @@ function dwChecks(L){ const inL=new Set(L), by={}, nr=x=>x.dos.trim(); DW.forEac
   {k:'over',l:'Paid too much',why:'Paid at least 10% and Fl 50 more than was sent. A payment may be on the wrong person, or costs were added later.',rows:L.filter(over).sort((a,b)=>shared.has(b)-shared.has(a)||a.bal-b.bal).map(x=>({x,t:extra(x)+(shared.has(x)?' · number is also on another customer':''),hot:shared.has(x)}))},
   {k:'none',l:'No dossier number',why:'Open cases without a number. Ask the deurwaarder for it.',rows:L.filter(x=>x.bal>0&&!dwHasDos(x)).sort((a,b)=>b.bal-a.bal).map(x=>({x,t:x.dos.trim()?`Note in Suave: ${x.dos.trim()}`:'Ask for the number'}))},
   {k:'odd',l:'Incomplete number',why:'A dossier number has 5 digits after the dot. The last zero often got lost.',rows:L.filter(dwOddDos).map(x=>({x,t:guess(x)}))}]; }
-function drawDwChk(){ const C=DW_CHK.filter(c=>c.rows.length), c=C.find(x=>x.k===DW_CK)||C[0]; $('dwChkBox').hidden=!c; if(!c) return; const R=DW_CALL?c.rows:c.rows.slice(0,5);
+function drawDwChk(){ const C=DW_CHK.filter(c=>c.rows.length), c=C.find(x=>x.k===DW_CK)||C[0]; $('vChkCnt').textContent=new Set(C.flatMap(z=>z.rows.map(r=>r.x))).size||''; $('dwChkCsv').hidden=$('dwChk').hidden=!c; if(!c){ $('dwChkTag').textContent=''; $('dwChkTabs').innerHTML=''; $('dwChkWhy').textContent='Nothing to correct in this selection.'; $('dwChk').tBodies[0].innerHTML=''; return; } const R=c.rows;
  $('dwChkTag').textContent=n(new Set(C.flatMap(z=>z.rows.map(r=>r.x))).size,'case'); $('dwChkWhy').textContent=c.why;
  $('dwChkTabs').innerHTML=C.map(z=>`<button type="button" data-ck="${z.k}" aria-pressed="${z===c}">${z.l} (${z.rows.length})</button>`).join('');
- $('dwChk').tBodies[0].innerHTML=R.map(({x,t,hot})=>`<tr><td data-l="Customer"><b>${esc(x.name||x.email)}</b><div class="sub2">${esc([DW_ISL[x.cty]||x.cty,x.deur||'no deurwaarder',x.src==='M'?'Mycomputer':'Suave'].join(' · '))}</div></td><td data-l="Dossier nr">${esc(x.dos||'–')}</td><td data-l="Sent on">${dwShow(x.at)}</td><td class="n" data-l="Sent">${dwFl(dwSent(x))}</td><td class="n" data-l="Paid">${x.paid>0?dwFl(x.paid):'–'}</td><td data-l="What to check"${hot?' class="no"':''}>${esc(t)}</td></tr>`).join('');
- $('dwChkAll').hidden=c.rows.length<=5; $('dwChkAll').textContent=DW_CALL?'Show fewer':`Show all ${c.rows.length}`; }
+ $('dwChk').tBodies[0].innerHTML=R.map(({x,t,hot})=>`<tr><td data-l="Customer"><b>${esc(x.name||x.email)}</b><div class="sub2">${esc([DW_ISL[x.cty]||x.cty,x.deur||'no deurwaarder',x.src==='M'?'Mycomputer':'Suave'].join(' · '))}</div></td><td data-l="Dossier nr">${esc(x.dos||'–')}</td><td data-l="Sent on">${dwShow(x.at)}</td><td class="n" data-l="Sent">${dwFl(dwSent(x))}</td><td class="n" data-l="Paid">${x.paid>0?dwFl(x.paid):'–'}</td><td data-l="What to check"${hot?' class="no"':''}>${esc(t)}</td></tr>`).join(''); }
 function drawDwCmp(L){ const G={}; L.forEach(x=>(G[dwOff(x)]=G[dwOff(x)]||[]).push(x)); const K=Object.keys(G).sort((a,b)=>(a==='Not filled in')-(b==='Not filled in')||G[b].length-G[a].length); $('dwCmpBox').hidden=K.length<2; if(K.length<2) return;
  $('dwCmp').tBodies[0].innerHTML=K.map(k=>{ const l=G[k],s=f=>l.reduce((a,x)=>a+f(x),0),sent=s(dwSent),paid=s(x=>x.paid),pc=sent>0?100*paid/sent:0,D=l.filter(x=>x.at),mo=D.length?D.reduce((a,x)=>a+(Date.now()-dwD(x.at)),0)/D.length/DAYMS/MON:null,last=l.map(dwLast).sort().pop();
   return `<tr><td data-l="Deurwaarder"><b>${esc(k)}</b></td><td class="n" data-l="Cases">${l.length}</td><td class="n" data-l="Still owed">${fl(s(dwOpen))}</td><td data-l="Paid back"><span class="dw-bar"><i style="width:${Math.min(100,pc).toFixed(1)}%"></i></span><b>${dwP(pc)}</b></td><td class="n" data-l="Have paid">${dwPct(l.filter(x=>x.paid>0).length,l.length)}</td><td class="n" data-l="Average time there">${mo===null?'–':n(Math.round(mo),'month')}</td><td data-l="Last payment">${last?dwShow(last):'–'}</td></tr>`; }).join(''); }
@@ -2554,11 +2580,12 @@ document.querySelector('[data-panel="deur"]').addEventListener('click',e=>{ cons
 ['dwDos','dwSt','dwSort'].forEach(i=>$(i).addEventListener('change',()=>{ DW_P=1; drawDwList(); })); $('dwQ').addEventListener('input',()=>{ DW_P=1; drawDwList(); });
 $('dwPages').onclick=e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; DW_P=+b.dataset.p; drawDwList(); const f=$('dwPages').querySelector('[aria-current]'); if(f) f.focus({preventScroll:true}); };
 $('dwReset').onclick=()=>{ Object.values(DWF).forEach(s=>s.clear()); ['dwQ','dwDos','dwSt','dwFrom','dwTo'].forEach(i=>$(i).value=''); $('dwRange').value='all'; DW_P=1; drawDeur(); };
-$('dwChkTabs').onclick=e=>{ const b=e.target.closest('[data-ck]'); if(b){ DW_CK=b.dataset.ck; DW_CALL=false; drawDwChk(); } };
-$('dwChkAll').onclick=()=>{ DW_CALL=!DW_CALL; drawDwChk(); };
+$('dwChkTabs').onclick=e=>{ const b=e.target.closest('[data-ck]'); if(b){ DW_CK=b.dataset.ck; drawDwChk(); } };
 $('dwChkCsv').onclick=()=>csvDownload('deurwaarder-data-check',['Check','Name','User ID','E-mail','Dossier nr','Deurwaarder','Suave / Mycomputer','Sent on','Sent','Paid','What to check'],DW_CHK.flatMap(c=>c.rows.map(({x,t})=>[c.l,x.name,x.uid,x.email,x.dos,x.deur,x.src==='M'?'Mycomputer':'Suave',x.at,dwSent(x).toFixed(2),x.paid.toFixed(2),t])));
+$('dwFt').onclick=()=>{ const o=$('dwFbox').hidden; $('dwFbox').hidden=!o; $('dwFt').setAttribute('aria-expanded',String(o)); $('dwFt').textContent=o?'Hide filters':'Filters'; };
 $('dwNoneClear').onclick=()=>$('dwReset').click();
-$('dwTodo').onclick=e=>{ const b=e.target.closest('[data-dwtodo]'); if(!b) return; if(b.dataset.dwtodo==='chk'){ $('dwChkBox').scrollIntoView({behavior:'smooth',block:'start'}); return; } const T=DW_TODO[+b.dataset.dwtodo]; ['dwQ','dwDos','dwSt'].forEach(i=>$(i).value=''); $(T[2]).value=T[3]; $('dwSort').value='bal'; DW_P=1; drawDwList(); $('dwListBox').scrollIntoView({behavior:'smooth',block:'start'}); };
+$('dwTodo').onclick=e=>{ const b=e.target.closest('[data-dwtodo]'); if(!b) return; if(b.dataset.dwtodo==='chk'){ openView('deur','chk'); return; } const T=DW_TODO[+b.dataset.dwtodo]; ['dwQ','dwDos','dwSt'].forEach(i=>$(i).value=''); $(T[2]).value=T[3]; $('dwSort').value='bal'; DW_P=1; drawDwList(); openView('deur','list'); };
+VIEW_HOOK=g=>{ if(g==='deur'&&DW) drawDeur(); }; // the line chart needs its real width
 $('dwCsv').onclick=()=>csvDownload('deurwaarder-list',['User ID','Name','Island','E-mail','Phone','Dossier nr','Deurwaarder','Suave / Mycomputer','Sent on','Balance sent','Paid','Balance now','Interest in Suave (not a part of Balance now)','Principal in Suave (not a part of Balance now)','First payment (days after sending)','Last payment','Stripe'],dwRows().map(x=>[x.uid,x.name,DW_ISL[x.cty]||x.cty,x.email,x.phone,x.dos,x.deur,x.src==='M'?'Mycomputer':'Suave',x.at,dwSent(x).toFixed(2),x.paid.toFixed(2),x.bal.toFixed(2),x.int.toFixed(2),x.pr.toFixed(2),x.paid>0?(dwKnown(x)?dwAge(x,dwFirst(x)):'not known'):'',dwKnown(x)||dwLast(x)>DW_CUT[x.src]?dwLast(x):'',x.sid?'https://dashboard.stripe.com/customers/'+x.sid:'']));
 let dwRz; window.addEventListener('resize',()=>{ clearTimeout(dwRz); dwRz=setTimeout(()=>drawDeur(),200); });
 // ---------- start ----------
