@@ -25,6 +25,8 @@
   .bar-search kbd{ position:absolute; right:10px; top:50%; transform:translateY(-50%); font:600 11px/1 var(--font); padding:4px 6px; border-radius:5px; background:rgba(255,255,255,.2); color:#fff; border:1px solid rgba(255,255,255,.35); }
   .bar-search input:focus ~ kbd{ display:none; }
   .sr-only{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  .bar-logout{ font:600 13.5px Montserrat, var(--font); color:#347AF0; background:#EEF4FE; border:0; border-radius:999px; padding:8px 14px; text-decoration:none; white-space:nowrap; flex:none; transition:background .15s ease; }
+  .bar-logout:hover{ background:#DCE8FD; }
 
   .home{ min-height:calc(100vh - 140px); display:flex; align-items:center; justify-content:center; padding:32px 16px 96px; box-sizing:border-box; }
   .grid{ list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3, 170px); gap:56px; justify-content:center; }
@@ -165,6 +167,7 @@
       <input id="finder" type="search" placeholder="Search…" autocomplete="off">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M20 20L16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <kbd>/</kbd></label>
+    <a class="bar-logout" href="/auth/logout">Log out</a>
   </div>
 </header>
 <main class="page home">
