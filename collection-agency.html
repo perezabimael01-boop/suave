@@ -355,6 +355,8 @@
   .callnow-row{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:12px; }
   #callNow{ font-size:16px; min-height:44px; padding:10px 22px; background:#fff; color:#347AF0; }
   .app-bar{ position:static !important; } /* do not cover headings and filters while scrolling */
+  .row-btns{ gap:10px; align-items:center; } main button.btn-secondary{ border:1px solid #A9C6DE; }
+  .reality{ border:1px solid #BFE3D0; background:#F3FAF6; border-radius:10px; padding:14px 16px; margin:12px 0; } .reality.warn{ border-color:#F0C9A8; background:#FFF8F1; } .reality p{ margin:6px 0 10px; } .reality .mini{ max-width:460px; }
   #dwTbl td.n{ white-space:nowrap !important; } .dw-st{ font-size:12.5px; white-space:nowrap; }
   .callbtn{ display:inline-flex; align-items:center; gap:6px; background:#12805C; color:#fff !important; border-radius:999px; padding:5px 12px; font-weight:600; font-size:13.5px; text-decoration:none; white-space:nowrap; }
   .callbtn:hover{ filter:brightness(1.08); }
@@ -522,6 +524,7 @@
     <section class="section" data-vs="agency" data-v="now" hidden>
       <h2 class="section-title">Send to the collection agency <span class="tag" id="sendTag">0 users</span></h2>
       <p>Everyone who is <b>70+ days late</b> and meets <b>all</b> criteria below is added to this list automatically. Customers who are 70+ days late but miss a criterion are under <b>70+ days, not sent</b>, with the reason.</p>
+      <div class="reality" data-reality hidden></div>
       <details class="how"><summary>The 4 criteria every customer on this list meets</summary><div class="crit" id="crit" style="margin-top:8px"></div></details>
       <div class="tools"><span class="sp"></span><button type="button" class="btn btn-secondary" id="csvSend">Download list (CSV)</button></div>
       <div class="tw"><table class="d" id="tblSend"><thead></thead><tbody></tbody></table></div>
@@ -541,6 +544,7 @@
     <section class="section" data-vs="agency" data-v="plan" hidden>
       <h2 class="section-title">Agency budget planner</h2>
       <p class="lead">If agency fees are limited, send the cases where the agency gains the most.</p><details class="how"><summary>How this works</summary><p>If the agency fees we can pay this month are limited, send the cases where the agency gains the most over handling it ourselves first. Enter the budget; empty = send everyone on the list.</p></details>
+      <div class="reality" data-reality hidden></div>
       <div class="tools"><label for="tBudget" class="hint" style="margin:0">Fee budget this month (Fl)</label><input id="tBudget" type="number" min="0" step="250" style="width:150px"><span class="sp"></span><button type="button" class="btn btn-secondary" id="tBudgetCsv">Download selected (CSV)</button></div>
       <div class="tgrid" id="tBudgetSum"></div>
       <div class="hint" id="tBudgetNote" style="margin:-4px 0 10px"></div>
@@ -977,6 +981,8 @@ const byPastDue=(a,b)=>(b.dpd-a.dpd)||(b.pd-a.pd);
 const fl=v=>'Fl '+Math.round(v).toLocaleString('en-US');
 const flk=v=>v>=1000?'Fl '+(v/1000).toFixed(v>=100000?0:1).replace(/\.0$/,'')+'k':'Fl '+Math.round(v);
 const TODAY=new Date();TODAY.setHours(0,0,0,0);
+// The page is often left open overnight: move TODAY along, so deadlines and "days since" stay right.
+function freshToday(){ const d=new Date(); d.setHours(0,0,0,0); const moved=+d!==+TODAY; TODAY.setTime(+d); return moved; }
 const daysSince=d=>{if(!d)return null;const x=new Date(String(d).slice(0,10)+'T00:00:00');return isNaN(x)?null:Math.round((TODAY-x)/864e5)};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=s=>+String(s??0).replace(/,/g,'')||0;
@@ -1001,6 +1007,8 @@ function cardOptions(sel,list,allLabel){ const cur=sel.value, cnt={}; list.forEa
 function hit(u,q){ q=String(q||'').trim().toLowerCase(); if(!q) return true; const d=digits(q);
  return String(u.name||'').toLowerCase().includes(q)||String(u.email||'').toLowerCase().includes(q)||String(u.id)===q||(d.length>=4&&digits(u.phone).includes(d)); }
 
+// Suave currently marks (almost) every customer as "has small claim". A mark on more than half of the list says nothing about one customer, so it is ignored then.
+let CLAIM_OK=true;
 const unreadPay=u=>!!(u.detailFailed||(u.sig&&!u.sig.since&&!num(u.tot)));
 function evaluate(u,k){
  // New lists: principal + interest balance straight from the loan tape. Not in the loan tape (no open loan there): use the past due amount and flag it.
@@ -1026,7 +1034,7 @@ function evaluate(u,k){
  if(g.emp) add('+','Employer known – can contact employer / payslip',1.15);
  if(unreadPay(u)) S.push(['–','Account details could not be read from Suave – phone, card and payments unknown']);
  else if(g.phone===0) add('–','No phone number',.85);
- if(g.smallClaim) S.push(['–','Small claim already registered in Suave – check its status before sending']);
+ if(g.smallClaim&&CLAIM_OK) S.push(['–','Small claim already registered in Suave – check its status before sending']);
  if(unreadPay(u)){} else if(g.noCard) add('–','No card on file',.85); else if(g.cardExp) add('–','Card on file expired',.9);
  if(g.decl) add('–',/insufficient/i.test(g.decl)?'Last card charge: insufficient funds':`Last card charge declined (${g.decl.replace(/_/g,' ')})`,.95);
  if(g.since){ const mo=(TODAY-new Date(g.since))/(30.4*864e5); if(mo>=24) add('+',`Customer for ${Math.floor(mo/12)} years`,1.1); else if(mo<6) add('–','New customer (less than 6 months)',.85); }
@@ -1238,6 +1246,7 @@ $('tglDm').addEventListener('click',e=>{ e.preventDefault(); $('tblDm').hidden=!
 
 // ---------- render ----------
 function render(){
+ freshToday(); CLAIM_OK=USERS.filter(u=>u.sig&&u.sig.smallClaim).length<=USERS.length/2;
  const k=K(); USERS.forEach(u=>evaluate(u,k)); const ISL=island(); const inIsl=u=>!ISL||u.cty===ISL; VIS=USERS.filter(u=>u.tb>=k.min&&inIsl(u)&&!SENT[u.id]); HIDDEN=USERS.filter(u=>u.tb<k.min&&inIsl(u)&&!SENT[u.id]); drawSent(); drawDeur();
  const has=USERS.length>0; $('noData').hidden=has; $('overview').hidden=!has;
  const G={}; GROUPS.forEach(g=>G[g[0]]={n:0,p:0,pd:0}); VIS.forEach(u=>{G[u.grp].n++;G[u.grp].p+=u.tb;G[u.grp].pd+=u.pd});
@@ -1328,7 +1337,7 @@ $('fAct').addEventListener('input',()=>{window.__grp='';window.__conf='';drawTab
 $('levers').addEventListener('input',()=>USERS.length&&render());
 function csvDownload(name,head,rows){
  const csv='﻿'+[head].concat(rows).map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(';')).join('\r\n');
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=name+'-'+new Date().toISOString().slice(0,10)+'.csv';a.click();
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=name+'-'+dwIso(new Date())+'.csv';a.click();
 }
 $('csv').onclick=()=>csvDownload('collection-agency-check',['ID','Name','Country','Days late','Past due','Principal + interest balance','Principal balance','Interest balance','Paid %','Last payment','Days since last payment','Last paid amount','Last payment % of past due','Collected last 90 days','Notes','EV internal','EV agency','Agency advantage','Risk score','Recommended action','Why','Signals (+ helps internal, – against)'],
  rows().map(u=>[u.id,u.name,u.cty,u.dpd,u.pd.toFixed(2),u.tb.toFixed(2),num(u.op).toFixed(2),(u.interest||0).toFixed(2),Math.round(u.ratio*100),u.lastShow,u.ds===99999?'':u.ds,num(u.lastAmt).toFixed(2),u.pctLast<0?'':Math.round(u.pctLast*100),(u.a90||0).toFixed(2),u.notes,u.evI.toFixed(0),u.evA.toFixed(0),u.adv.toFixed(0),u.score,u.act,u.why,(u.sigs||[]).map(x=>x[0]+' '+x[1]).join(' | ')]));
@@ -1455,7 +1464,7 @@ $('clearSaved').addEventListener('click',async()=>{
 $('loginBtn').addEventListener('click',async()=>{ conn={url:WORKER,key:$('sKey').value.trim()}; setConn(conn); $('loginMsg').textContent='Logging in…'; await loadSaved(); });
 $('sKey').addEventListener('keydown',e=>{ if(e.key==='Enter') $('loginBtn').click(); });
 $('levers').addEventListener('change',()=>{ try{ localStorage.setItem(LSTORE, JSON.stringify(K())); }catch(e){} });
-setInterval(()=>META&&showUpdated(),60000);
+setInterval(()=>{ if(META) showUpdated(); if(freshToday()&&USERS.length) render(); },60000);
 
 $('paste').addEventListener('click',async()=>{
  try{
@@ -1559,8 +1568,9 @@ function policy(u){
  if(g.noCard||g.cardExp||g.decl) checks.push('Card does not work – ask for a bank transfer or a new card.');
  if(op<1&&interest>0) checks.push('Principal is fully repaid – only interest is left.');
  if(u.token) checks.push('Last payment was only a token amount – do not count it as paying.');
+ if(atDeur(u)) checks.unshift('Already has an open case at the deurwaarder (same e-mail or ID) – check that case before you contact them.');
  if(g.emp) checks.push('Employer known – contact the employer only if the contract allows it.');
- const last=u.ds===99999?'never paid':`last payment ${u.ds} days ago`+(u.pctLast>=0?` (${Math.round(u.pctLast*100)}% of the past due)`:'');
+ const last=u.ds===99999?'never paid':(u.ds===0?'last payment today':`last payment ${n(u.ds,'day')} ago`)+(u.pctLast>=0?` (${Math.round(u.pctLast*100)}% of the past due)`:'');
  const col=num(u.a90)>0?`${fl(u.a90)} collected in 90 days`:'nothing collected in 90 days';
  const plus=(u.sigs||[]).filter(x=>x[0]==='+').map(x=>x[1].toLowerCase()), minus=(u.sigs||[]).filter(x=>x[0]==='–').map(x=>x[1].toLowerCase());
  const odds=`${Math.round(u.cure*100)}% chance they pay if we keep chasing`;
@@ -1570,9 +1580,11 @@ function policy(u){
   settle:`${u.dpd} days late, ${last}, ${col}. ${op<1?`Principal balance is Fl 0 – only interest balance ${fl(u.tb)} left.`:`Interest balance ${fl(interest)} of ${fl(u.tb)} principal + interest balance.`} Collecting ${fl(settle)} now beats the agency (${fl(u.evA)} after fee, ~${k.wait} months) and chasing (${fl(u.evI)}).`,
   plan:`${u.dpd} days late, ${last}, ${col}. Chasing ourselves is expected to bring in ${fl(u.evI)}, the agency only ${fl(u.evA)} after its fee${plus.length?` – and the customer ${plus.slice(0,2).join(', ')}`:''}.`,
   keep:`Still paying: ${last}, ${fl(u.a30||0)} collected in the last 30 days. Keep them on track and clear the rest of the past due.`}[dec];
- const D=dl(), hi='Hi, this is Suave. ';
+ const D=dl(), hi=u.icWait?'Hi, this is Suave. Thank you for your message, and sorry for the wait. ':'Hi, this is Suave. ';
+ // Never tell somebody who paid in the last 30 days that their payments have stopped.
+ const paidLately=u.ds<=30, gap=paidLately?'your recent payments do not cover the full amount due':'your recent payments have stopped', Gap=gap[0].toUpperCase()+gap.slice(1);
  // History line: only call them a good payer when the payment history says so.
- const H=(u.histTxt==='Good'||u.histTxt==='Average')?(num(u.paid)>=2?`You have been a good payer with us – ${num(u.paid)} installments paid – but your recent payments have stopped. `:'You have always been a good payer with us, but your recent payments have stopped. '):'Your recent payments have stopped. ';
+ const H=(u.histTxt==='Good'||u.histTxt==='Average')?(num(u.paid)>=2?`You have been a good payer with us – ${num(u.paid)} installments paid – but ${gap}. `:`You have always been a good payer with us, but ${gap}. `):`${Gap}. `;
  const sayAuto={
   agency:`${hi}${H}Despite our reminders and final notice, your account is still ${u.dpd} days late with ${fl(pd)} past due. Your file has now been handed to our collection agency, who will contact you about the payment.`,
   final:`${hi}${H}Your account is now ${u.dpd} days late with ${fl(pd)} past due. We want to help you get back on track: reply to this message or call us to agree a payment. If we have not heard from you by ${D}, your file goes to a collection agency.`,
@@ -1583,8 +1595,9 @@ function policy(u){
 }
 function advDecision(u){ return policy(u).dec; }
 // Claude's text names days late, amount and deadline: use it only while those are still the same.
-function advKey(u){ const P=policy(u); return [u.dpd,Math.round(u.pd),P.dec,dstr(P.deadline)].join('|'); }
-function advOf(u){ const a=ADV[u.id]; return a&&a.key===advKey(u)?a:null; }
+function advKey(u){ const P=policy(u); return ['v2',u.dpd,Math.round(u.pd),P.dec,dstr(P.deadline),u.ds<=30?'paid':'',u.icWait?'waiting':''].join('|'); }
+function advOf(u){ const a=ADV[u.id]; if(!a||a.key!==advKey(u)) return null;
+ return u.ds<=30&&/payments?\b[^.]*\bstopped/i.test(a.say||'')?Object.assign({},a,{say:''}):a; } // paid lately: then use the page's own message
 // Facts sent to Claude for one case: numbers only, no name, ID, e-mail or phone.
 function caseFacts(u){ const P=policy(u); return {
  decision:DEC_NAME[P.dec], offer:P.offer, deadline:P.deadline?dstr(P.deadline):'none – hand over now', payment_history:u.histTxt+' ('+u.hist+'/100)', if_no_payment_by_deadline:P.ifNo,
@@ -1592,7 +1605,7 @@ function caseFacts(u){ const P=policy(u); return {
  installments_paid:u.paid+' of '+u.tot, last_payment_days_ago:u.ds===99999?'never':u.ds, last_payment_pct_of_past_due:u.pctLast>=0?Math.round(u.pctLast*100):null,
  collected_last_30_days:Math.round(u.a30||0), collected_last_90_days:Math.round(u.a90||0), collection_notes_logged:u.notes||0,
  chance_pays_if_we_keep_chasing_pct:Math.round(u.cure*100), expected_internal:Math.round(u.evI), expected_via_agency_after_fee:Math.round(u.evA), signals:(u.sigs||[]).map(x=>x[0]+' '+x[1]), intercom:(I=>I?{waiting_for_our_reply:!!I.waitAt,last_reply_days_ago:I.lastReplied?Math.round(icDays(I.lastReplied)):'never',our_messages_without_reply_60d:I.silent,active_payment_plan:!!I.plan,card_charged_after_list:!!icPaidSince(I)}:'not loaded')(icOf(u)) }; }
-const ADV_Q='You are a senior credit-risk and collections specialist at Suave (consumer loans, Aruba/Curaçao/St. Maarten, amounts in Fl). For each case the DECISION, OFFER and DEADLINE are fixed by Suave policy – do not change or question them. For "Send to agency" there is no offer and no deadline: the customer was already informed several times, so SAY only tells them the file has been handed to the collection agency – never give more time. Write exactly one line per case in this format: "C1 | WHY: <max 25 words: the 2–3 facts from the data that justify the decision> | SAY: <WhatsApp message to the customer, max 50 words, polite and firm, starting \"Hi, this is Suave.\": first their payment history from the data (only if payment_history is Good or Average: they have been a good payer with us, with the installments paid, but their recent payments have stopped; otherwise only that their recent payments have stopped), then days late and past due amount, then invite them to reply or call us to agree a payment, and the deadline date. NEVER mention plan amounts, months, installment sizes or settlement amounts – only offer a payment. No name, no greeting placeholder> | WATCH: <one risk or thing to verify, max 12 words, or ->". Use only facts in the data. Never guess about the customer\'s life, job or intentions. No markdown.';
+const ADV_Q='You are a senior credit-risk and collections specialist at Suave (consumer loans, Aruba/Curaçao/St. Maarten, amounts in Fl). For each case the DECISION, OFFER and DEADLINE are fixed by Suave policy – do not change or question them. For "Send to agency" there is no offer and no deadline: the customer was already informed several times, so SAY only tells them the file has been handed to the collection agency – never give more time. Write exactly one line per case in this format: "C1 | WHY: <max 25 words: the 2–3 facts from the data that justify the decision> | SAY: <WhatsApp message to the customer, max 50 words, polite and firm, starting \"Hi, this is Suave.\": first their payment history from the data (only if payment_history is Good or Average: they have been a good payer with us, with the installments paid, but their recent payments have stopped; otherwise only that their recent payments have stopped. If last_payment_days_ago is 30 or less, never say payments have stopped: say their recent payments do not cover the full amount due), then days late and past due amount, then invite them to reply or call us to agree a payment, and the deadline date. NEVER mention plan amounts, months, installment sizes or settlement amounts – only offer a payment. No name, no greeting placeholder> | WATCH: <one risk or thing to verify, max 12 words, or ->". Use only facts in the data. Never guess about the customer\'s life, job or intentions. No markdown.';
 function parseAdv(text,n){ const out={}; String(text||'').split(/\n+/).forEach(l=>{ const m=l.replace(/\*/g,'').match(/^\s*[-•]?\s*C(\d+)\s*[|:.\-–]\s*(.*)$/); if(!m||+m[1]<1||+m[1]>n) return;
   const part=(key)=>{ const r=new RegExp(key+'\\s*:\\s*([^|]*)','i').exec(m[2]); return r?r[1].trim():''; };
   const why=part('WHY'), say=part('SAY').replace(/^["“]|["”]$/g,''), watch=part('WATCH');
@@ -1855,16 +1868,19 @@ const IC_GROUPS=[
  ['rem','Payment reminders','Keep chasing internally, 1+ days late – template by days late',u=>u.grp==='internal'&&u.dpd>=1,''],
  ['final','Final notice','Final-notice group – final notice template',u=>u.grp==='final','60plus'],
  ['agency','Before hand-over to agency','Send-to-agency list – 60+ template, then hand over (no new deadline)',u=>u.grp==='send','60plus']];
+// Nobody in these groups gets an automatic message: they need a person, or the message would be wrong.
+function icSkip(u){ const I=icOf(u); return I&&I.waitAt?'waiting for our reply':I&&icPaidSince(I)?'card charged after the list':u.act===ACT.hold?'on hold':atDeur(u)?'already at the deurwaarder':''; }
+function icSkipTxt(L){ const c={}; L.forEach(u=>{ const s=icSkip(u); if(s) c[s]=(c[s]||0)+1; }); return Object.entries(c).map(([s,x])=>`${x} ${s}`).join(', '); }
 function drawIc(){
- $('icButtons').innerHTML=IC_GROUPS.map(([k,l,sub,f])=>{ const list=VIS.filter(f), ok=list.filter(u=>u.email).length;
-  return `<button type="button" class="icbtn" data-ic="${k}" ${ok?'':'disabled'}><b>${l}</b><span>${ok} user${ok===1?'':'s'}${list.length>ok?` · ${list.length-ok} without e-mail`:''}</span><small>${sub}</small></button>`; }).join('');
+ $('icButtons').innerHTML=IC_GROUPS.map(([k,l,sub,f])=>{ const all=VIS.filter(f), list=all.filter(u=>!icSkip(u)), skip=icSkipTxt(all), ok=list.filter(u=>u.email).length;
+  return `<button type="button" class="icbtn" data-ic="${k}" ${ok?'':'disabled'}><b>${l}</b><span>${ok} user${ok===1?'':'s'}${list.length>ok?` · ${list.length-ok} without e-mail`:''}</span><small>${sub}</small>${skip?`<small><b>Left out:</b> ${skip}</small>`:''}</button>`; }).join('');
  document.querySelectorAll('[data-ic]').forEach(b=>b.onclick=()=>copyIc(b.dataset.ic));
 }
 function b64url(str){ const bytes=new TextEncoder().encode(str); let bin=''; for(let i=0;i<bytes.length;i+=8192) bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192)); return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
 async function copyIc(k){
- const g=IC_GROUPS.find(x=>x[0]===k); const list=VIS.filter(g[3]).filter(u=>u.email).sort(byPastDue);
+ const g=IC_GROUPS.find(x=>x[0]===k); const skip=icSkipTxt(VIS.filter(g[3])), list=VIS.filter(g[3]).filter(u=>u.email&&!icSkip(u)).sort(byPastDue);
  if(!list.length) return;
- if(!confirm(`Send “${g[1]}” to ${list.length} customer${list.length===1?'':'s'} via Intercom now?\n\nIntercom opens; click your 2 · Intercom Versturen bookmark there and it starts sending right away (WhatsApp, or e-mail when that is not possible). Anyone who got this message in the last 7 days is skipped.`)) return;
+ if(!confirm(`Send “${g[1]}” to ${list.length} customer${list.length===1?'':'s'} via Intercom now?\n\nIntercom opens; click your 2 · Intercom Versturen bookmark there and it starts sending right away (WhatsApp, or e-mail when that is not possible). Anyone who got this message in the last 7 days is skipped.${skip?`\n\nLeft out: ${skip}.`:''}`)) return;
  const rows=list.map(u=>({user_id:u.id,name:u.name,email:u.email,phone:u.phone||'',days:u.dpd,amount:(+u.pd||0).toFixed(2),due:'',...(g[4]?{tpl:g[4]}:{})}));
  const text='SUAVE-HERINNERINGEN:'+JSON.stringify({kind:'agency-check',group:k,autostart:true,id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),at:new Date().toISOString(),rows});
  const st=$('icStatus'); st.hidden=false; st.className='status';
@@ -1962,10 +1978,10 @@ function drawIcLive(msg){
  if(msg){ box.innerHTML=`<div class="hint">${esc(msg)}</div>`; $('icTag').textContent='loading…'; return; }
  if(!IC||!IC.users){ box.innerHTML=`<div class="row-btns"><button type="button" class="btn btn-primary" data-icload="1">Load from Intercom</button><span class="hint">Shows who is waiting for our reply, who replied, and who has a payment plan.</span></div>`; $('icTag').textContent='not loaded'; return; }
  const F=f=>A.filter(u=>{ const I=icOf(u); return I&&f(I,u); });
- const wait=F(I=>I.waitAt), rep=F(I=>!I.waitAt&&icDays(I.lastReplied)<=7), sil=F((I,u)=>I.silent>=2&&u.dpd>15), plan=F(I=>I.plan), paid=F(I=>icPaidSince(I)), found=A.filter(u=>icOf(u)).length;
+ const wait=F(I=>I.waitAt), rep=F(I=>!I.waitAt&&icDays(I.lastReplied)<=7), sil=F((I,u)=>I.silent>=2&&u.dpd>15), plan=F(I=>I.plan), paid=F(I=>icPaidSince(I)), found=A.filter(u=>icOf(u)).length, seen=A.filter(u=>{ const x=IC.users[String(u.id)]; return x&&!x.unchecked; }).length;
  const t=(q,v,l,hot)=>v||hot?`<button type="button" class="${hot&&v?'hot':''}" data-icq="${q}"><b>${v}</b><span>${l}</span></button>`:'';
  box.innerHTML=`<div class="icl">${t('ic:wait',wait.length,'waiting for our reply – answer first',1)}${t('ic:paid',paid.length,'card charged after the list was read')}${t('ic:replied',rep.length,'replied in the last 7 days')}${t('ic:silent',sil.length,'messaged 2+ times, never replied')}${t('ic:plan',plan.length,'payment plan active in Suave')}</div>
- <div class="row-btns" style="margin-top:8px"><span class="hint">${IC.snap?'Daily Intercom match from':'Intercom read'} ${icAgo(IC.at)} · ${found} of ${A.length} customers found${IC.err?` · <span class="no">${esc(IC.err)}</span>`:''}</span><button type="button" class="btn btn-secondary" data-icload="1">Refresh from Intercom</button></div>`;
+ <div class="row-btns" style="margin-top:8px"><span class="hint">${IC.snap?'Daily Intercom match from':'Intercom read'} ${icAgo(IC.at)} · ${found} of ${seen} customers found${seen<A.length?' (only customers 31+ days late are looked up)':''}${IC.err?` · <span class="no">${esc(IC.err)}</span>`:''}</span><button type="button" class="btn btn-secondary" data-icload="1">Refresh from Intercom</button></div>`;
  $('icTag').textContent=wait.length?`${wait.length} waiting for reply`:`${found} found`; $('icTag').style.background=wait.length?'':'#E7F6EF';
  if($('icSetupState')) $('icSetupState').textContent=`Connected – last read ${icAgo(IC.at)}, ${found} customers found.`;
 }
@@ -1979,12 +1995,12 @@ const T_HIST=['Good','Average','Weak','Poor'];
 function settleFloor(u){ return Math.min(u.tb, Math.max(0, Math.ceil(Math.max(u.evA,u.evI,0)/10)*10)); }
 function contactCell(u){ const d=digits(u.phone); return (d?`<a class="callbtn" href="tel:+${d}" data-called="${esc(u.id)}">📞 Call now</a><div class="sub2">+${d} · <a href="https://wa.me/${d}?text=${encodeURIComponent(cmSay(u))}" target="_blank" rel="noopener">WhatsApp with message</a></div>`:'<span class="no">no phone</span>')+`<div><button type="button" class="prep" data-prep="${esc(u.id)}">Prepare call</button> <button type="button" class="prep" data-cm="${esc(u.id)}">Open in Call mode</button></div>`; }
 function tStat(v,l){ return `<div class="tstat"><b>${v}</b>${l}</div>`; }
-function lastShort(u){ return u.ds===99999?'never paid':u.ds===0?'paid today':`paid ${u.ds} days ago`; }
+function lastShort(u){ return u.ds===99999?'never paid':u.ds===0?'paid today':`paid ${n(u.ds,'day')} ago`; }
 function drawTools(){
  if(!$('tblCall')) return;
  const has=VIS.length>0; $('toolsEmpty').hidden=has; $('toolsBody').hidden=!has; if(!has) return;
  const k=K(); document.querySelectorAll('.kSend').forEach(e=>e.textContent=k.send);
- drawCallList(k); drawPipeline(k); drawBudget(k); drawWhatIf(k); drawMatrix(k); drawTools2(k);
+ drawCallList(k); drawPipeline(k); drawBudget(k); drawReality(k); drawWhatIf(k); drawMatrix(k); drawTools2(k);
 }
 // 1. Who to call today
 function callList(k){
@@ -2017,7 +2033,7 @@ function drawPipeline(k){
  $('tblPipe').tBodies[0].innerHTML=L.length?L.map(u=>`<tr><td data-l="Customer">${nameCell(u)}${histTag(u)}</td><td class="n" data-l="Days late"><b>${u.dpd}</b></td><td data-l="Reaches day ${k.send}"><b>${dstr(addDays(u.toAg))}</b><div class="sub2">in ${n(u.toAg,'day')}</div></td><td class="n" data-l="Balance"><b>${fl(u.tb)}</b><div class="sub2">past due ${fl(u.pd)}</div></td><td data-l="Last payment">${lastCell(u)}</td><td data-l="Offer">${esc(offerShort(policy(u)))}<div class="sub2">lowest acceptable one-off: ${fl(settleFloor(u))}</div><button type="button" class="prep" data-prep="${esc(u.id)}">Prepare call</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">Nobody reaches the agency in the next 30 days.</td></tr>';
 }
 $('tPipeCsv').onclick=()=>{ const k=K(); csvDownload('coming-up-for-agency',['ID','Name','Island','Phone','Days late','Reaches agency day on','Days until','Principal + interest balance','Past due','Last payment','Expected internal','Expected agency','Offer','Accept settlement from'],
- pipeline(k).map(u=>[u.id,u.name,u.cty,u.phone||'',u.dpd,addDays(u.toAg).toISOString().slice(0,10),u.toAg,u.tb.toFixed(2),u.pd.toFixed(2),u.lastShow,u.evI.toFixed(0),u.evA.toFixed(0),offerShort(policy(u)),settleFloor(u)])); };
+ pipeline(k).map(u=>[u.id,u.name,u.cty,u.phone||'',u.dpd,dwIso(addDays(u.toAg)),u.toAg,u.tb.toFixed(2),u.pd.toFixed(2),u.lastShow,u.evI.toFixed(0),u.evA.toFixed(0),offerShort(policy(u)),settleFloor(u)])); };
 // 3. Agency budget planner
 function budgetPlan(k){
  const C=VIS.filter(u=>u.act===ACT.send).sort((a,b)=>b.adv-a.adv||b.score-a.score);
@@ -2036,6 +2052,17 @@ function drawBudget(k){
 $('tBudget').addEventListener('input',()=>VIS.length&&drawBudget(K()));
 $('tBudgetCsv').onclick=()=>{ const k=K(); csvDownload('agency-budget-plan',['Rank','ID','Name','Island','Days late','Principal + interest balance','Expected via agency (after fee)','Expected internal','Gain','Agency score'],
  budgetPlan(k).sel.map((u,i)=>[i+1,u.id,u.name,u.cty,u.dpd,u.tb.toFixed(2),u.evA.toFixed(0),u.evI.toFixed(0),u.adv.toFixed(0),u.score])); };
+// 3b. Reality check: what our own deurwaarder cases really brought in, next to the % the page assumes. It informs; it changes no decision.
+function drawReality(k){
+ const B=document.querySelectorAll('[data-reality]'); if(!B.length) return;
+ const P=DW&&DW.length?dwCurveF(DW.filter(x=>x.at>='2024-01-01')):[], at=m=>P.find(p=>p.m===m), last=P[P.length-1], p=at(Math.round(k.wait))||(last&&last.m<k.wait&&last.m>=6?last:null);
+ const S=VIS.filter(u=>u.act===ACT.send); if(!p||!S.length){ B.forEach(b=>b.hidden=true); return; }
+ const td=Math.pow(1+k.disc/100,k.wait/12), ev=(u,r)=>u.tb*r/100/td-k.cost, still=S.filter(u=>ev(u,p.v)>u.evI), sum=f=>S.reduce((s,u)=>s+f(u),0), low=p.v<k.aw*.8, late=last.m>p.m?last:null, pc=v=>v.toFixed(0)+'%';
+ B.forEach(b=>{ b.hidden=false; b.classList.toggle('warn',low); b.innerHTML=`<b>${low?'Check before you pay the fees':'Matches our own results'}: the page assumes ${k.aw}%, our own cases brought in ${pc(p.v)}</b>
+  <p>This list assumes the agency collects ${k.aw}% of the balance in about ${k.wait} months. Our deurwaarder cases sent since 2024 brought in <b>${pc(p.v)}</b> after ${p.m} months${late?` and ${pc(late.v)} after ${late.m} months`:''}.${low?` At ${pc(p.v)}, <b>${still.length} of the ${S.length}</b> cases would still beat chasing them ourselves.`:''}</p>
+  <table class="mini"><tr><th>All ${S.length} cases</th><th>Expected back</th></tr><tr><td>Agency at ${k.aw}% (assumed)</td><td>${fl(sum(u=>ev(u,k.aw)))}</td></tr><tr><td>Agency at ${pc(p.v)} (our own cases)</td><td>${fl(sum(u=>ev(u,p.v)))}</td></tr><tr><td>Chasing ourselves (estimate)</td><td>${fl(sum(u=>u.evI))}</td></tr></table>
+  <p class="hint">Agency amounts are after the ${fl(k.cost)} fee per case. Payments the deurwaarder has not reported yet are not counted, so the real figure can be higher. To use another percentage, change “Agency expected to collect” under Setup &amp; logic.</p>`; });
+}
 // 4. What if the agency terms change?
 function drawWhatIf(k){
  // same rules as the Send-to-agency list, only the agency gain is recalculated for each combination
@@ -2133,7 +2160,7 @@ $('tSplitCsv').onclick=()=>csvDownload('work-split',['Collector','Order','ID','N
 const FIXT={phone:'No phone',email:'No e-mail',tape:'Not in loan tape',card:'Card can’t be charged',slip:'Payslip old / missing',sal:'Salary unknown'};
 function fixIssues(u){ const g=u.sig||{}, I=[], dc=String(g.decl||'').toLowerCase();
  if(!digits(u.phone)&&!unreadPay(u)) I.push(['phone','No phone number','find a number: payslip, employer, references, earlier chats']);
- if(u.sig&&u.sig.smallClaim) I.push(['claim','Small claim registered','check in admin whether it is already with a lawyer or the agency']);
+ if(u.sig&&u.sig.smallClaim&&CLAIM_OK) I.push(['claim','Small claim registered','check in admin whether it is already with a lawyer or the agency']);
  if(!u.email) I.push(['email','No e-mail','ask for an e-mail address on the next contact']);
  if(u.ltMissing) I.push(['tape','Not in the loan tape','check the loan status in admin – the balance may be wrong']);
  if(g.noCard&&!unreadPay(u)) I.push(['card','No card on file','ask for a new card or a bank transfer']);
@@ -2368,14 +2395,18 @@ const DWF={d:new Set(),y:new Set(),q:new Set(),s:new Set()}, dwOff=x=>x.deur||'N
 function dwChips(){ const row=(k,l,v)=>`<div class="dw-row"><span>${l}</span><div>`+[['','All'],...v.map(x=>Array.isArray(x)?x:[x,x])].map(([x,n])=>`<button type="button" data-k="${k}" data-v="${esc(x)}" aria-pressed="${x?DWF[k].has(x):!DWF[k].size}">${esc(n)}</button>`).join('')+'</div></div>', u=f=>[...new Set(DW.map(f).filter(Boolean))].sort();
  document.querySelectorAll('.dw-chips').forEach(b=>{ b.innerHTML=row('d','Deurwaarder',u(dwOff))+row('y','Sent in year',u(dwY).filter(y=>y>=(b.dataset.from||'')))+row('q','Quarter',['Q1','Q2','Q3','Q4'])+(b.dataset.src?row('s','Customers of',[['S','Suave'],['M','Mycomputer']]):''); });
  $('dwDates').hidden=$('dwRange').value!=='c'; $('dwReset').hidden=$('dwRange').value==='all'&&!Object.values(DWF).some(s=>s.size); }
-async function loadDeur(){
+// Customers who already have an open deurwaarder case, by Suave ID or e-mail.
+let DW_OPEN=new Set(); const atDeur=u=>DW_OPEN.has('i'+u.id)||(!!u.email&&DW_OPEN.has('e'+String(u.email).toLowerCase()));
+// light = only the saved copy (at start); opening the Deurwaarder tab also refreshes it.
+async function loadDeur(light){
  if(DW_BUSY||!conn.key) return; DW_BUSY=true;
- const put=j=>{ if(!Array.isArray(j.rows)) return; DW=j.rows; DW_AT=j.at; DW_ERR=j.err||''; dwEntryDays(); drawDeur(); };
+ const put=j=>{ if(!Array.isArray(j.rows)) return; DW=j.rows; DW_AT=j.at; DW_ERR=j.err||''; DW_OPEN=new Set(DW.filter(x=>x.bal>0).flatMap(x=>[x.uid&&'i'+x.uid,x.email&&'e'+x.email]).filter(Boolean)); dwEntryDays(); drawDeur(); if(USERS.length){ drawReality(K()); drawIc(); } };
  try{
   if(!DW) put(await api('/deur'));
-  if(!DW_AT||Date.now()-new Date(DW_AT)>6e5){ if(!DW||!DW.length) $('dwUpd').textContent='Loading the list…'; put(await api('/deur/refresh',{})); }
- }catch(e){ DW_ERR=e.message==='LOGIN'?'Log in first.':e.message; drawDeur(); }
+  if(!light&&(!DW_AT||Date.now()-new Date(DW_AT)>6e5)){ if(!DW||!DW.length) $('dwUpd').textContent='Loading the list…'; put(await api('/deur/refresh',{})); }
+ }catch(e){ if(!light){ DW_ERR=e.message==='LOGIN'?'Log in first.':e.message; drawDeur(); } }
  finally{ DW_BUSY=false; }
+ if(light&&!document.querySelector('[data-panel="deur"]').hidden) loadDeur();
 }
 function dwRange(){ const v=$('dwRange').value, n=new Date(), y=n.getFullYear(), m=n.getMonth(); let a='',b='';
  if(v==='2024+') a='2024-01-01'; else if(v==='ytd') a=y+'-01-01'; else if(v==='ly'){ a=(y-1)+'-01-01'; b=(y-1)+'-12-31'; } else if(v==='90') a=dwIso(new Date(Date.now()-90*DAYMS)); else if(v==='m') a=dwIso(new Date(y,m,1)); else if(v==='lm'){ a=dwIso(new Date(y,m-1,1)); b=dwIso(new Date(y,m,0)); } else if(v==='c') return;
@@ -2458,7 +2489,7 @@ let dwRz; window.addEventListener('resize',()=>{ clearTimeout(dwRz); dwRz=setTim
 // ---------- start ----------
 try{ const lv=JSON.parse(localStorage.getItem(LSTORE)||'null'); if(lv) Object.entries(lv).forEach(([k,v])=>{ const el=$('k_'+k); if(el) el.value=v; }); }catch(e){}
 try{ const t=localStorage.getItem('suave.agencyCheck.tab'); if(t&&document.querySelector(`[data-panel="${t}"]`)) openTab(t); }catch(e){}
-loadSaved();
+loadSaved().finally(()=>{ if(!DW) loadDeur(true); });
 
 </script>
 <script src="help-chat.js"></script>
