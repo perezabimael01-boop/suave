@@ -148,6 +148,20 @@ async function handle(req, env) {
     return json({ ok: true });
   }
 
+  // Shared "Logic levers" of the Agency Check page: one set for everyone, with who changed it last. Signed-in people only, also when the lock is off.
+  if (path === "/api/agency-settings") {
+    const me = await who(req, await load(env, true));
+    if (!me) return json({ error: "Log in again." }, 401);
+    if (req.method === "POST") {
+      if (req.headers.get("Origin") !== home) return json({ error: "Not allowed" }, 403);
+      const b = await req.json().catch(() => null), v = b && b.v, e = v && typeof v === "object" && !Array.isArray(v) ? Object.entries(v) : [];
+      if (!e.length || e.length > 60 || !e.every(([k, x]) => /^[a-z0-9]{1,12}$/.test(k) && typeof x === "number" && x >= 0 && x <= 100000)) return json({ error: "Check the numbers." }, 400);
+      await env.DB.prepare("INSERT INTO config (k, v) VALUES ('agency_settings', ?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify({ v: Object.fromEntries(e), at: new Date().toISOString(), by: me.email })).run();
+    } else if (req.method !== "GET") return json({ error: "Not allowed" }, 405);
+    const r = await env.DB.prepare("SELECT v FROM config WHERE k = 'agency_settings'").first();
+    return json(r ? JSON.parse(r.v) : { v: null });
+  }
+
   if (!st.lock || OPEN.has(path)) return env.ASSETS.fetch(req);
   if (!await who(req, st)) {
     const html = req.method === "GET" && (req.headers.get("Accept") || "").includes("text/html");
