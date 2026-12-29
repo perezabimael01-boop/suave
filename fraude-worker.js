@@ -89,7 +89,7 @@ async function dossier(env, url, h, json){
       return file(await call("/manage-user/" + uid + "/download-documents", { payment_history_ids: ids, document_types: ["contracts", "factoring"] }), "application/zip");
     }
     if (part === "statement"){
-      const link = new URL((await (await call("/signed-link", { page: "statement-updated", user_id: uid })).json()).data.url); if (link.origin !== "https://admin.paywithsuave.com") throw new Error("Unexpected statement link");
+      const link = new URL((await (await call("/signed-link", { page: "statement-updated", user_id: uid })).json()).data.url, "https://admin.paywithsuave.com"); if (link.origin !== "https://admin.paywithsuave.com") throw new Error("Unexpected statement link");
       const r = await fetch(link, { signal: AbortSignal.timeout(45000) }); if (!r.ok || !/pdf/.test(r.headers.get("content-type") || "")) throw new Error("No statement"); return file(r, "application/pdf");
     }
     return json({ error: "Not found" }, 404, h);
