@@ -17,7 +17,7 @@
   .msg{ margin:14px 0 0; font-size:14.5px; min-height:1.4em; color:var(--ink-soft); } .msg.bad{ color:#B42318; }
   .bar{ height:6px; border-radius:9px; background:#E3ECF6; overflow:hidden; margin-top:10px; } .bar i{ display:block; height:100%; width:0; background:#347AF0; transition:width .25s; }
   .who{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; } .who b{ font-size:18px; display:block; } .who span{ color:var(--ink-soft); font-size:14px; overflow-wrap:anywhere; }
-  .tabs{ display:flex; gap:4px; margin:18px 0 0; border-bottom:1px solid var(--line); overflow-x:auto; } .tabs button{ border:0; border-bottom:3px solid transparent; background:none; padding:12px 14px; min-height:46px; font:600 15px inherit; font-family:inherit; color:var(--ink-soft); cursor:pointer; white-space:nowrap; } .tabs button span{ margin-left:4px; font-size:12.5px; background:#EEF4FE; color:#2563D9; border-radius:99px; padding:2px 8px; } .tabs button:focus-visible{ outline-offset:-3px; } .tabs button[aria-selected=true]{ color:#2563D9; border-color:#347AF0; } .docs ul, .pick{ list-style:none; margin:0; padding:0; } .docs li{ display:flex; gap:12px; align-items:center; justify-content:space-between; border-top:1px solid var(--line); min-height:48px; font-size:14.5px; overflow-wrap:anywhere; } .docs li label{ flex:1; display:flex; align-items:center; gap:12px; margin:0; padding:8px 0; font-size:14.5px; font-weight:400; cursor:pointer; } .docs input{ width:18px; height:18px; flex:none; margin:0; accent-color:#347AF0; } .docs small{ margin-left:8px; color:var(--ink-soft); } .tools{ margin:12px 0 4px; font-size:14px; color:var(--ink-soft); } .tools button{ border:0; background:none; padding:6px; font:600 14px inherit; font-family:inherit; color:#2563D9; cursor:pointer; text-decoration:underline; } .docs a{ font-weight:600; color:#2563D9; padding:10px 0; white-space:nowrap; } .docs p{ margin:14px 0 0; font-size:14px; color:var(--ink-soft); } .docs p.bad{ color:#B42318; }
+  .tabs{ display:flex; gap:4px; margin:18px 0 0; border-bottom:1px solid var(--line); overflow-x:auto; } .tabs button{ border:0; border-bottom:3px solid transparent; background:none; padding:12px 14px; min-height:46px; font:600 15px inherit; font-family:inherit; color:var(--ink-soft); cursor:pointer; white-space:nowrap; } .tabs button span{ margin-left:4px; font-size:12.5px; background:#EEF4FE; color:#2563D9; border-radius:99px; padding:2px 8px; } .tabs button:focus-visible{ outline-offset:-3px; } .tabs button[aria-selected=true]{ color:#2563D9; border-color:#347AF0; } .docs ul, .pick{ list-style:none; margin:0; padding:0; } .docs li{ display:flex; gap:12px; align-items:center; justify-content:space-between; border-top:1px solid var(--line); min-height:48px; font-size:14.5px; overflow-wrap:anywhere; } .docs li label{ flex:1; display:flex; align-items:center; gap:12px; margin:0; padding:8px 0; font-size:14.5px; font-weight:400; cursor:pointer; } .docs input{ width:18px; height:18px; flex:none; margin:0; accent-color:#347AF0; } .docs small{ margin-left:8px; color:var(--ink-soft); } .tools{ margin:12px 0 4px; font-size:14px; color:var(--ink-soft); } .tools button{ border:0; background:none; padding:6px; font:600 14px inherit; font-family:inherit; color:#2563D9; cursor:pointer; text-decoration:underline; } .docs a{ font-weight:600; color:#2563D9; padding:10px 0; white-space:nowrap; } .docs p{ margin:14px 0 0; font-size:14px; color:var(--ink-soft); } .docs p.bad{ color:#B42318; } .docs .extra label{ display:inline-flex; align-items:center; gap:12px; margin:0; font-size:14.5px; font-weight:500; cursor:pointer; }
   .pick button{ width:100%; text-align:left; background:#F6FAFF; border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-top:8px; font:inherit; color:inherit; cursor:pointer; } .pick button:hover{ border-color:#347AF0; } .pick small{ display:block; color:var(--ink-soft); }
 </style>
 </head>
@@ -27,11 +27,11 @@
   <a class="app-brand" href="index.html" aria-label="Suave – home"><img class="app-logo" src="logo-white.svg" alt="Suave" width="129" height="40"></a>
 </div></header>
 <main class="page">
-  <div class="page-head"><h1>Request Documents</h1><p>Get the contracts, factorings, statement and last 4 payslips of one debtor.</p></div>
+  <div class="page-head"><h1>Request Documents</h1><p>Get the contracts, factorings, account overview and last 4 payslips of one debtor.</p></div>
   <form class="section" id="f">
     <label for="q">Dossier number or email of the debtor</label>
     <div class="ask"><input type="text" id="q" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="21.01234 or name@email.com" required><button class="btn btn-primary" id="go">Get documents</button></div>
-    <div class="what"><label><input type="checkbox" id="wC" checked>Contracts</label><label><input type="checkbox" id="wF" checked>Factorings</label><label><input type="checkbox" id="wS" checked>Statement</label><label><input type="checkbox" id="wP" checked>Last 4 payslips</label><select id="which" aria-label="Which contracts"><option value="">All contracts</option><option value="collection">Only contracts in collection</option></select></div>
+    <div class="what"><label><input type="checkbox" id="wC" checked>Contracts</label><label><input type="checkbox" id="wF" checked>Factorings</label><label><input type="checkbox" id="wS" checked>Account Overview</label><label><input type="checkbox" id="wP" checked>Last 4 payslips</label><select id="which" aria-label="Which contracts"><option value="">All contracts</option><option value="collection">Only contracts in collection</option></select></div>
     <p class="msg" id="msg" role="status"></p><div class="bar" id="bar" hidden><i></i></div>
     <ul class="pick" id="pick"></ul>
   </form>
@@ -46,8 +46,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const $ = id => document.getElementById(id), API = "/api/suave/dossier/", esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
-const KINDS = [["Contract", "Contracts", "wC"], ["Factoring", "Factorings", "wF"], ["Statement", "Statement", "wS"], ["Payslip", "Payslips", "wP"]];
-let TAB = "Contract", MC = "", BUSY = false, run = 0, FILES = [], NOTES = {}, WHO = null, steps = 0, done = 0;
+const KINDS = [["Contract", "Contracts", "wC"], ["Factoring", "Factorings", "wF"], ["Statement", "Account Overview", "wS"], ["Payslip", "Payslips", "wP"]];
+let EXTRA = false, TAB = "Contract", MC = "", BUSY = false, run = 0, FILES = [], NOTES = {}, WHO = null, steps = 0, done = 0;
 const say = (t, bad) => { $("msg").textContent = t; $("msg").className = "msg" + (bad ? " bad" : ""); };
 const tick = () => { done++; $("bar").firstChild.style.width = Math.min(100, 100 * done / Math.max(1, steps)) + "%"; };
 const WHY = { SITE_LOGIN: "You are logged out. Reload this page and log in again.", LOGIN: "The connection with Suave has expired. Ask an admin to open Agency Check and click Reconnect auto-read.", SHORT: "Type the full dossier number or email address.", NOT_SET: "The data server is not connected." };
@@ -60,24 +60,27 @@ async function get(path, body){
 const safe = s => String(s || "").replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").replace(/\s+/g, " ").trim();
 const base = () => safe([WHO.dos, WHO.name].filter(Boolean).join(" ")) || "Customer " + WHO.uid;
 const pretty = id => { const m = /^([A-Za-z]*)(\d+)$/.exec(id || ""); if (!m) return id || ""; const n = m[1]; return ((/^ebay$/i.test(n) ? "eBay" : n.length > 3 ? n[0].toUpperCase() + n.slice(1) : n.toUpperCase()) + " " + m[2]).trim(); };
-const add = (kind, label, blob, ext, id, st) => FILES.push({ kind, label, id: id || "", st: st || "", on: true, name: base() + " - " + label.replace(" · ", " ") + (id ? " " + id : "") + "." + ext, blob, url: URL.createObjectURL(blob) });
+// A factoring belongs to a purchase by QR code in a shop, not to an online purchase (virtual card). My Computer Online (MCO) is the exception.
+const online = (id, s) => /^mco/i.test(id) ? false : s && s.online != null ? s.online : /^(ebay|amz|amazon|airbnb|expedia|apple|booking|aliexpress|shein|temu)/i.test(id);
+const shown = f => !f.extra || EXTRA;
+const add = (kind, label, blob, ext, id, st, extra) => FILES.push({ kind, label, id: id || "", st: st || "", extra: !!extra, on: !extra || EXTRA, name: base() + " - " + label.replace(" · ", " ") + (id ? " " + id : "") + "." + ext, blob, url: URL.createObjectURL(blob) });
 function draw(busy){
   BUSY = busy; const K = KINDS.filter(k => $(k[2]).checked); if (!K.some(k => k[0] === TAB)) TAB = K.length ? K[0][0] : "";
   $("tabs").innerHTML = K.map(([k, title]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === TAB}" aria-controls="docs">${title} <span></span></button>`).join("");
-  const L = FILES.filter(f => f.kind === TAB).sort((a, b) => a.label < b.label ? -1 : 1);
-  $("docs").innerHTML = (L.length ? `<ul>${L.map(f => `<li><label><input type="checkbox" data-f="${FILES.indexOf(f)}"${f.on ? " checked" : ""}><span>${esc(f.label)}${f.id ? ` · <b>${esc(pretty(f.id))}</b>` : ""}${f.st ? `<small>${esc(f.st)}</small>` : ""}</span></label><a href="${f.url}" target="_blank" rel="noopener">Open</a><a href="${f.url}" download="${esc(f.name)}">Download</a></li>`).join("")}</ul>` : `<p>${busy ? "Getting…" : NOTES[TAB] ? "" : "None in Suave."}</p>`) + (NOTES[TAB] ? `<p class="bad">${esc(NOTES[TAB])}</p>` : "");
+  const X = FILES.filter(f => f.kind === TAB && f.extra).length, L = FILES.filter(f => f.kind === TAB && shown(f)).sort((a, b) => a.label < b.label ? -1 : 1);
+  $("docs").innerHTML = (L.length ? `<ul>${L.map(f => `<li><label><input type="checkbox" data-f="${FILES.indexOf(f)}"${f.on ? " checked" : ""}><span>${esc(f.label)}${f.id ? ` · <b>${esc(pretty(f.id))}</b>` : ""}${f.st ? `<small>${esc(f.st)}</small>` : ""}</span></label><a href="${f.url}" target="_blank" rel="noopener">Open</a><a href="${f.url}" download="${esc(f.name)}">Download</a></li>`).join("")}</ul>` : `<p>${busy ? "Getting…" : NOTES[TAB] ? "" : X ? "Only online purchases, so no factorings." : "None in Suave."}</p>`) + (X ? `<p class="extra"><label><input type="checkbox" id="extra"${EXTRA ? " checked" : ""}> Also add ${X === 1 ? "the factoring of 1 online purchase" : `the factorings of ${X} online purchases`}</label></p>` : "") + (NOTES[TAB] ? `<p class="bad">${esc(NOTES[TAB])}</p>` : "");
   count();
 }
 function count(){
-  const n = FILES.filter(f => f.on).length, here = FILES.filter(f => f.kind === TAB).length; $("all").textContent = n && n === FILES.length ? "Download all (ZIP)" : `Download selected (${n})`; $("all").disabled = BUSY || !n; $("tools").hidden = here < 2; $("all2").hidden = here < 8; $("all2").textContent = $("all").textContent; $("all2").disabled = $("all").disabled;
-  document.querySelectorAll("[data-tab]").forEach(b => { const L = FILES.filter(f => f.kind === b.dataset.tab), k = L.filter(f => f.on).length; b.lastChild.textContent = k === L.length ? L.length : k + "/" + L.length; });
+  const V = FILES.filter(shown), n = V.filter(f => f.on).length, here = V.filter(f => f.kind === TAB).length; $("all").textContent = n && n === V.length ? "Download all (ZIP)" : `Download selected (${n})`; $("all").disabled = BUSY || !n; $("tools").hidden = here < 2; $("all2").hidden = here < 8; $("all2").textContent = $("all").textContent; $("all2").disabled = $("all").disabled;
+  document.querySelectorAll("[data-tab]").forEach(b => { const L = V.filter(f => f.kind === b.dataset.tab), k = L.filter(f => f.on).length; b.lastChild.textContent = k === L.length ? L.length : k + "/" + L.length; });
 }
 function mark(test, on){ FILES.forEach(f => { if (test(f)) f.on = on; }); document.querySelectorAll("[data-f]").forEach(b => { b.checked = FILES[+b.dataset.f].on; }); count(); }
 function show(k){ TAB = k; draw(BUSY); const b = document.querySelector(`[data-tab="${k}"]`); if (b) b.focus(); }
 $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) show(b.dataset.tab); });
 $("tabs").addEventListener("keydown", e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; const B = [...document.querySelectorAll("[data-tab]")], i = B.findIndex(b => b.dataset.tab === TAB); show(B[(i + d + B.length) % B.length].dataset.tab); });
-$("docs").addEventListener("change", e => { const d = e.target.dataset; if (d.f) mark(f => f === FILES[+d.f], e.target.checked); });
-$("all2").onclick = () => $("all").click(); $("allOn").onclick = () => mark(f => f.kind === TAB, true); $("allOff").onclick = () => mark(f => f.kind === TAB, false);
+$("docs").addEventListener("change", e => { const d = e.target.dataset; if (e.target.id === "extra"){ EXTRA = e.target.checked; FILES.forEach(f => { if (f.extra) f.on = EXTRA; }); draw(BUSY); $("extra").focus(); return; } if (d.f) mark(f => f === FILES[+d.f], e.target.checked); });
+$("all2").onclick = () => $("all").click(); $("allOn").onclick = () => mark(f => f.kind === TAB && shown(f), true); $("allOff").onclick = () => mark(f => f.kind === TAB, false);
 async function contracts(me, subs){
   const ids = subs.map(s => s.id), size = 5, jobs = []; for (let i = 0; i < ids.length; i += size) jobs.push([i, ids.slice(i, i + size)]);
   const want = { Contract: $("wC").checked, Factoring: $("wF").checked }; let failed = 0;
@@ -87,7 +90,7 @@ async function contracts(me, subs){
       for (const f of Object.values(z.files)){ if (f.dir) continue; const m = /(Contract|Factoring)\s*(\d+)?\.pdf$/i.exec(f.name), kind = m && /^f/i.test(m[1]) ? "Factoring" : "Contract"; if (!want[kind]) continue;
         // The numbers start again at 1 in every ZIP; count on, so every contract keeps its own number.
         const k = m && m[2] ? +m[2] : 1, n = k > part.length ? k : off + k, blob = new Blob([await f.async("arraybuffer")], { type: "application/pdf" }); if (me !== run) return;
-        let label = `${kind} ${String(n).padStart(2, "0")}`; for (let c = 2; FILES.some(x => x.label === label); c++) label = `${kind} ${String(n).padStart(2, "0")} (${c})`; const id = (/^([A-Za-z]{0,20}\d{3,9}) - /.exec(f.name.split("/").pop()) || [])[1] || "", num = +(/\d+$/.exec(id) || [0])[0], sub = subs.find(s => s.id === num || s.id + 100000 === num); add(kind, label, blob, "pdf", id, sub && sub.status); }
+        let label = `${kind} ${String(n).padStart(2, "0")}`; for (let c = 2; FILES.some(x => x.label === label); c++) label = `${kind} ${String(n).padStart(2, "0")} (${c})`; const id = (/^([A-Za-z]{0,20}\d{3,9}) - /.exec(f.name.split("/").pop()) || [])[1] || "", num = +(/\d+$/.exec(id) || [0])[0], sub = subs.find(s => s.id === num || s.id + 100000 === num); const o = online(id, sub); add(kind, label, blob, "pdf", id, [sub && sub.status, o && "online"].filter(Boolean).join(" · "), kind === "Factoring" && o); }
     } catch(e){ if (e.stop) throw e; if (part.length > 1) part.forEach((id, j) => { jobs.push([off + j, [id]]); steps++; }); else failed++; }
     if (me !== run) return; tick(); draw(true); } };
   await Promise.all([lane(), lane()]);
@@ -107,12 +110,12 @@ async function payslips(me){
   tick(); draw(true);
 }
 async function load(who){
-  const me = ++run; WHO = who; FILES.forEach(f => URL.revokeObjectURL(f.url)); FILES = []; NOTES = {}; TAB = ""; steps = 3; done = 0; $("pick").innerHTML = ""; $("bar").hidden = false; $("bar").firstChild.style.width = "0"; $("go").disabled = true; say("Getting the documents from Suave…");
+  const me = ++run; WHO = who; FILES.forEach(f => URL.revokeObjectURL(f.url)); FILES = []; NOTES = {}; TAB = ""; EXTRA = false; steps = 3; done = 0; $("pick").innerHTML = ""; $("bar").hidden = false; $("bar").firstChild.style.width = "0"; $("go").disabled = true; say("Getting the documents from Suave…");
   try {
     $("name").textContent = who.name || "Customer " + who.uid; $("sub").textContent = [who.dos && "Dossier " + who.dos, who.email].filter(Boolean).join(" · "); $("res").hidden = false; draw(true);
     const jobs = [];
     if ($("wC").checked || $("wF").checked) jobs.push((async () => { const m = await (await get("info?uid=" + who.uid)).json(); if (me !== run) return; if (!who.name && m.naam){ who.name = m.naam; $("name").textContent = m.naam; } const S = m.subs.filter(s => !$("which").value || s.status === $("which").value); steps += Math.ceil(S.length / 5); tick(); await contracts(me, S); })().catch(e => { if (e.stop) throw e; NOTES.Contract = NOTES.Factoring = e.message; }));
-    if ($("wS").checked) jobs.push((async () => { const b = await (await get("statement?uid=" + who.uid)).arrayBuffer(); if (me === run){ add("Statement", "Statement", new Blob([b], { type: "application/pdf" }), "pdf"); tick(); draw(true); } })().catch(e => { if (e.stop) throw e; NOTES.Statement = "The statement could not be downloaded. Try again."; }));
+    if ($("wS").checked) jobs.push((async () => { const b = await (await get("statement?v=overview&uid=" + who.uid)).arrayBuffer(); if (me === run){ add("Statement", "Account Overview", new Blob([b], { type: "application/pdf" }), "pdf"); tick(); draw(true); } })().catch(e => { if (e.stop) throw e; NOTES.Statement = "The Account Overview could not be downloaded. Try again."; }));
     if ($("wP").checked) jobs.push(payslips(me).catch(e => { if (e.stop) throw e; NOTES.Payslip = "The payslips could not be read. Try again."; }));
     await Promise.all(jobs); if (me !== run) return;
     say(`Ready: ${FILES.length} document${FILES.length === 1 ? "" : "s"}.${Object.keys(NOTES).length ? " Some are missing, see below." : ""}${MC}`); draw(false);
