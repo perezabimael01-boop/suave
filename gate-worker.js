@@ -1,13 +1,18 @@
 // The lock in front of suave.davidadvice.uk: log in with Google first, approved people only.
-// /access is the admin page: approve or remove people, and switch the lock on or off.
+// /access is the admin page: approve or remove people, choose which tools each person can see, and switch the lock on or off.
 // Data lives in the D1 database suave-gate. Emergency switch-off (D1 console):
 //   UPDATE config SET v = 'off' WHERE k = 'lock';
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS people (email TEXT PRIMARY KEY, admin INTEGER NOT NULL DEFAULT 0, last_in TEXT NOT NULL DEFAULT '')",
   "CREATE TABLE IF NOT EXISTS requests (email TEXT PRIMARY KEY, asked TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS tools (email TEXT PRIMARY KEY, list TEXT NOT NULL)",
   "INSERT OR IGNORE INTO config (k, v) VALUES ('secret', lower(hex(randomblob(32)))), ('lock', 'off')"
 ];
+// Every tool: page name (without .html) and its name on the home page. A new tool: add it here too.
+const TOOLS = [["customer-statement", "Customer Statement"], ["lease-agreement", "Lease Contract"], ["factoring", "Factoring"], ["final-notice", "Final Notice"], ["to-whom-it-may-concern", "To Whom It May Concern"], ["no-balance-letter", "No Balance Letter"], ["bevel-tot-betaling", "Payment Order"], ["procesdossier", "Court"], ["request-documents", "Request Documents"], ["betalingen-boeken", "Book Payments"], ["herinneringen", "Reminders"], ["fraude", "Fraud Contacts"], ["care-plan", "Care Plan"], ["remaining-balance", "Remaining Balance"], ["collection-agency", "Agency Check"], ["hours", "After Hours"]];
+// me.tools: null = all tools (also new ones), otherwise only the ones in the set. Admins always have all.
+const can = (me, ...t) => !me.tools || t.some(x => me.tools.has(x));
 const COOKIE = "__Host-suave", DAYS = 30, FRESH_MS = 15000;
 const OPEN = new Set(["/privacy", "/privacy.html", "/favicon.svg", "/suave-logo.svg"]);
 const enc = s => new TextEncoder().encode(s);
@@ -20,9 +25,10 @@ let state = null, stateAt = 0, schemaOk = false;
 async function load(env, fresh) {
   if (!fresh && state && Date.now() - stateAt < FRESH_MS) return state;
   if (!schemaOk) { await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))); schemaOk = true; }
-  const [c, p] = await env.DB.batch([env.DB.prepare("SELECT k, v FROM config"), env.DB.prepare("SELECT email, admin, last_in FROM people ORDER BY admin DESC, email")]);
+  const [c, p, t] = await env.DB.batch([env.DB.prepare("SELECT k, v FROM config"), env.DB.prepare("SELECT email, admin, last_in FROM people ORDER BY admin DESC, email"), env.DB.prepare("SELECT email, list FROM tools")]);
+  const only = new Map(t.results.map(r => [r.email, new Set(r.list.split(",").filter(Boolean))]));
   const conf = Object.fromEntries(c.results.map(r => [r.k, r.v]));
-  state = { lock: conf.lock !== "off", secret: conf.secret, people: new Map(p.results.map(r => [r.email, r])) };
+  state = { lock: conf.lock !== "off", secret: conf.secret, people: new Map(p.results.map(r => [r.email, { ...r, tools: r.admin ? null : only.get(r.email) || null }])) };
   stateAt = Date.now();
   return state;
 }
@@ -69,7 +75,7 @@ main{max-width:460px;margin:0 auto}.logo{display:block;height:34px;margin:0 auto
 h1,h2{font-family:Montserrat,system-ui,sans-serif;font-weight:800;line-height:1.2;margin:0 0 8px}h1{font-size:25px}h2{font-size:19px}p{margin:0 0 18px;color:#52677A}.g{min-height:44px;display:flex;justify-content:center;color-scheme:light}
 .bad{color:#B42318;background:#FDEDEB;border-radius:12px;padding:12px 14px}a{color:#2563D9}button,.btn{font:600 15px "IBM Plex Sans",system-ui,sans-serif;min-height:46px;padding:10px 20px;border-radius:999px;border:0;background:#347AF0;color:#fff;cursor:pointer}button:disabled{opacity:.5}
 button.quiet{background:none;color:#B42318;padding:0 6px}button.off{background:#EEF4FE;color:#2563D9}input{width:100%;min-height:46px;font:16px "IBM Plex Sans",system-ui,sans-serif;padding:9px 12px;border:1px solid #B9CBDD;border-radius:9px;margin:0 0 12px}label{font-weight:600;font-size:14px;display:block;margin:0 0 6px}
-ul{list-style:none;padding:0;margin:0 0 20px}li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-top:1px solid #DCE6F0;overflow-wrap:anywhere}li small{display:block;color:#5C7286}.foot{text-align:center;font-size:14px}.foot.lite a{color:#fff}:focus-visible{outline:3px solid #FF6B4A;outline-offset:2px}`;
+ul{list-style:none;padding:0;margin:0 0 20px}li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-top:1px solid #DCE6F0;overflow-wrap:anywhere}li small{display:block;color:#5C7286}.box{flex-basis:100%;background:#F6FAFF;border:1px solid #DCE6F0;border-radius:14px;padding:14px;margin:10px 0 6px}.box summary{cursor:pointer;font-weight:600;font-size:14px}.box summary span{color:#5C7286;font-weight:400}form .box{margin:0 0 14px}.tools{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;margin:6px 0 12px}.tools .all{grid-column:1/-1;margin:0}.t{display:flex;align-items:center;gap:9px;margin:0;min-height:38px;font-weight:400;cursor:pointer}.t input{width:18px;height:18px;min-height:0;margin:0;padding:0;accent-color:#347AF0;flex:none}button.link{background:none;color:#2563D9;padding:0 12px 0 0;min-height:36px;font-size:14px;text-decoration:underline}@media (max-width:420px){.tools{grid-template-columns:1fr}}.foot{text-align:center;font-size:14px}.foot.lite a{color:#fff}:focus-visible{outline:3px solid #FF6B4A;outline-offset:2px}`;
 const HEAD = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Robots-Tag": "noindex" };
 const page = (title, body, status = 200, extra = {}) => new Response(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} – Suave Tools</title><link rel="icon" href="/favicon.svg"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Montserrat:wght@800&display=swap" rel="stylesheet"><style>${CSS}</style></head><body><main><img class="logo" src="/suave-logo.svg" alt="Suave">${body}</main></body></html>`, { status, headers: { ...HEAD, ...extra } });
 
@@ -81,26 +87,50 @@ function start(){ google.accounts.id.initialize({ client_id: ${JSON.stringify(en
 </script><script src="https://accounts.google.com/gsi/client" onload="start()" onerror="document.getElementById('g').textContent='Google login could not load. Check your internet and reload.'"></script>`, status, extra);
 }
 
+// The tick boxes for one person. on = null: all tools.
+const picker = on => `<div class="tools"><p class="all"><button type="button" class="link" data-all="1">Select all</button><button type="button" class="link" data-all="0">Select none</button></p>${TOOLS.map(([k, n]) => `<label class="t"><input type="checkbox" value="${k}"${!on || on.has(k) ? " checked" : ""}>${n}</label>`).join("")}</div>`;
 function accessPage(st, me, asks) {
-  const wait = asks.map(a => `<li style="flex-wrap:wrap;padding:10px 0"><span>${esc(a.email)}<small>Asked on ${esc(a.asked)}</small></span><span style="white-space:nowrap"><button data-do="add" data-email="${esc(a.email)}">Approve</button> <button class="quiet" data-do="refuse" data-email="${esc(a.email)}">Refuse</button></span></li>`).join("");
-  const rows = [...st.people.values()].map(p => `<li><span>${esc(p.email)}<small>${p.admin ? "Admin" : p.last_in ? "Last login " + esc(p.last_in) : "Not logged in yet"}</small></span>${p.admin ? "" : `<button class="quiet" data-do="remove" data-email="${esc(p.email)}">Remove</button>`}</li>`).join("");
+  const wait = asks.map(a => `<li style="flex-wrap:wrap;padding:10px 0"><span>${esc(a.email)}<small>Asked on ${esc(a.asked)}</small></span><span style="white-space:nowrap"><button data-open>Approve…</button> <button class="quiet" data-do="refuse" data-email="${esc(a.email)}">Refuse</button></span><div class="box" hidden><b>Which tools can this person see?</b>${picker(null)}<button data-do="add" data-email="${esc(a.email)}">Approve with these tools</button></div></li>`).join("");
+  const rows = [...st.people.values()].map(p => `<li style="flex-wrap:wrap;padding:8px 0"><span>${esc(p.email)}<small>${p.admin ? "Admin, all tools" : p.last_in ? "Last login " + esc(p.last_in) : "Not logged in yet"}</small></span>${p.admin ? "" : `<span style="white-space:nowrap"><button class="off" data-open>${p.tools ? p.tools.size + " of " + TOOLS.length + " tools" : "All tools"}</button> <button class="quiet" data-do="remove" data-email="${esc(p.email)}">Remove</button></span><div class="box" hidden><b>Which tools can this person see?</b>${picker(p.tools)}<button data-do="tools" data-email="${esc(p.email)}">Save</button></div>`}</li>`).join("");
   return page("Who can get in", `<div class="card"><h1>The lock is ${st.lock ? "on" : "off"}</h1><p>${st.lock ? "Only the people below can open the website, after logging in with Google." : "Anyone can open the website now. Turn the lock on to let in only people you approve."}</p><button class="${st.lock ? "off" : ""}" data-do="${st.lock ? "off" : "on"}">${st.lock ? "Turn lock off" : "Turn lock on"}</button></div>
 ${wait ? `<div class="card"><h2>Waiting for your approval</h2><p>Only approve people you know.</p><ul style="margin:0">${wait}</ul></div>` : ""}
-<div class="card"><h2>Who can get in</h2><ul>${rows}</ul><form id="f"><label for="e">Google email address</label><input id="e" type="email" autocomplete="off" autocapitalize="none" required><button>Add person</button></form><p id="m" class="bad" role="alert" style="margin:14px 0 0" hidden></p></div>
+<div class="card"><h2>Who can get in</h2><p>Press the tools button to choose what someone can see. Agency Check and Fraud Contacts also ask for their own password.${st.lock ? "" : " <b>The lock is off, so everyone can open every tool now.</b>"}</p><ul>${rows}</ul><form id="f"><label for="e">Google email address</label><input id="e" type="email" autocomplete="off" autocapitalize="none" required><details class="box"><summary>Which tools? <span id="fn">All tools</span></summary>${picker(null)}</details><button>Add person</button></form><p id="m" class="bad" role="alert" style="margin:14px 0 0" hidden></p></div>
 <p class="foot">Logged in as ${esc(me.email)}. <a href="/">All tools</a> · <a href="/auth/logout">Log out</a></p>
 <script>
 const m = document.getElementById("m");
-async function go(action, email){
+const box = e => e.closest("li,form"), picked = e => [...box(e).querySelectorAll(".t input:checked")].map(i => i.value);
+document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { const x = box(b).querySelector(".box"); x.hidden = !x.hidden; });
+document.querySelectorAll("[data-all]").forEach(b => b.onclick = () => { box(b).querySelectorAll(".t input").forEach(i => i.checked = b.dataset.all === "1"); count(); });
+function count(){ const f = document.getElementById("f"), n = f.querySelectorAll(".t input:checked").length; document.getElementById("fn").textContent = n === ${TOOLS.length} ? "All tools" : n + " of ${TOOLS.length} tools"; }
+document.getElementById("f").addEventListener("change", count);
+async function go(action, email, tools){
   if (action === "on" && !confirm("Turn the lock on? Everyone who is not on the list loses access to all Suave tools.")) return;
   if (action === "off" && !confirm("Turn the lock off? Then anyone can open the website.")) return;
   if (action === "remove" && !confirm("Remove " + email + "? They can no longer open the website.")) return;
   m.hidden = true;
-  try { const r = await fetch("/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, email }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error); location.reload(); }
+  try { const r = await fetch("/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, email, tools }) }); const j = await r.json(); if (!r.ok) throw new Error(j.error); location.reload(); }
   catch (e) { m.textContent = e.message || "Something went wrong. Try again."; m.hidden = false; }
 }
-document.querySelectorAll("[data-do]").forEach(b => b.onclick = () => go(b.dataset.do, b.dataset.email));
-document.getElementById("f").onsubmit = e => { e.preventDefault(); go("add", document.getElementById("e").value); };
+document.querySelectorAll("[data-do]").forEach(b => b.onclick = () => go(b.dataset.do, b.dataset.email, /^(add|tools)$/.test(b.dataset.do) ? picked(b) : undefined));
+document.getElementById("f").onsubmit = e => { e.preventDefault(); go("add", document.getElementById("e").value, picked(e.target)); };
 </script>`);
+}
+
+// Someone who may only see some tools: other pages are refused here, and the home page shows only their own tools.
+async function limited(req, env, me, path) {
+  const no = () => page("No access", `<div class="card"><h1>You can't open this tool</h1><p>You're logged in as ${esc(me.email)}. Ask the admin if you need it.</p><a href="/">My tools</a></div>`, 403);
+  let slug = path; try { slug = decodeURIComponent(path); } catch { return no(); }
+  slug = slug.toLowerCase().replace(/\/+/g, "/").replace(/^\/|\/$/g, "").replace(/\.html$/, "");
+  if (/\.zip$/.test(slug) || (TOOLS.some(t => t[0] === slug) && !me.tools.has(slug))) return no();
+  const h = new Headers(req.headers); h.delete("If-None-Match"); h.delete("If-Modified-Since");   // never "not modified": an older copy could show more
+  const r = await env.ASSETS.fetch(new Request(req, { headers: h })), out = new Headers(r.headers); out.set("Cache-Control", "private, no-store");
+  if (!/text\/html/.test(r.headers.get("Content-Type") || "")) return new Response(r.body, { status: r.status, headers: out });
+  if (slug === "" || slug === "index") {
+    out.delete("ETag"); out.delete("Content-Length");
+    const html = (await r.text()).replace(/<li[^>]*><a class="app" href="([a-z-]+)\.html"[\s\S]*?<\/a><\/li>/g, (m, k) => me.tools.has(k) ? m : "").replace('<ul class="apps all-apps"', m => me.tools.size ? m : '<p style="text-align:center">You have no tools yet. Ask the admin.</p>' + m);
+    return new Response(html, { status: r.status, headers: out });
+  }
+  return me.tools.has(slug) || slug === "privacy" || r.status === 404 ? new Response(r.body, { status: r.status, headers: out }) : no();   // any other page: refused
 }
 
 async function handle(req, env) {
@@ -139,10 +169,14 @@ async function handle(req, env) {
     if (req.method !== "POST") return accessPage(cur, me, (await env.DB.prepare("SELECT email, asked FROM requests ORDER BY asked, email").all()).results);
     if (req.headers.get("Origin") !== home) return json({ error: "Not allowed" }, 403);
     const b = await req.json().catch(() => ({})), email = String(b.email || "").trim().toLowerCase();
+    // The chosen tools. All ticked = no row: then new tools are included as well.
+    const pick = Array.isArray(b.tools) ? TOOLS.map(t => t[0]).filter(k => b.tools.includes(k)) : null;
+    const save = !pick ? [] : pick.length === TOOLS.length ? [env.DB.prepare("DELETE FROM tools WHERE email = ?1").bind(email)] : [env.DB.prepare("INSERT INTO tools (email, list) VALUES (?1, ?2) ON CONFLICT(email) DO UPDATE SET list = excluded.list").bind(email, pick.join(","))];
     if (b.action === "on" || b.action === "off") await env.DB.prepare("UPDATE config SET v = ?1 WHERE k = 'lock'").bind(b.action).run();
-    else if (b.action === "add") { if (!isMail(email)) return json({ error: "Check the email address." }, 400); await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO people (email) VALUES (?1)").bind(email), env.DB.prepare("DELETE FROM requests WHERE email = ?1").bind(email)]); }
+    else if (b.action === "add") { if (!isMail(email)) return json({ error: "Check the email address." }, 400); await env.DB.batch([...save, env.DB.prepare("INSERT OR IGNORE INTO people (email) VALUES (?1)").bind(email), env.DB.prepare("DELETE FROM requests WHERE email = ?1").bind(email)]); }
+    else if (b.action === "tools") { const p = cur.people.get(email); if (!pick || !p || p.admin) return json({ error: "Choose a person from the list." }, 400); await env.DB.batch(save); }
     else if (b.action === "refuse") await env.DB.prepare("DELETE FROM requests WHERE email = ?1").bind(email).run();
-    else if (b.action === "remove") await env.DB.prepare("DELETE FROM people WHERE email = ?1 AND admin = 0").bind(email).run();
+    else if (b.action === "remove") await env.DB.batch([env.DB.prepare("DELETE FROM people WHERE email = ?1 AND admin = 0").bind(email), env.DB.prepare("DELETE FROM tools WHERE email = ?1 AND email NOT IN (SELECT email FROM people)").bind(email)]);
     else return json({ error: "Bad request" }, 400);
     await load(env, true);
     return json({ ok: true });
@@ -152,6 +186,7 @@ async function handle(req, env) {
   if (path === "/api/agency-settings") {
     const me = await who(req, await load(env, true));
     if (!me) return json({ error: "Log in again." }, 401);
+    if (!can(me, "collection-agency")) return json({ error: "NO_TOOL" }, 403);
     if (req.method === "POST") {
       if (req.headers.get("Origin") !== home) return json({ error: "Not allowed" }, 403);
       const b = await req.json().catch(() => null), v = b && b.v, e = v && typeof v === "object" && !Array.isArray(v) ? Object.entries(v) : [];
@@ -169,6 +204,8 @@ async function handle(req, env) {
     if (!me) return json({ error: "SITE_LOGIN" }, 401);
     const read = req.method === "GET" && /^\/(deur|dossier\/(info|zip|statement|payslips|payslip))$/.test(to), refresh = req.method === "POST" && (to === "/deur/refresh" || to === "/dossier/find");
     if (!read && !refresh) return json({ error: "Not found" }, 404);
+    // The whole customer list only for Court; search and payslips only for Request Documents; one customer's documents for both.
+    if (!can(me, ...(/^\/deur/.test(to) ? ["procesdossier"] : /^\/dossier\/(find|payslips?)$/.test(to) ? ["request-documents"] : ["procesdossier", "request-documents"]))) return json({ error: "NO_TOOL" }, 403);
     if (refresh && req.headers.get("Origin") !== home) return json({ error: "Not allowed" }, 403);
     if (!env.DATA) return json({ error: "NOT_SET" }, 503);
     const r = await env.DATA.fetch("https://suave-fraude.perezabimael01.workers.dev" + to + url.search, { method: req.method, headers: { "Content-Type": "application/json" }, body: refresh ? (await req.text()).slice(0, 1000) || "{}" : undefined });
@@ -176,10 +213,12 @@ async function handle(req, env) {
   }
 
   if (!st.lock || OPEN.has(path)) return env.ASSETS.fetch(req);
-  if (!await who(req, st)) {
+  const me = await who(req, st);
+  if (!me) {
     const html = req.method === "GET" && (req.headers.get("Accept") || "").includes("text/html");
     return html ? loginPage(env) : new Response("Log in first.", { status: 401, headers: { "Cache-Control": "no-store" } });
   }
+  if (me.tools) return limited(req, env, me, path);
   const r = await env.ASSETS.fetch(req), out = new Response(r.body, r);
   out.headers.set("Cache-Control", "private, max-age=0, must-revalidate");
   return out;
