@@ -801,7 +801,7 @@ export default {
     if (!env.DB || !env.FRAUDE_KEY) return json({ error: "Worker niet ingesteld: D1-binding DB en secret FRAUDE_KEY zijn nodig." }, 500, h);
 
     // The masked public view was removed: every page now needs the login (login-gate.js).
-    if (!sameKey(request.headers.get("X-Fraude-Key"), env.FRAUDE_KEY)) return json({ error: "Verkeerd wachtwoord." }, 401, h);
+    const k = await keyCheck(request, env); if (k !== 200) return json({ error: k === 429 ? "Too many wrong passwords. Try again in an hour." : "Verkeerd wachtwoord." }, k, h);
 
     try {
       await ensureSchema(env);
@@ -982,3 +982,9 @@ export default {
     }
   }
 };
+// Limit on wrong passwords: 10 per hour per internet connection. Every try from an unknown connection is counted before it is judged.
+const TRY_MAX = 10, TRY_MS = 3600000; let tryReady = false;
+async function keyCheck(request, env){ const key = request.headers.get("X-Fraude-Key"); if (!key) return 401; if (!tryReady){ await env.DB.prepare("CREATE TABLE IF NOT EXISTS key_try (ip TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL, ok INTEGER NOT NULL DEFAULT 0)").run(); tryReady = true; } const a = request.headers.get("CF-Connecting-IP") || "?", ip = a.includes(":") ? a.split(":").slice(0, 4).join(":") : a, t = Date.now(), good = sameKey(key, env.FRAUDE_KEY); const r = await env.DB.prepare("SELECT n, at, ok FROM key_try WHERE ip = ?1").bind(ip).first(); if (r && r.n >= TRY_MAX && t - r.at < TRY_MS) return 429; if (good && r && t - r.ok < 30 * 86400000) return 200; const x = await env.DB.prepare("INSERT INTO key_try (ip, n, at) VALUES (?1, 1, ?2) ON CONFLICT(ip) DO UPDATE SET n = CASE WHEN ?2 - at < ?3 THEN n + 1 ELSE 1 END, at = CASE WHEN ?2 - at < ?3 THEN at ELSE ?2 END RETURNING n").bind(ip, t, TRY_MS).first(); if (x.n > TRY_MAX) return 429; if (!good) return 401; await env.DB.prepare("UPDATE key_try SET n = 0, ok = ?2 WHERE ip = ?1").bind(ip, t).run(); return 200; }
+// Procesdossier through the website: not reachable from the internet, only from the site Worker (gate-worker.js, service binding DATA) after it checked the website login.
+import { WorkerEntrypoint } from "cloudflare:workers";
+export class SiteData extends WorkerEntrypoint { async fetch(request){ const env = this.env, url = new URL(request.url), get = request.method === "GET"; try { await ensureSchema(env); if (get && url.pathname === "/deur") return json(await deurGet(env), 200, {}); if (request.method === "POST" && url.pathname === "/deur/refresh"){ await deurRefresh(env, 60000); return json(await deurGet(env), 200, {}); } if (get && url.pathname.startsWith("/dossier/")) return await dossier(env, url, {}, json); return json({ error: "Not found" }, 404, {}); } catch(e){ console.error(e); return json({ error: "Data error" }, 500, {}); } } }
