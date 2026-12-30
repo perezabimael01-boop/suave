@@ -162,16 +162,16 @@ async function handle(req, env) {
     return json(r ? JSON.parse(r.v) : { v: null });
   }
 
-  // Procesdossier: the customer list and one customer's documents, for everyone who is approved and logged in (also when the lock is off).
+  // Court and Request Documents: the customer list and one customer's documents, for everyone who is approved and logged in (also when the lock is off).
   // Goes straight to the data Worker (service binding DATA), without its password; only these addresses are passed on.
   if (path.startsWith("/api/suave/")) {
     const me = await who(req, await load(env, true)), to = path.slice(10);
     if (!me) return json({ error: "SITE_LOGIN" }, 401);
-    const read = req.method === "GET" && /^\/(deur|dossier\/(info|zip|statement))$/.test(to), refresh = req.method === "POST" && to === "/deur/refresh";
+    const read = req.method === "GET" && /^\/(deur|dossier\/(info|zip|statement|payslips|payslip))$/.test(to), refresh = req.method === "POST" && (to === "/deur/refresh" || to === "/dossier/find");
     if (!read && !refresh) return json({ error: "Not found" }, 404);
     if (refresh && req.headers.get("Origin") !== home) return json({ error: "Not allowed" }, 403);
     if (!env.DATA) return json({ error: "NOT_SET" }, 503);
-    const r = await env.DATA.fetch("https://suave-fraude.perezabimael01.workers.dev" + to + url.search, { method: req.method, headers: { "Content-Type": "application/json" }, body: refresh ? "{}" : undefined });
+    const r = await env.DATA.fetch("https://suave-fraude.perezabimael01.workers.dev" + to + url.search, { method: req.method, headers: { "Content-Type": "application/json" }, body: refresh ? (await req.text()).slice(0, 1000) || "{}" : undefined });
     return new Response(r.body, { status: r.status, headers: { "Content-Type": r.headers.get("Content-Type") || "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
   }
 
