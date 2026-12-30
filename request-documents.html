@@ -118,7 +118,7 @@ async function load(who){
     if ($("wS").checked) jobs.push((async () => { const b = await (await get("statement?v=overview&uid=" + who.uid)).arrayBuffer(); if (me === run){ add("Statement", "Account Overview", new Blob([b], { type: "application/pdf" }), "pdf"); tick(); draw(true); } })().catch(e => { if (e.stop) throw e; NOTES.Statement = "The Account Overview could not be downloaded. Try again."; }));
     if ($("wP").checked) jobs.push(payslips(me).catch(e => { if (e.stop) throw e; NOTES.Payslip = "The payslips could not be read. Try again."; }));
     await Promise.all(jobs); if (me !== run) return;
-    say(`Ready: ${FILES.length} document${FILES.length === 1 ? "" : "s"}.${Object.keys(NOTES).length ? " Some are missing, see below." : ""}${MC}`); draw(false);
+    const n = FILES.filter(shown).length; say(`Ready: ${n} document${n === 1 ? "" : "s"}.${Object.keys(NOTES).length ? " Some are missing, see below." : ""}${MC}`); draw(false);
   } catch(e){ if (me === run){ run++; say(e.message, true); draw(false); } } finally { $("bar").hidden = true; $("go").disabled = false; }
 }
 $("f").addEventListener("submit", async e => { e.preventDefault(); const q = $("q").value.trim(); if (!q) return; if (!KINDS.some(k => $(k[2]).checked)) return say("Tick at least one kind of document.", true);
