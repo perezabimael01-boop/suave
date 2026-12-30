@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Procesdossier</title>
+<title>Court</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="site.css">
 <style>
   [hidden]{ display:none !important; }
+  .court-icon{ display:inline-grid; place-items:center; width:1.35em; height:1.35em; margin-right:.3em; vertical-align:-.28em; background:#fff; border-radius:.3em; } .court-icon svg{ width:80%; height:80%; }
   .steps5{ display:flex; gap:6px; flex-wrap:wrap; background:#fff; border-radius:12px; padding:6px; margin:0 0 12px; box-shadow:0 4px 22px rgba(0,0,0,.09); } .steps5 button{ border:0; background:none; font:600 14px Montserrat,sans-serif; color:#5C6B7A; padding:10px 15px; border-radius:8px; cursor:pointer; } .steps5 button[aria-selected=true]{ background:#347AF0; color:#fff; } .steps5 i{ font-style:normal; font-size:12px; border-radius:99px; padding:1px 7px; margin-left:6px; background:#EA5455; color:#fff; } .steps5 i.ok{ background:#22A06B; }
   body:has(.page-head) .page{ padding-top:20px; } .page-head{ margin-bottom:16px !important; } .page-head h1{ font-size:30px; margin:0 0 4px; } main .btn-secondary{ border:1px solid #A9C6DE; } #zoek{ width:100%; box-sizing:border-box; min-height:44px; padding:8px 14px; border:1px solid #A9C6DE; border-radius:10px; font:inherit; } .prods summary{ cursor:pointer; list-style-position:outside; }
   body{ --page-width:980px; }
@@ -43,15 +44,14 @@
   <a class="app-brand" href="index.html" aria-label="Startpagina"><img class="app-logo" src="logo-white.svg" alt="Suave" width="129" height="40"></a>
 </div></header>
 <main class="page wrap">
-  <div class="page-head"><h1>Procesdossier</h1><p>Verzoekschrift en alle producties, genummerd in één PDF. De bestanden blijven in je browser.</p></div>
+  <div class="page-head"><h1><span class="court-icon"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 6L42 16.5H6Z" fill="#347AF0"/><circle cx="24" cy="12.6" r="2.3" fill="#FFC857"/><rect x="8" y="17.5" width="32" height="3.5" rx="1" fill="#1C2A36"/><path d="M11 22h4.5v13H11zM18.2 22h4.5v13h-4.5zM25.3 22h4.5v13h-4.5zM32.5 22H37v13h-4.5z" fill="#C9A77C"/><rect x="8" y="36" width="32" height="3.5" rx="1" fill="#A8845A"/><rect x="5" y="39.5" width="38" height="4" rx="1.5" fill="#1C2A36"/></svg></span>Court</h1><p>Verzoekschrift en alle producties, genummerd in één PDF. De bestanden blijven in je browser.</p></div>
 
   <div class="steps5" role="tablist" id="stappen"><button type="button" role="tab" data-s="1">1. Klant</button><button type="button" role="tab" data-s="2">2. Bestanden</button><button type="button" role="tab" data-s="3">3. De zaak</button><button type="button" role="tab" data-s="4">4. Controle</button><button type="button" role="tab" data-s="5">5. Verzoekschrift</button><button type="button" role="tab" data-s="6">6. Pagina’s en PDF</button></div>
 
   <div class="card" data-stap="1"><h2>Klant</h2><p>Kies de klant. Contracten, invoices of sale, statement en gegevens worden vanzelf opgehaald.</p>
     <div class="hit"><input id="zoek" type="search" placeholder="Naam of dossiernummer" autocomplete="off"><ul id="hits" hidden></ul></div><div class="hint" id="zoekMsg"></div><div class="hint" id="lijstMsg" role="status"></div>
     <div class="haal" id="nieuw" hidden><span id="nieuwTxt" role="status"></span><button type="button" class="btn btn-primary" id="nieuwOk">Overnemen</button></div>
-    <div class="haal"><button type="button" class="btn btn-primary" id="haal">Opnieuw ophalen</button><span class="hint" id="haalMsg" role="status">Kies eerst een klant.</span>
-      <details id="bmUitleg" hidden><summary>Reserve: ophalen met een bladwijzer</summary><ol><li>Sleep deze knop naar je bladwijzerbalk (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> laat de balk zien): <a class="bm" id="bm" href="#">Suave → Procesdossier</a></li><li>Open de klant in Suave admin en klik daar op de bladwijzer.</li></ol></details></div>
+    <div class="haal"><button type="button" class="btn btn-primary" id="haal">Opnieuw ophalen</button><span class="hint" id="haalMsg" role="status">Kies eerst een klant.</span></div>
     <div class="grid" style="margin-top:14px">
       <div><label for="dossier">Dossiernummer</label><input type="text" id="dossier"></div>
       <div><label for="aanhef">Aanhef</label><select id="aanhef"><option value="">Kies…</option><option>mevrouw</option><option>de heer</option></select></div>
@@ -284,14 +284,14 @@ addEventListener('storage',e=>{ if(e.key!=='suave.deur.sync'||!e.newValue) retur
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&Date.now()-LIJST_OM>6e4) verversLijst(); }); setInterval(()=>{ if(!document.hidden) verversLijst(); },3e5); verversLijst();
 function leeg(){ NIEUW=null; WACHT=''; $('nieuw').hidden=true; DOCS=DOCS.filter(d=>d.soort==='volmacht'); STAT=null; EDIT={}; AUTO={}; PAYS=[]; KLANT=null; GEMIST=''; wisPaginas(); ['dossier','aanhef','naam','geboren','adres','hoofdsom','exploot','brief','rente','rDatum','rStart','rBedrag'].forEach(i=>$(i).value=''); $('zonderFee').checked=$('regeling').checked=false; $('regelingVak').hidden=true; $('leesMsg').textContent=$('payMsg').textContent=''; tekenPays(); }
 function kies(x,zelf){ if(KLANT) leeg(); KLANT=x; // files added before a customer was chosen stay
-  $('hits').hidden=true; $('zoek').value=''; auto('dossier',x.dos,1,'lijst'); auto('naam',x.name,0,'lijst'); PAYS=x.pays.map(p=>({d:p[0],b:p[1]})); $('payMsg').textContent=PAYS.length?'Uit Suave. Vergelijk met het overzicht van de deurwaarder.':''; tekenPays(); $('zoekMsg').textContent=''; $('haalMsg').textContent=x.uid?`Klaar om op te halen: ${x.name}.`:'Van deze klant is het Suave-nummer niet bekend. Open de klant zelf in Suave admin en klik daar op de bladwijzer.'; teken(); if(x.uid&&zelf) haalZelf().then(ok=>{ if(!ok) geenKoppeling(); }); }
+  $('hits').hidden=true; $('zoek').value=''; auto('dossier',x.dos,1,'lijst'); auto('naam',x.name,0,'lijst'); PAYS=x.pays.map(p=>({d:p[0],b:p[1]})); $('payMsg').textContent=PAYS.length?'Uit Suave. Vergelijk met het overzicht van de deurwaarder.':''; tekenPays(); $('zoekMsg').textContent=''; $('haalMsg').textContent=x.uid?`Klaar om op te halen: ${x.name}.`:'Van deze klant is het Suave-nummer niet bekend. Vul de gegevens zelf in en voeg de bestanden toe bij stap 2.'; teken(); if(x.uid&&zelf) haalZelf().then(ok=>{ if(!ok) geenKoppeling(); }); }
 $('hits').onclick=e=>{ const li=e.target.closest('li'), x=li&&LIJST.find(y=>String(y.id)===li.dataset.id); if(x) kies(x,1); };
 
-// ---------- everything from Suave: a bookmark in Suave admin (with the login that is already open there) sends it to this page ----------
-const ADM='https://admin.paywithsuave.com'; let GEMIST='';
+// ---------- everything from Suave, through the website ----------
+let GEMIST='';
 $('haal').onclick=async()=>{ if(!KLANT||!KLANT.uid){ $('haalMsg').textContent='Kies eerst een klant.'; $('zoek').focus(); return; } if(!await haalZelf()) geenKoppeling(); };
-function geenKoppeling(){ $('bmUitleg').hidden=false; $('haalMsg').innerHTML='Geen verbinding met Suave. Open <a href="collection-agency.html" target="_blank">Agency Check</a>, log in en probeer het opnieuw.'; }
-// first choice: through Cloudflare, with the Suave login that Agency Check already keeps for the morning read; the bookmark is the spare
+function geenKoppeling(){ $('haalMsg').innerHTML='Geen verbinding met Suave. Open <a href="collection-agency.html" target="_blank">Agency Check</a>, log in en probeer het opnieuw.'; }
+// through Cloudflare, with the Suave login that Agency Check keeps for the morning read
 async function haalZelf(){ const uid=KLANT&&KLANT.uid; if(!uid) return false; WACHT=''; const zeg=s=>{ $('haalMsg').textContent=s; }, nog=()=>KLANT&&KLANT.uid===uid;
  const pak=async p=>{ const r=await suave('/dossier/'+p); if(r.ok) return r; let f=''; try{ f=(await r.json()).error; }catch(e){} throw new Error(r.status===404||r.status===405?'OUD':f||'fout '+r.status); };
  $('haal').disabled=true; try{ zeg('Gegevens ophalen uit Suave…'); const m=await (await pak('info?uid='+uid)).json(), col=m.subs.filter(x=>x.status==='collection'), act=m.subs.filter(x=>x.status==='active'), S=col.length?col:act, mis=[], zips=[]; let st=null; if(!S.length) mis.push('Geen lopende contracten gevonden in Suave.'); if(col.length&&act.length) mis.push(`Alleen de contracten met status Collection zijn opgehaald (${col.length}). Op Active: ${act.length}.`);
@@ -299,26 +299,10 @@ async function haalZelf(){ const uid=KLANT&&KLANT.uid; if(!uid) return false; WA
   zeg('Statement ophalen…'); try{ st=await (await pak('statement?uid='+uid)).arrayBuffer(); }catch(e){ if(e.message==='LOGIN') throw e; mis.push('Het statement kon niet worden opgehaald: '+e.message); }
   if(nog()) await ontvang({uid,naam:m.naam,geboren:m.geboren,geslacht:m.geslacht,adres:m.adres,zips,st,mis:mis.join(' ')}); return true;
  }catch(e){ if(!nog()) return true; if(e.message==='LOGIN'){ WACHT=String(uid); $('haalMsg').innerHTML='De koppeling met Suave is verlopen. Open <a href="collection-agency.html" target="_blank">Agency Check</a> en klik op <b>Reconnect auto-read</b>. Daarna gaat het ophalen hier vanzelf verder.'; return true; } if(e.message==='SITE'){ zeg(geenTekst(e)); return true; } if(e.message==='GEEN') return false; if(e.message!=='OUD') zeg('Automatisch ophalen lukte niet: '+e.message); return e.message==='OUD'?false:true; }finally{ $('haal').disabled=false; } }
-async function bladwijzer(){ const S='https://suave.davidadvice.uk', id=(/\/users\/(\d+)/.exec(location.pathname)||[])[1], old=document.getElementById('pd-melding'); if(old) old.remove();
- const box=document.createElement('div'); box.id='pd-melding'; box.style.cssText='position:fixed;right:20px;bottom:20px;z-index:2147483647;background:#1F3044;color:#fff;font:600 15px/1.45 sans-serif;padding:14px 18px;border-radius:12px;max-width:340px;box-shadow:0 10px 30px rgba(0,0,0,.35)'; document.body.appendChild(box); const zeg=s=>{ box.textContent=s; };
- if(location.hostname!=='admin.paywithsuave.com'||!id) return zeg('Open eerst de klant in Suave admin en klik dan opnieuw.');
- const vraag=(w,m,a,ms)=>new Promise(ok=>{ const h=e=>{ if(e.origin===S&&e.data&&e.data.type===a){ stop(); ok(e.data); } }, stop=()=>{ removeEventListener('message',h); clearTimeout(t); }, t=setTimeout(()=>{ stop(); ok(null); },ms); addEventListener('message',h); try{ w.postMessage(m[0],S,m[1]||[]); }catch(e){} });
- try{ let w=window.opener, eigen=false; zeg('Verbinden met Procesdossier…'); if(w&&await vraag(w,[{type:'pd-hallo'}],'pd-klaar',900)) eigen=true;
-  else { w=window.open(S+'/procesdossier','procesdossier'); if(!w) return zeg('Chrome blokkeert het nieuwe tabblad. Sta pop-ups toe en klik opnieuw.'); let k=null; for(let i=0;i<120&&!k;i++) k=await vraag(w,[{type:'pd-hallo'}],'pd-klaar',500); if(!k) return zeg('Procesdossier reageert niet. Log daar in en klik opnieuw.'); }
-  let tk=localStorage.getItem('accessToken')||''; try{ const p=JSON.parse(tk); if(typeof p==='string') tk=p; }catch(e){}
-  const post=async(u,b,k=0)=>{ const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','Authorization':'Bearer '+tk},body:JSON.stringify(b||{})}); if(r.status>=500&&k<2){ await new Promise(q=>setTimeout(q,1500*(k+1))); return post(u,b,k+1); } if(r.status===401) throw new Error('Je bent niet meer ingelogd in Suave.'); if(!r.ok) throw new Error('Suave gaf fout '+r.status+'.'); return r; }, A='/api/v1/admin/manage-user/', mis=[];
-  zeg('Gegevens ophalen…'); const u=(await (await post(A+id)).json()).data.user||{}; let adres=''; try{ adres=((await (await post(A+'deurwaarder/'+id+'/client-data')).json()).data.client||{}).address||''; }catch(e){}
-  const alle=(await (await post(A+id+'/subscriptions-documents')).json()).data.subscriptions||[], col=alle.filter(x=>x.status_name==='collection'), act=alle.filter(x=>x.status_name==='active'), subs=col.length?col:act; if(col.length&&act.length) mis.push(`Alleen de contracten met status Collection zijn opgehaald (${col.length}). Er ${act.length===1?'staat ook 1 contract':`staan ook ${act.length} contracten`} op Active.`);
-  const zips=[]; let st=null; if(subs.length){ for(let i=0;i<subs.length;i+=3){ zeg(`Contracten en invoices of sale ophalen… ${i} van ${subs.length}`); try{ zips.push(await (await post(A+id+'/download-documents',{payment_history_ids:subs.slice(i,i+3).map(x=>x.id),document_types:['contracts','factoring']})).arrayBuffer()); }catch(e){ mis.push(`Niet alle contracten konden worden opgehaald (${e.message}). Klik de bladwijzer nog een keer.`); break; } } } else mis.push('Geen lopende contracten gevonden in Suave.');
-  zeg('Statement ophalen…'); try{ const r=await fetch((await (await post('/api/v1/admin/signed-link',{page:'statement-updated',user_id:id})).json()).data.url); if(!r.ok||!/pdf/.test(r.headers.get('content-type')||'')) throw new Error('geen PDF'); st=await r.arrayBuffer(); }catch(e){ mis.push('Het statement kon niet worden opgehaald: '+e.message); }
-  zeg('Doorsturen…'); const ok=await vraag(w,[{type:'pd-data',uid:id,naam:u.name||'',geboren:String(u.birth_day||'').slice(0,10),geslacht:u.gender,adres,zips,st,mis:mis.join(' ')},[...zips,st].filter(Boolean)],'pd-ok',20000);
-  if(!ok) return zeg('Procesdossier heeft niets ontvangen. Klik nog een keer.'); zeg('Klaar. Ga naar het tabblad Procesdossier.'); if(eigen) setTimeout(()=>window.close(),700); }catch(e){ zeg('Niet gelukt: '+e.message); } }
-$('bm').href='javascript:'+encodeURIComponent('('+bladwijzer.toString()+')()'); $('bm').onclick=e=>{ e.preventDefault(); $('haalMsg').textContent='Sleep de knop naar je bladwijzerbalk; klikken werkt alleen in Suave admin.'; };
-addEventListener('message',async e=>{ if(e.origin!==ADM||!e.data) return; const m=e.data; if(m.type==='pd-hallo') return e.source.postMessage({type:'pd-klaar'},ADM); if(m.type!=='pd-data') return; e.source.postMessage({type:'pd-ok'},ADM); await ontvang(m); });
 async function ontvang(m){ if(!KLANT||String(KLANT.uid)!==String(m.uid)){ const x=(await laadLijst()).find(y=>y.src==='S'&&String(y.uid)===String(m.uid)); if(x) kies(x); else { if(KLANT) leeg(); KLANT={uid:m.uid,name:m.naam,paid:0,pays:[],los:1}; } }
  stap(1); DOCS=DOCS.filter(d=>!d.suave); STAT=null; GEMIST=m.mis||''; auto('naam',net(m.naam),1,'Suave'); if(/^\d{4}-\d{2}-\d{2}$/.test(m.geboren)) auto('geboren',m.geboren,1,'Suave'); auto('adres',net(m.adres),1,'Suave'); auto('aanhef',m.geslacht==null?'':+m.geslacht===1?'de heer':'mevrouw',1,'Suave');
  $('haalMsg').textContent='Ontvangen, bezig met lezen…'; if(m.zips&&m.zips.length) await voegToe(m.zips.map((z,i)=>new File([z],`suave${i+1}.zip`)),'',1); if(m.st) await voegToe([new File([m.st],'statement.pdf')],'statement',1);
- const n=k=>DOCS.filter(d=>d.suave&&d.soort===k).length; $('haalMsg').innerHTML=`<b>Opgehaald:</b> ${n('contract')} contracten, ${n('factoring')} invoices of sale${m.st?' en het statement':''}.${GEMIST?' '+esc(GEMIST):''} Voeg nu bij Bestanden de papieren van Roos toe.`; $('bmUitleg').open=false; teken(); }
+ const n=k=>DOCS.filter(d=>d.suave&&d.soort===k).length; $('haalMsg').innerHTML=`<b>Opgehaald:</b> ${n('contract')} contracten, ${n('factoring')} invoices of sale${m.st?' en het statement':''}.${GEMIST?' '+esc(GEMIST):''} Voeg nu bij Bestanden de papieren van Roos toe.`; teken(); }
 
 // ---------- the power of attorney is the same in every case: remember it in this browser ----------
 const idb=(m,f)=>new Promise((ok,no)=>{ const o=indexedDB.open('suave-procesdossier',1); o.onupgradeneeded=()=>o.result.createObjectStore('d'); o.onerror=()=>no(o.error); o.onsuccess=()=>{ const q=f(o.result.transaction('d',m).objectStore('d')); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); }; });
