@@ -9,5 +9,7 @@
   "observability": { "enabled": true },
   "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": true },
   "d1_databases": [{ "binding": "DB", "database_name": "suave-gate", "database_id": "d338eef2-9343-4afa-925c-24b6db0e6efc" }],
+  // Procesdossier reads its data through this Worker. Also needed: secret FRAUDE_KEY (same value as in suave-fraude), set in the Cloudflare dashboard.
+  "services": [{ "binding": "DATA", "service": "suave-fraude" }],
   "vars": { "GOOGLE_CLIENT_ID": "220900346463-3i31pft73kaqin5oa5lj3k5iilvmgeci.apps.googleusercontent.com", "SITE": "https://suave.davidadvice.uk" }
 }
