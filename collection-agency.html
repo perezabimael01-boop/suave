@@ -1474,12 +1474,12 @@ function autoConnect(){ if(!conn.key){ needLogin('Log in first.'); return; }
 window.addEventListener('message',async e=>{
  if(e.origin!==ADMIN||!e.data||e.data.type!=='suave-agency-token') return;
  const tok=String(e.data.token||''); if(!tok) return;
- try{ const j=await api('/agency/auto/token',{token:tok}); showAuto(j.auto); status('Connected: the list now updates by itself every morning. The first read has started.'); try{ e.source&&e.source.postMessage({type:'suave-agency-connected'},ADMIN); }catch(x){} }
+ try{ const j=await api('/agency/auto/token',{token:tok}); showAuto(j.auto); syncDossier(true); status('Connected: the list now updates by itself every morning. The first read has started. Procesdossier uses the new login too.'); try{ e.source&&e.source.postMessage({type:'suave-agency-connected'},ADMIN); }catch(x){} }
  catch(x){ status('Connecting failed: '+(x.message==='LOGIN'?'log in to this page first.':x.message),true); }
 });
 document.addEventListener('click',e=>{ if(e.target.closest('[data-autoconnect]')){ e.preventDefault(); autoConnect(); } });
 $('autoConnect').addEventListener('click',autoConnect);
-$('autoRun').addEventListener('click',async()=>{ try{ const j=await api('/agency/auto/run',{}); showAuto(Object.assign({},j.auto,{running:j.auto.running||{done:0,n:'…'}})); status('Reading Suave now – the list updates here when it is done (at most 5 minutes).'); }catch(e){ status(e.message==='LOGIN'?'Log in first.':e.message,true); } });
+$('autoRun').addEventListener('click',async()=>{ try{ const j=await api('/agency/auto/run',{}); showAuto(Object.assign({},j.auto,{running:j.auto.running||{done:0,n:'…'}})); syncDossier(); status('Reading Suave now – the list updates here when it is done (at most 5 minutes). Procesdossier is updated too.'); }catch(e){ status(e.message==='LOGIN'?'Log in first.':e.message,true); } });
 // Compare the previous list with the new one: who caught up (is no longer on the past due list)?
 function outcomeStats(oldU,oldAt,newU,newAt){
  if(!oldU||!oldU.length||!oldAt) return null;
@@ -2464,14 +2464,18 @@ function dwChips(){ const row=(k,l,v)=>`<div class="dw-row"><span>${l}</span><di
  $('dwDates').hidden=$('dwRange').value!=='c'; $('dwReset').hidden=$('dwRange').value==='all'&&!Object.values(DWF).some(s=>s.size); }
 // Customers who already have an open deurwaarder case, by Suave ID or e-mail.
 let DW_OPEN=new Set(); const atDeur=u=>DW_OPEN.has('i'+u.id)||(!!u.email&&DW_OPEN.has('e'+String(u.email).toLowerCase()));
+// Procesdossier uses the same list and the same Suave login. After a refresh or a reconnect here the shared list is read again too,
+// and every open Procesdossier tab is told (localStorage 'suave.deur.sync' fires a storage event there).
+function tellDossier(login){ try{ localStorage.setItem('suave.deur.sync',JSON.stringify({t:Date.now(),login:login?1:0})); }catch(e){} }
+async function syncDossier(login){ if(login) tellDossier(true); for(let i=0;DW_BUSY&&i<60;i++) await new Promise(r=>setTimeout(r,1000)); await loadDeur(false,true); tellDossier(false); }
 // light = only the saved copy (at start); opening the Deurwaarder tab also refreshes it.
-async function loadDeur(light){
+async function loadDeur(light,force){
  if(DW_BUSY||!conn.key) return; DW_BUSY=true;
  const put=j=>{ if(!Array.isArray(j.rows)) return; DW=j.rows; DW_AT=j.at; DW_ERR=j.err||''; DW_OPEN=new Set(DW.filter(x=>x.bal>0).flatMap(x=>[x.uid&&'i'+x.uid,x.email&&'e'+x.email]).filter(Boolean)); dwEntryDays(); drawDeur(); if(USERS.length){ drawReality(K()); drawIc(); } };
  try{
   if(DW&&!light) drawDeur(); // loaded in the background before the tab was open: show it at once
   if(!DW) put(await api('/deur'));
-  if(!light&&(!DW_AT||Date.now()-new Date(DW_AT)>6e5)){ if(!DW||!DW.length) $('dwUpd').textContent='Loading the list…'; put(await api('/deur/refresh',{})); }
+  if(!light&&(force||!DW_AT||Date.now()-new Date(DW_AT)>6e5)){ if(!DW||!DW.length) $('dwUpd').textContent='Loading the list…'; put(await api('/deur/refresh',{})); }
  }catch(e){ if(!light){ DW_ERR=e.message==='LOGIN'?'Log in first.':e.message; drawDeur(); } }
  finally{ DW_BUSY=false; }
  if(light&&!document.querySelector('[data-panel="deur"]').hidden) loadDeur();
