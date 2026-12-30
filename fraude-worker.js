@@ -80,17 +80,17 @@ async function dossier(env, url, h, json){
   const file = (r, type) => new Response(r.body, { status: 200, headers: { ...h, "Content-Type": type, "Cache-Control": "no-store" } });
   try {
     if (part === "info"){
-      const u = ((await (await call("/manage-user/" + uid)).json()).data || {}).user || {}; let c = {}; try { c = (await (await call("/manage-user/deurwaarder/" + uid + "/client-data")).json()).data.client || {}; } catch(e){ if (e.message === "LOGIN") throw e; }
+      const M = (await (await call("/manage-user/" + uid)).json()).data || {}, u = M.user || {}; let c = {}; try { c = (await (await call("/manage-user/deurwaarder/" + uid + "/client-data")).json()).data.client || {}; } catch(e){ if (e.message === "LOGIN") throw e; }
       const subs = ((await (await call("/manage-user/" + uid + "/subscriptions-documents")).json()).data || {}).subscriptions || [];
-      return json({ naam: u.name || "", geboren: String(u.birth_day || "").slice(0, 10), geslacht: u.gender == null ? null : u.gender, adres: c.address || "", subs: subs.map(s => ({ id: s.id, status: s.status_name })) }, 200, h);
+      return json({ naam: u.name || "", geboren: String(u.birth_day || "").slice(0, 10), geslacht: u.gender == null ? null : u.gender, adres: c.address || "", subs: rdOnline(subs, M) }, 200, h);
     }
     if (part === "zip"){
       const ids = (url.searchParams.get("ids") || "").split(",").map(Number).filter(n => Number.isInteger(n) && n > 0); if (!ids.length || ids.length > 5) return json({ error: "1 to 5 contracts at a time." }, 400, h);
       return file(await call("/manage-user/" + uid + "/download-documents", { payment_history_ids: ids, document_types: ["contracts", "factoring"] }), "application/zip");
     }
     if (part === "statement"){
-      const link = new URL((await (await call("/signed-link", { page: "statement-updated", user_id: uid })).json()).data.url, "https://admin.paywithsuave.com"); if (link.origin !== "https://admin.paywithsuave.com") throw new Error("Unexpected statement link");
-      const r = await fetch(link, { signal: AbortSignal.timeout(45000) }); if (!r.ok || !/pdf/.test(r.headers.get("content-type") || "")) throw new Error("No statement"); return file(r, "application/pdf");
+      const link = new URL((await (await call("/signed-link", { page: url.searchParams.get("v") === "overview" ? "account-overview" : "statement-updated", user_id: uid })).json()).data.url, "https://admin.paywithsuave.com"); if (link.origin !== "https://admin.paywithsuave.com") throw new Error("Unexpected statement link");
+      const r = await rdDoc(link); if (!r.ok || !/pdf/.test(r.headers.get("content-type") || "")) throw new Error("No statement"); return file(r, "application/pdf");
     }
     return json({ error: "Not found" }, 404, h);
   } catch(e){ return json({ error: e.message }, e.message === "LOGIN" ? 409 : 502, h); }
@@ -999,3 +999,7 @@ async function rdFile(env, k){ const link = rdLink({ path: await openTok(env, k 
 async function rdAnswer(env, tok, part, url, request){ if (part === "payslip") return rdFile(env, url.searchParams.get("k")); if (part === "find"){ const b = await request.json().catch(() => null), q = rdMail(b && b.q).slice(0, 200); return rdNorm(q).length < 4 ? json({ error: "SHORT" }, 400, {}) : json(await rdFind(env, tok, q), 200, {}); } const uid = url.searchParams.get("uid") || ""; if (!/^\d{1,9}$/.test(uid)) return json({ error: "Unknown customer." }, 400, {}); const S = await rdSlips(tok, uid); return json({ rows: await Promise.all(S.L.map(async x => ({ at: x.at, k: await sealTok(env, x.link) }))), miss: S.miss }, 200, {}); }
 async function dossierMore(env, url, request){ const part = url.pathname.slice(9); if (!["find", "payslips", "payslip"].includes(part)) return null; const a = await autoRow(env), tok = a && a.token ? await openTok(env, a.token) : ""; if (!tok) return json({ error: "LOGIN" }, 409, {}); try { return await rdAnswer(env, tok, part, url, request); } catch(e){ return json({ error: e.message }, e.message === "LOGIN" ? 409 : 502, {}); } }
 async function rdByMail(env, tok, L, m){ L = L.filter(x => /^\d{1,9}$/.test(x.uid)); if (!L.length) L = await rdPastDue(env, m); return L.length ? L : rdTape(tok, m); }
+// How a contract was bought: online = paid with the virtual card (eBay, Amazon, …), not by scanning a QR code in a shop. null = Suave does not say.
+function rdOnline(subs, M){ const P = new Map([].concat((M.user && M.user.payment_history) || [], M.payment_history || []).map(p => [p.id, p])); return subs.map(s => { const p = P.get(s.id) || s; return { id: s.id, status: s.status_name, ref: String(p.name_order || ""), online: typeof p.is_issuing === "boolean" ? p.is_issuing : null }; }); }
+// Opens a signed Suave link and keeps the login it gives along the way.
+async function rdDoc(link){ const ck = new Map(); let u = link, r; for (let i = 0; i < 6; i++){ r = await fetch(u, { redirect: "manual", headers: ck.size ? { Cookie: [...ck].map(x => x.join("=")).join("; ") } : {}, signal: AbortSignal.timeout(45000) }); if (r.status < 300 || r.status > 399) return r; for (const c of r.headers.getSetCookie()){ const m = /^([^=;]+)=([^;]*)/.exec(c); if (m) ck.set(m[1].trim(), m[2]); } u = new URL(r.headers.get("location") || "", u); if (u.origin !== "https://admin.paywithsuave.com") throw new Error("Unexpected link"); } return r; }
