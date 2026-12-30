@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Request Documents – Suave</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="site.css">
+<style>
+  [hidden]{ display:none !important; }
+  body{ --page-width:760px; --tool:#347AF0; --tool-soft:#E6EFFE; }
+  .ask{ display:flex; gap:10px; flex-wrap:wrap; } .ask input{ flex:1 1 260px; min-height:48px; font-size:16px; } .ask .btn{ min-height:48px; }
+  .what{ display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; margin:16px 0 0; } .what label{ display:inline-flex; align-items:center; gap:8px; margin:0; font-size:14.5px; min-height:32px; } .what input{ width:18px; height:18px; accent-color:#347AF0; } .what select{ width:auto; }
+  .msg{ margin:14px 0 0; font-size:14.5px; min-height:1.4em; color:var(--ink-soft); } .msg.bad{ color:#B42318; }
+  .bar{ height:6px; border-radius:9px; background:#E3ECF6; overflow:hidden; margin-top:10px; } .bar i{ display:block; height:100%; width:0; background:#347AF0; transition:width .25s; }
+  .who{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; } .who b{ font-size:18px; display:block; } .who span{ color:var(--ink-soft); font-size:14px; overflow-wrap:anywhere; }
+  .docs h3{ font-size:15px; margin:22px 0 4px; } .docs ul, .pick{ list-style:none; margin:0; padding:0; } .docs li{ display:flex; gap:12px; align-items:center; justify-content:space-between; border-top:1px solid var(--line); min-height:48px; font-size:14.5px; overflow-wrap:anywhere; } .docs li span{ flex:1; } .docs a{ font-weight:600; color:#2563D9; padding:10px 0; white-space:nowrap; } .docs p{ margin:4px 0 0; font-size:14px; color:var(--ink-soft); } .docs p.bad{ color:#B42318; }
+  .pick button{ width:100%; text-align:left; background:#F6FAFF; border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-top:8px; font:inherit; color:inherit; cursor:pointer; } .pick button:hover{ border-color:#347AF0; } .pick small{ display:block; color:var(--ink-soft); }
+</style>
+</head>
+<body data-tool="documents">
+<header class="app-bar"><div class="app-bar-inner">
+  <a class="app-back" href="index.html">← All tools</a>
+  <a class="app-brand" href="index.html" aria-label="Suave – home"><img class="app-logo" src="logo-white.svg" alt="Suave" width="129" height="40"></a>
+</div></header>
+<main class="page">
+  <div class="page-head"><h1>Request Documents</h1><p>Get the contracts, factorings, statement and payslips of one debtor.</p></div>
+  <form class="section" id="f">
+    <label for="q">Dossier number or email of the debtor</label>
+    <div class="ask"><input type="text" id="q" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="21.01234 or name@email.com" required><button class="btn btn-primary" id="go">Get documents</button></div>
+    <div class="what"><label><input type="checkbox" id="wC" checked>Contracts</label><label><input type="checkbox" id="wF" checked>Factorings</label><label><input type="checkbox" id="wS" checked>Statement</label><label><input type="checkbox" id="wP" checked>Payslips</label><select id="which" aria-label="Which contracts"><option value="">All contracts</option><option value="collection">Only contracts in collection</option></select></div>
+    <p class="msg" id="msg" role="status"></p><div class="bar" id="bar" hidden><i></i></div>
+    <ul class="pick" id="pick"></ul>
+  </form>
+  <section class="section" id="res" hidden>
+    <div class="who"><div><b id="name"></b><span id="sub"></span></div><button type="button" class="btn btn-primary" id="all" disabled>Download all (ZIP)</button></div>
+    <div class="docs" id="docs"></div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const $ = id => document.getElementById(id), API = "/api/suave/dossier/", esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const KINDS = [["Contract", "Contracts", "wC"], ["Factoring", "Factorings", "wF"], ["Statement", "Statement", "wS"], ["Payslip", "Payslips", "wP"]];
+let run = 0, FILES = [], NOTES = {}, WHO = null, steps = 0, done = 0;
+const say = (t, bad) => { $("msg").textContent = t; $("msg").className = "msg" + (bad ? " bad" : ""); };
+const tick = () => { done++; $("bar").firstChild.style.width = Math.min(100, 100 * done / Math.max(1, steps)) + "%"; };
+const WHY = { SITE_LOGIN: "You are logged out. Reload this page and log in again.", LOGIN: "The connection with Suave has expired. Ask an admin to open Agency Check and click Reconnect auto-read.", SHORT: "Type the full dossier number or email address.", NOT_SET: "The data server is not connected." };
+async function get(path, body){
+  let r; try { r = await fetch(API + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" } : { cache: "no-store" }); } catch(e){ throw new Error("No internet connection. Try again."); }
+  if (r.ok) return r;
+  let c = ""; try { c = (await r.json()).error || ""; } catch(e){}
+  const e = new Error(WHY[c] || "Suave did not answer (" + r.status + ")."); e.stop = !!WHY[c]; throw e;
+}
+const safe = s => String(s || "").replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").replace(/\s+/g, " ").trim();
+const base = () => safe([WHO.dos, WHO.name].filter(Boolean).join(" ")) || "Customer " + WHO.uid;
+const add = (kind, label, blob, ext) => FILES.push({ kind, label, name: base() + " - " + label + "." + ext, blob, url: URL.createObjectURL(blob) });
+function draw(busy){
+  $("docs").innerHTML = KINDS.filter(k => $(k[2]).checked).map(([k, title]) => { const L = FILES.filter(f => f.kind === k).sort((a, b) => a.label < b.label ? -1 : 1);
+    return `<h3>${title}${k === "Statement" ? "" : ` (${L.length})`}</h3>` + (L.length ? `<ul>${L.map(f => `<li><span>${esc(f.label)}</span><a href="${f.url}" target="_blank" rel="noopener">Open</a><a href="${f.url}" download="${esc(f.name)}">Download</a></li>`).join("")}</ul>` : `<p>${busy ? "Getting…" : NOTES[k] ? "" : "None in Suave."}</p>`) + (NOTES[k] ? `<p class="bad">${esc(NOTES[k])}</p>` : ""); }).join("");
+  $("all").disabled = busy || !FILES.length;
+}
+async function contracts(me, subs){
+  const ids = subs.map(s => s.id), size = 5, jobs = []; for (let i = 0; i < ids.length; i += size) jobs.push([i, ids.slice(i, i + size)]);
+  const want = { Contract: $("wC").checked, Factoring: $("wF").checked }; let failed = 0;
+  const lane = async () => { while (jobs.length && me === run){ const [off, part] = jobs.shift();
+    try {
+      const z = await JSZip.loadAsync(await (await get(`zip?uid=${WHO.uid}&ids=${part.join(",")}`)).arrayBuffer());
+      for (const f of Object.values(z.files)){ if (f.dir) continue; const m = /(Contract|Factoring)\s*(\d+)?\.pdf$/i.exec(f.name), kind = m && /^f/i.test(m[1]) ? "Factoring" : "Contract"; if (!want[kind]) continue;
+        // The numbers start again at 1 in every ZIP; count on, so every contract keeps its own number.
+        const k = m && m[2] ? +m[2] : 1, n = k > part.length ? k : off + k, blob = new Blob([await f.async("arraybuffer")], { type: "application/pdf" }); if (me !== run) return;
+        let label = `${kind} ${String(n).padStart(2, "0")}`; for (let c = 2; FILES.some(x => x.label === label); c++) label = `${kind} ${String(n).padStart(2, "0")} (${c})`; add(kind, label, blob, "pdf"); }
+    } catch(e){ if (e.stop) throw e; if (part.length > 1) part.forEach((id, j) => { jobs.push([off + j, [id]]); steps++; }); else failed++; }
+    if (me !== run) return; tick(); draw(true); } };
+  await Promise.all([lane(), lane()]);
+  if (failed) ["Contract", "Factoring"].forEach(k => { NOTES[k] = `${failed} contract${failed === 1 ? "" : "s"} could not be downloaded from Suave. Try again.`; });
+}
+async function payslips(me){
+  const j = await (await get("payslips?uid=" + WHO.uid)).json(); steps += j.rows.length; let bad = 0;
+  for (const p of j.rows){ if (me !== run) return;
+    try { const r = await get(`payslip?uid=${WHO.uid}&n=${p.n}`), buf = await r.arrayBuffer(), h = [...new Uint8Array(buf.slice(0, 4))].map(x => x.toString(16).padStart(2, "0")).join(""); const [ext, type] = h === "25504446" ? ["pdf", "application/pdf"] : h.startsWith("ffd8") ? ["jpg", "image/jpeg"] : h === "89504e47" ? ["png", "image/png"] : h === "52494646" ? ["webp", "image/webp"] : ["bin", "application/octet-stream"]; if (me !== run) return;
+      add("Payslip", `Payslip ${String(p.n + 1).padStart(2, "0")}${p.at ? " " + p.at : ""}`, new Blob([buf], { type }), ext); } catch(e){ if (e.stop) throw e; bad++; }
+    tick(); draw(true); }
+  if (bad) NOTES.Payslip = `${bad} payslip${bad === 1 ? "" : "s"} could not be downloaded. Try again.`;
+  else if (j.miss) NOTES.Payslip = `${j.miss} payslip${j.miss === 1 ? " is" : "s are"} listed in Suave without a file we can open.`;
+}
+async function load(who){
+  const me = ++run; WHO = who; FILES.forEach(f => URL.revokeObjectURL(f.url)); FILES = []; NOTES = {}; steps = 2; done = 0; $("pick").innerHTML = ""; $("bar").hidden = false; $("bar").firstChild.style.width = "0"; $("go").disabled = true; say("Getting the documents from Suave…");
+  try {
+    $("name").textContent = who.name || "Customer " + who.uid; $("sub").textContent = [who.dos && "Dossier " + who.dos, who.email].filter(Boolean).join(" · "); $("res").hidden = false; draw(true);
+    const jobs = [];
+    if ($("wC").checked || $("wF").checked) jobs.push((async () => { const m = await (await get("info?uid=" + who.uid)).json(); if (me !== run) return; if (!who.name && m.naam){ who.name = m.naam; $("name").textContent = m.naam; } const S = m.subs.filter(s => !$("which").value || s.status === $("which").value); steps += Math.ceil(S.length / 5); tick(); await contracts(me, S); })().catch(e => { if (e.stop) throw e; NOTES.Contract = NOTES.Factoring = e.message; }));
+    if ($("wS").checked) jobs.push((async () => { const b = await (await get("statement?uid=" + who.uid)).arrayBuffer(); if (me === run){ add("Statement", "Statement", new Blob([b], { type: "application/pdf" }), "pdf"); tick(); draw(true); } })().catch(e => { if (e.stop) throw e; NOTES.Statement = "The statement could not be downloaded. Try again."; }));
+    if ($("wP").checked) jobs.push(payslips(me).catch(e => { if (e.stop) throw e; NOTES.Payslip = "The payslips could not be read. Try again."; }));
+    await Promise.all(jobs); if (me !== run) return;
+    say(`Ready: ${FILES.length} document${FILES.length === 1 ? "" : "s"}.${Object.keys(NOTES).length ? " Some are missing, see below." : ""}`); draw(false);
+  } catch(e){ if (me === run){ run++; say(e.message, true); draw(false); } } finally { $("bar").hidden = true; $("go").disabled = false; }
+}
+$("f").addEventListener("submit", async e => { e.preventDefault(); const q = $("q").value.trim(); if (!q) return; if (!KINDS.some(k => $(k[2]).checked)) return say("Tick at least one kind of document.", true);
+  run++; $("res").hidden = true; $("pick").innerHTML = ""; $("go").disabled = true; say("Searching…");
+  try { const L = (await (await get("find", { q })).json()).rows; $("go").disabled = false;
+    if (!L.length) return say("No debtor found. Check the dossier number or email: it has to match exactly.", true);
+    if (L.length === 1) return load(L[0]);
+    say("More than one person has this number. Choose the right one:"); $("pick").innerHTML = L.map((x, i) => `<li><button type="button" data-i="${i}">${esc(x.name || "Customer " + x.uid)}<small>${esc([x.dos && "Dossier " + x.dos, x.email].filter(Boolean).join(" · "))}</small></button></li>`).join(""); $("pick").querySelectorAll("button").forEach(b => b.onclick = () => load(L[+b.dataset.i]));
+  } catch(x){ $("go").disabled = false; say(x.message, true); } });
+$("all").addEventListener("click", async () => { const b = $("all"); b.disabled = true; b.textContent = "Making ZIP…"; try { const z = new JSZip(); FILES.forEach(f => z.file((f.kind === "Statement" ? "" : KINDS.find(k => k[0] === f.kind)[1] + "/") + f.name, f.blob)); const u = URL.createObjectURL(await z.generateAsync({ type: "blob" })), a = document.createElement("a"); a.href = u; a.download = base() + " - documents.zip"; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); } catch(e){ say("The ZIP could not be made. Download the files one by one.", true); } b.textContent = "Download all (ZIP)"; b.disabled = false; });
+</script>
+<script src="help-chat.js"></script>
+</body>
+</html>
