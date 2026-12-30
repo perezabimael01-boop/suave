@@ -500,7 +500,7 @@
     </section>
     <section class="section" data-sub="today" hidden>
       <h2 class="section-title">Call list <span class="tag" id="tCallTag">0 users</span></h2>
-      <p class="lead">Best first. <b>📞 Call now</b> dials straight away.</p><details class="how"><summary>How this works</summary><p>Customers 31+ days late that we keep chasing ourselves (internal and final-notice groups), ranked by how much a call is worth: expected internal recovery, extra weight when they are close to day <span class="kSend">70</span>, less when they paid in the last 7 days or have no phone. From Intercom: first when they are waiting for our reply, higher when they replied in the last 7 days, lower when Suave shows an active payment plan. <b>Ask</b> is the offer from the collections policy; <b>Accept from</b> is the lowest one-off settlement that still beats both the agency and chasing ourselves – any offer at or above it is a good deal.</p></details>
+      <p class="lead">Best first. <b>📞 Call now</b> dials straight away.</p><details class="how"><summary>How this works</summary><p>Customers 31+ days late that we keep chasing ourselves (internal and final-notice groups), ranked by how much a call is worth: expected internal recovery, extra weight when they are close to day <span class="kSend">70</span>, less when they paid in the last 7 days or have no phone. From Intercom: first when they are waiting for our reply, higher when they replied in the last 7 days, lower when Suave shows an active payment plan. <b>Ask</b> is the offer from the collections policy; <b>Accept from</b> is the lowest one-off settlement we accept: never below the principal balance (see Settings), the agency result or what we expect to collect ourselves.</p></details>
       <div class="tools"><input id="tCallQ" type="search" placeholder="Search name, e-mail or phone" style="flex:1;min-width:180px"><select id="tCallN" title="How many"><option value="10">Top 10</option><option value="25" selected>Top 25</option><option value="50">Top 50</option><option value="9999">All</option></select><button type="button" class="btn btn-secondary" id="tCallCsv">Download call list (CSV)</button></div>
       <div class="tw"><table class="d" id="tblCall"><thead></thead><tbody></tbody></table></div>
     </section>
@@ -752,7 +752,7 @@
         <li><span class="pill internal">Keep internal – better internally</span> when we expect to collect more by handling it ourselves than via the agency after its Fl 250 fee.</li>
         <li><span class="pill hold">Hold – answer the customer first</span> would go to the agency or a final notice, but the customer is waiting for our reply in Intercom or has an active payment plan in Suave.</li>
         <li><span class="pill send">Send to agency NOW</span> 70+ days late and all criteria met.</li>
-        <li><span class="pill final">Final notice – agency at day 70</span> 31–69 days late and the agency would come out ahead.</li>
+        <li><span class="pill final">Final notice</span> 46+ days late and not paying enough, also when the agency would not bring in more. From 31 days late when the agency would come out ahead.</li>
       </ol>
       <details class="how" style="margin-top:12px"><summary>Full model details: chances, signals, Intercom, scorecard, agency score</summary><p><b>Expected recovery internally</b> = (principal balance + interest balance) × chance the user pays on their own (by days late; ×0.5 if they paid &lt;10% of installments; ×0.75 with 2+ collection notes; ×1.5 if they paid in the last 30 days; ×0.5 if no payment in 90+ days).<br>
       <b>Extra signals</b> change the chance they pay if we keep chasing: ▲ paid off loans before, pays on time, employer known, customer for 2+ years, paying more lately, paid recently · ▲ installments a small part of salary · ▼ installments 50%+ of salary, payslip older than 4 months, no phone, no or expired card, card declined, new customer (&lt;6 months), pays late most of the time, paid &lt;10% of installments, contacted 2+ times without payment, token payment, no payment in a long time.<br>
@@ -762,7 +762,7 @@
       <b>Intercom</b> (daily match or live lookup) is part of the decision: ▲ replied in the last 7 days (×1.25) or 30 days (×1.1) · ▲ payment plan active in Suave (×1.3) · ▲ card charged after the list was read (×1.3) · ▼ 2+ messages from us without any reply (×0.85) · ▼ e-mail bounces. In the agency score: +4 when they never reply, −4/−8 when they are talking to us.<br>
       <b>Hold rule</b>: a customer who is <b>waiting for our reply</b> in Intercom, or who has an <b>active payment plan</b> in Suave, is never sent to the agency or a final notice – they get <span class="pill internal">Hold – answer the customer first</span> until that is cleared.<br>
       <b>Decision scorecard</b> (in every customer's details): five dimensions from 0 to 100 – <b>Ability to pay</b> (installment vs salary, payslip, card, recent payments, installments behind) · <b>Willingness to pay</b> (payment history, still paying, contacts without payment, Intercom replies, payment plan) · <b>Reachability</b> (phone, employer, e-mail, Intercom contact) · <b>Fraud / risk</b> (first installment never paid, suspicious payslip, several open loans, failed charges, new customer) · <b>Agency advantage</b> (agency result after fee vs chasing ourselves, relative to the balance). <b>Confidence</b>: High when the two expected results are at least 15% of the balance apart and at most one variable is unknown; Medium at 5% apart and at most three unknown; otherwise Low. Unknown variables (loan tape, Intercom, salary, card status, on-time history) are listed so you know what to check before deciding.<br>
-      <b>Expected recovery via the agency</b> = (principal balance + interest balance) × 45% (what the agency is expected to collect), worth a bit less because it arrives ~13 months later, − Fl 250 agency fee. If the internal number is higher, we keep it internally.</p></details>
+      <b>Expected recovery via the agency</b> = (principal balance + interest balance) × the percentage the agency is expected to collect on that island (see Settings), worth a bit less because it arrives ~13 months later, − Fl 250 agency fee. If the internal number is higher, we keep it internally.</p></details>
       <h3 style="margin:18px 0 6px;font-size:15px">How accurate is it? <span class="hint" style="font-weight:400">– measured from your own updates</span></h3>
       <div id="accuracy" class="hint"></div>
       <details>
@@ -770,7 +770,7 @@
         <p class="hint" id="setInfo" style="margin:10px 0 0"></p>
         <div class="lev" id="levers"></div>
       </details>
-      <p class="hint" style="margin-top:12px"><b>Principal balance and interest balance</b> come from the Loan tape in Suave admin (open loans: status active or collection). Nothing is calculated by the tool. All amounts use the loan tape names: <b>Principal balance</b>, <b>Interest balance</b>, and <b>Principal + interest balance</b> for the two together. Customers without an open loan in the loan tape are flagged and shown with their past due amount. <b>Payment history</b> (Good / Average / Weak / Poor, 0–100) combines: paying on time, share of installments paid on all loans in the loan tape, loans repaid, recent payments, token payments and contacts without payment. <b>Send to agency</b> gets no new deadline or offer – these customers were already informed several times. Both the internal and the agency recovery are calculated on that full balance. Agency figures come from the Deurwaarder dashboard (only 45% of agency cases ever paid anything; first payment after ~13 months). Cure chances are estimates. The latest list is saved in Suave's Cloudflare database (password protected, the same login as Fraud Contacts); loading a new list deletes the old one.</p>
+      <p class="hint" style="margin-top:12px"><b>Principal balance and interest balance</b> come from the Loan tape in Suave admin (open loans: status active or collection). Nothing is calculated by the tool. All amounts use the loan tape names: <b>Principal balance</b>, <b>Interest balance</b>, and <b>Principal + interest balance</b> for the two together. Customers without an open loan in the loan tape are flagged and shown with their past due amount. <b>Payment history</b> (Good / Average / Weak / Poor, 0–100) combines: paying on time, share of installments paid on all loans in the loan tape, loans repaid, recent payments, token payments and contacts without payment. <b>Send to agency</b> gets no new deadline or offer – these customers were already informed several times. Both the internal and the agency recovery are calculated on that full balance. Agency figures come from the Deurwaarder dashboard (see that tab for the share of cases that paid something and the share of the money that came in – these are not the same). Cure chances are estimates. The latest list is saved in Suave's Cloudflare database (password protected, the same login as Fraud Contacts); loading a new list deletes the old one.</p>
     </section>
   </div>
 </main>
@@ -805,20 +805,22 @@ document.querySelectorAll('[data-vg]').forEach(nv=>{ const grp=nv.dataset.vg; nv
 // ---------- levers ----------
 const L=[
  ['min','Hide principal + interest balance under (Fl)',300],['cost','Agency cost per case (Fl)',250],
- ['aw','Agency expected to collect (% of principal + interest balance)',45],['wait','Months until the agency pays us (avg.)',13],['disc','Cost of waiting (% per year)',10],
+ ['aw','Agency expected to collect – Aruba, St. Maarten (% of the balance)',11],['awc','Agency expected to collect – Curaçao (% of the balance)',5],['wait','Months until the agency pays us (avg.)',13],['disc','Cost of waiting (% per year)',10],
  ['c1','Cure chance 1–15 days (%)',85],['c2','Cure chance 16–30 days (%)',65],['c3','Cure chance 31–60 days (%)',40],
  ['c4','Cure chance 61–90 days (%)',20],['c5','Cure chance 91+ days (%)',10],
  ['fpd','“Barely paid” threshold (%)',10],['send','Send to agency from day',70],
  ['wo','Write-off day (small balances)',120],
- ['btb','Send Bevel tot betaling from day',60],['pmax','Payment plan: at most (months)',6],['pfirst','Payment plan: first payment at least (% of past due)',25],['setl','Settlement: interest we may waive (%)',50],
+ ['btb','Send Bevel tot betaling from day',60],['pmax','Payment plan: at most (months)',6],['pfirst','Payment plan: first payment at least (% of past due)',25],['setl','Settlement: interest we may waive (%)',50],['sfl','Lowest settlement (% of principal balance)',100],['fin','Final notice from day',46],
  ['recent','“Still paying” = last payment within (days)',30],['minpct','…and that payment ≥ (% of the past due amount)',20],['pay30','…or paid in the last 30 days ≥ (% of 1 monthly installment)',50],
  ['grace','“Paid lately” = last payment within (days)',45],['pay90','…and paid in the last 90 days ≥ (% of 3 installments) → final notice instead of agency',25],
  ['stale','“Stopped paying” = no payment for (days)',90]];
 $('levers').innerHTML=L.map(([k,l,v])=>`<div><label for="k_${k}">${l}</label><input type="number" id="k_${k}" value="${v}"></div>`).join('');
 const K=()=>Object.fromEntries(L.map(([k])=>[k,+$('k_'+k).value||0]));
+// The agency collects less in Curaçao, so each island uses its own percentage.
+const awOf=(k,u)=>u.cty==='CW'?k.awc:k.aw, awTxt=k=>`${k.aw}% (Curaçao ${k.awc}%)`;
 
 // ---------- actions & groups ----------
-const ACT={send:'Send to agency NOW',final:'Final notice – agency at day 70',hold:'Hold – answer the customer first',still:'Keep internal – still paying',rem:'Keep internal – reminders',plan:'Keep internal – better internally',noteff:'Agency not effective here',small:'Small balance – keep internal',wo:'Small balance – block & write off'};
+const ACT={send:'Send to agency NOW',final:'Final notice',hold:'Hold – answer the customer first',still:'Keep internal – still paying',rem:'Keep internal – reminders',plan:'Keep internal – better internally',noteff:'Agency not effective here',small:'Small balance – keep internal',wo:'Small balance – block & write off'};
 const GROUP_OF={[ACT.send]:'send',[ACT.final]:'final',[ACT.hold]:'internal',[ACT.still]:'internal',[ACT.rem]:'internal',[ACT.plan]:'internal',[ACT.noteff]:'internal',[ACT.small]:'internal',[ACT.wo]:'internal'};
 // fixed order (stack bottom → top) = validated adjacency
 const GROUPS=[['internal','Keep chasing internally','var(--g-internal)','#257de0'],['send','Send to agency','var(--g-send)','#f47230'],['final','Final notice','var(--g-final)','#00b894']];
@@ -929,13 +931,14 @@ function evaluate(u,k){
  cure=Math.min(.95,cure*m);
  const amtTxt=u.lastAmt>0?` (${fl(u.lastAmt)}${pctLast!==null?`, ${Math.round(pctLast*100)}% of the past due`:''})`:'';
  const lastTxt=ds===null?'never paid':`last paid ${ds} day${ds===1?'':'s'} ago${amtTxt}`;
- const rec=k.aw/100, tdisc=Math.pow(1+k.disc/100,k.wait/12), evI=p*cure, evA=p*rec/tdisc-k.cost, adv=evA-evI;
+ const rec=awOf(k,u)/100, tdisc=Math.pow(1+k.disc/100,k.wait/12), evI=p*cure, evA=p*rec/tdisc-k.cost, adv=evA-evI;
  // the four agency criteria
  const cr={days:d>=k.send, bal:p>=k.min, nopay:!recent&&!lately, wins:adv>0}; // wins = NOT better to keep internally
  let act,why;
  if(d<=30){act=ACT.rem;why=`Only ${d} days late – most users pay on their own at this stage.`}
  else if(p<k.min){act=d>=k.wo?ACT.wo:ACT.small;why=`Only ${fl(p)} left to collect – below ${fl(k.min)}, not worth the agency.`}
  else if(recent&&d<k.wo){act=ACT.still;why=`${d} days late but ${lastTxt} – still engaged, push a catch-up plan.`}
+ else if(adv<=0&&d>=k.fin&&!recent&&!lately){act=ACT.final;why=`${d} days late, ${lastTxt}. Not paying enough, and the agency would not bring in more (${fl(evA)} vs ${fl(evI)} ourselves): send a final notice and keep the case ourselves.`}
  else if(adv<=0){act=ACT.plan;why=`Better to handle internally: we expect ${fl(evI)} ourselves vs ${fl(evA)} via the agency after its ${fl(k.cost)} fee. Offer a payment plan.`}
  else if(lately&&d>=k.send){act=ACT.final;why=`${d} days late, but paid ${fl(a90)} in the last 90 days (${lastTxt}) – one last chance: final notice with a short deadline, then the agency.`}
  else if(d>=k.send){act=ACT.send;why=`${d} days late, ${lastTxt}${token?' (token)':''}${u.notes?`, informed ${u.notes}×`:''}. Agency ${fl(evA)} vs internal ${fl(evI)}.`}
@@ -1385,7 +1388,7 @@ function aiSummary(){
   by_days_late:B, last_payment:P, token_payments: late.filter(u=>u.token).length,
   users_by_country:cty, top_signals_send_to_agency:sigCount(send), top_signals_internal:sigCount(late.filter(u=>u.grp==='internal')),
   collected_last_30_days:r(V.reduce((s,u)=>s+(u.a30||0),0)), collected_last_90_days:r(V.reduce((s,u)=>s+(u.a90||0),0)),
-  settings:{ agency_fee:k.cost, agency_collects_pct:k.aw, agency_wait_months:k.wait, send_from_day:k.send, hide_under:k.min, cure_pct_by_days:{'1-15':k.c1,'16-30':k.c2,'31-60':k.c3,'61-90':k.c4,'91+':k.c5} },
+  settings:{ agency_fee:k.cost, agency_collects_pct_aruba_st_maarten:k.aw, agency_collects_pct_curacao:k.awc, agency_wait_months:k.wait, send_from_day:k.send, hide_under:k.min, cure_pct_by_days:{'1-15':k.c1,'16-30':k.c2,'31-60':k.c3,'61-90':k.c4,'91+':k.c5} },
   measured_caught_up_since_previous_lists: STATS.slice(0,6).map(st=>({days_between:st.days,by_days_late:st.b})) };
 }
 let AI_CACHE={};
@@ -1428,7 +1431,7 @@ function policy(u){
  } else if(u.grp==='final'){ dec='final'; deadline=addDays(Math.max(7,toAgency));
   steps.push(['Today','The final notice was already sent. Call once and send the offer message below.']);
   if(u.dpd>=k.btb) steps.push(['Today',`Send the Bevel tot betaling (${k.btb}+ days late).`]); else steps.push([dstr(addDays(k.btb-u.dpd)),'Still unpaid: send the Bevel tot betaling.']);
-  ifNo='Hand the file to the agency.';
+  ifNo=u.adv>0?'Hand the file to the agency.':'Keep the case ourselves: the agency would not bring in more. '+(u.dpd>=k.btb?'After 30 more days without payment, block the account and propose write-off.':`Send the Bevel tot betaling at day ${k.btb}.`);
  } else if(paying){ dec='keep'; deadline=addDays(14);
   steps.push(['Today','Reminders go out automatically. Only send the offer message below to agree how to clear the rest of the past due.']);
   ifNo='Payment missed or promise broken: '+(u.dpd>=k.btb?'send the Bevel tot betaling.':`send the Bevel tot betaling at day ${k.btb}.`);
@@ -1452,7 +1455,7 @@ function policy(u){
  const odds=`${Math.round(u.cure*100)}% chance they pay if we keep chasing`;
  const whyAuto={
   agency:`${u.dpd} days late, ${last}, ${col}${u.notes?`, informed ${u.notes}×`:''}. Payment history ${u.histTxt.toLowerCase()}. Agency ${fl(u.evA)} vs ${fl(u.evI)} internally (${Math.round(u.cure*100)}% chance they pay).`,
-  final:`${u.dpd} days late, ${last}, ${col}. The agency would bring in ${fl(u.evA)} after its fee against ${fl(u.evI)} internally, so give one formal last chance before day ${k.send}.`,
+  final:u.adv<=0?`${u.dpd} days late, ${last}, ${col}. The agency would not bring in more than we expect ourselves (${fl(u.evA)} vs ${fl(u.evI)}), so send a final notice and keep the case.`:`${u.dpd} days late, ${last}, ${col}. The agency would bring in ${fl(u.evA)} after its fee against ${fl(u.evI)} internally, so give one formal last chance before day ${k.send}.`,
   settle:`${u.dpd} days late, ${last}, ${col}. ${op<1?`Principal balance is Fl 0 – only interest balance ${fl(u.tb)} left.`:`Interest balance ${fl(interest)} of ${fl(u.tb)} principal + interest balance.`} Collecting ${fl(settle)} now beats the agency (${fl(u.evA)} after fee, ~${k.wait} months) and chasing (${fl(u.evI)}).`,
   plan:`${u.dpd} days late, ${last}, ${col}. Chasing ourselves is expected to bring in ${fl(u.evI)}, the agency only ${fl(u.evA)} after its fee${plus.length?` – and the customer ${plus.slice(0,2).join(', ')}`:''}.`,
   keep:`Still paying: ${last}, ${fl(u.a30||0)} collected in the last 30 days. Keep them on track and clear the rest of the past due.`}[dec];
@@ -1463,7 +1466,7 @@ function policy(u){
  const H=(u.histTxt==='Good'||u.histTxt==='Average')?(num(u.paid)>=2?`You have been a good payer with us – ${num(u.paid)} installments paid – but ${gap}. `:`You have always been a good payer with us, but ${gap}. `):`${Gap}. `;
  const sayAuto={
   agency:`${hi}${H}Despite our reminders and final notice, your account is still ${u.dpd} days late with ${fl(pd)} past due. Your file has now been handed to our collection agency, who will contact you about the payment.`,
-  final:`${hi}${H}Your account is now ${u.dpd} days late with ${fl(pd)} past due. We want to help you get back on track: reply to this message or call us to agree a payment. If we have not heard from you by ${D}, your file goes to a collection agency.`,
+  final:`${hi}${H}Your account is now ${u.dpd} days late with ${fl(pd)} past due. We want to help you get back on track: reply to this message or call us to agree a payment. If we have not heard from you by ${D}, ${u.adv>0?'your file goes to a collection agency':'we will take further steps to collect the amount due'}.`,
   settle:`${hi}${H}Your account is ${u.dpd} days late with ${fl(pd)} past due. We can offer you a payment to close your account at a reduced amount. Reply to this message or call us by ${D} and we will make you an offer.`,
   plan:`${hi}${H}Your account is ${u.dpd} days late with ${fl(pd)} past due. Let’s get you back on track – reply to this message or call us by ${D} to agree a payment that works for you.`,
   keep:`${hi}Thank you for your recent payment. You still have ${fl(pd)} past due – reply to this message or call us by ${D} to agree a payment for the rest.`}[dec];
@@ -1471,7 +1474,7 @@ function policy(u){
 }
 function advDecision(u){ return policy(u).dec; }
 // Claude's text names days late, amount and deadline: use it only while those are still the same.
-function advKey(u){ const P=policy(u); return ['v2',u.dpd,Math.round(u.pd),P.dec,dstr(P.deadline),u.ds<=30?'paid':'',u.icWait?'waiting':''].join('|'); }
+function advKey(u){ const P=policy(u); return ['v3',u.dpd,Math.round(u.pd),Math.round(u.evA),Math.round(u.evI),P.dec,dstr(P.deadline),u.ds<=30?'paid':'',u.icWait?'waiting':''].join('|'); }
 function advOf(u){ const a=ADV[u.id]; if(!a||a.key!==advKey(u)) return null;
  return u.ds<=30&&/payments?\b[^.]*\bstopped/i.test(a.say||'')?Object.assign({},a,{say:''}):a; } // paid lately: then use the page's own message
 // Facts sent to Claude for one case: numbers only, no name, ID, e-mail or phone.
@@ -1670,11 +1673,12 @@ function loadAiStore(){ if(!META||!META.at||loadAiStore.at===META.at) return; lo
  try{ const j=JSON.parse(localStorage.getItem(AISTORE)||'null'); if(j&&j.at===META.at){ KF=j.kf||{}; Object.keys(KF).forEach(x=>{ if(!KF[x]||!String(KF[x].text||'').trim()) delete KF[x]; }); Object.assign(ADV,j.adv||{}); } else { KF={}; } }catch(e){} }
 function saveAiStore(){ if(!META||!META.at) return; try{ localStorage.setItem(AISTORE,JSON.stringify({at:META.at,kf:KF,adv:ADV})); }catch(e){} }
 // Numbers-based findings for users more than 45 days late: shown when Claude does not answer.
+const setSig=()=>JSON.stringify(K());
 function toolFindings(V){ const k=K(), send=V.filter(u=>u.act===ACT.send), fin=V.filter(u=>u.grp==='final'), plan=V.filter(u=>u.act===ACT.plan), sum=L=>L.reduce((s,u)=>s+u.tb,0);
  const near=V.filter(u=>u.dpd>=k.send&&u.act!==ACT.send), paid30=V.filter(u=>u.ds<=30).length, never=V.filter(u=>u.ds>=90).length;
  return [
   `Send to agency: ${n(send.length,'user')} (${fl(sum(send))} principal + interest balance) – about ${fl(send.reduce((s,u)=>s+u.adv,0))} more expected than collecting internally, after the ${fl(k.cost)} fee each.`+(send.length?` Largest: ${[...send].sort((a,b)=>b.tb-a.tb).slice(0,3).map(u=>`${u.name} (${fl(u.tb)})`).join(', ')}.`:''),
-  `Final notice: ${n(fin.length,'user')} 46–${k.send-1} days late (${fl(sum(fin))} principal + interest balance) – they go to the agency at day ${k.send} if still unpaid.`,
+  `Final notice: ${n(fin.length,'user')} ${k.fin}+ days late (${fl(sum(fin))} principal + interest balance) – one last chance before the next step.`,
   `Better internally: ${n(plan.length,'user')} (${fl(sum(plan))} principal + interest balance) – we expect to collect more ourselves than via the agency; offer a payment plan.`,
   `Still paying: ${paid30} of ${V.length} users paid something in the last 30 days; ${never} paid nothing in 90+ days.`,
   `Collected: ${fl(V.reduce((s,u)=>s+(u.a30||0),0))} in the last 30 days and ${fl(V.reduce((s,u)=>s+(u.a90||0),0))} in the last 90 days from these users.`,
@@ -1710,14 +1714,15 @@ async function keyFindings(){
  }catch(e){ if(e.message==='LOGIN'){ $('kfAiState').textContent='Log in to get the key findings from Claude.'; kfBusy=false; $('kfBtn').disabled=false; return; } }
  const lines=got.filter(Boolean);
  if(lines.length&&lines.length<4){ const own=toolFindings(V).split('\n'); lines.push(...own.slice(0,5-lines.length).map(l=>l.replace(/:/,' (from the numbers):'))); }
- if(lines.length) KF[key]={text:lines.join('\n'),at:new Date().toISOString(),n:V.length,rows,withAdvice};
- else KF[key]={text:toolFindings(V),at:new Date().toISOString(),n:V.length,rows:null,tool:true};
+ const rw=rateWarn(K()); if(rw&&lines.length) lines.unshift(rw);
+ if(lines.length) KF[key]={s:setSig(),text:lines.join('\n'),at:new Date().toISOString(),n:V.length,rows,withAdvice};
+ else KF[key]={s:setSig(),text:(rw?rw+'\n':'')+toolFindings(V),at:new Date().toISOString(),n:V.length,rows:null,tool:true};
  saveAiStore(); kfBusy=false; $('kfBtn').disabled=false; showKf();
 }
 function autoKf(){ if(island()) return; /* islands: only on request (Refresh key findings) to save tokens */ const key='all|'+(META&&META.at); if(!USERS.length||!conn.key||kfBusy||KF.all||KF_TRIED[key]||!aiUsers().length) return; KF_TRIED[key]=1; keyFindings(); }
 function showKf(){ const c=KF[island()||'all'];
  if(!c){ if(!kfBusy){ $('kfAiOut').innerHTML=''; $('kfAiState').textContent=USERS.length?(island()?'Click Refresh key findings to let Claude analyse this island.':'Claude writes the key findings for users more than '+AI_MIN_DPD+' days late.'):''; } return; }
- $('kfAiState').innerHTML=(c.tool?'<b>From the numbers of '+c.n+' customers more than '+AI_MIN_DPD+' days late</b> (Claude did not answer – click Refresh key findings to try again)':'<b>Claude, after analysing '+c.n+' customers more than '+AI_MIN_DPD+' days late</b>'+(c.withAdvice?' and the advice per case':''))+(c.at?' · '+esc(fmtDate(c.at)):'');
+ $('kfAiState').innerHTML=(c.tool?'<b>From the numbers of '+c.n+' customers more than '+AI_MIN_DPD+' days late</b> (Claude did not answer – click Refresh key findings to try again)':'<b>Claude, after analysing '+c.n+' customers more than '+AI_MIN_DPD+' days late</b>'+(c.withAdvice?' and the advice per case':''))+(c.at?' · '+esc(fmtDate(c.at)):'')+(c.s!==setSig()?' · <b class="no">Written with other settings – click Refresh key findings</b>':'');
  $('kfAiOut').innerHTML=c.text.split(/\n+/).map(l=>l.replace(/^[-*•]\s*/,'').replace(/^\d+[.)]\s+/,'').trim()).filter(Boolean).map(l=>'<li>'+fmtAi(l,c.rows)+'</li>').join(''); }
 $('kfBtn').addEventListener('click',keyFindings);
 function showAi(){ const c=AI_CACHE[island()||'all']; $('aiOut').innerHTML=c?c.text.split(/\n+/).map(l=>l.replace(/^[-•*]\s*/,'').trim()).filter(Boolean).map(l=>`<li>${fmtAi(l,c.rows)}</li>`).join(''):''; $('aiState').textContent=c?`Answer from ${fmtDate(c.at)}${c.model?' · '+c.model:''}`:'Advice for every customer more than '+AI_MIN_DPD+' days late, following Suave collections policy (rules under Logic levers).'; }
@@ -1867,8 +1872,8 @@ document.addEventListener('click',e=>{ const b=e.target.closest('[data-icload]')
 // Everything here uses the numbers already worked out per customer in evaluate() (loan tape balance, chance to pay,
 // expected internal / agency recovery) – nothing new is read from Suave.
 const T_HIST=['Good','Average','Weak','Poor'];
-// Lowest one-off settlement that beats both the agency (after fee and waiting) and chasing ourselves.
-function settleFloor(u){ return Math.min(u.tb, Math.max(0, Math.ceil(Math.max(u.evA,u.evI,0)/10)*10)); }
+// Lowest one-off settlement: beats both the agency (after fee and waiting) and chasing ourselves, and is never below the set share of the principal balance.
+function settleFloor(u){ return Math.min(u.tb, Math.ceil(Math.max(u.evA,u.evI,num(u.op)*K().sfl/100,0)/10)*10); }
 function contactCell(u){ const d=digits(u.phone); return (d?`<a class="callbtn" href="tel:+${d}" data-called="${esc(u.id)}">📞 Call now</a><div class="sub2">+${d} · <a href="https://wa.me/${d}?text=${encodeURIComponent(cmSay(u))}" target="_blank" rel="noopener">WhatsApp with message</a></div>`:'<span class="no">no phone</span>')+`<div><button type="button" class="prep" data-prep="${esc(u.id)}">Prepare call</button> <button type="button" class="prep" data-cm="${esc(u.id)}">Open in Call mode</button></div>`; }
 function tStat(v,l){ return `<div class="tstat"><b>${v}</b>${l}</div>`; }
 function lastShort(u){ return u.ds===99999?'never paid':u.ds===0?'paid today':`paid ${n(u.ds,'day')} ago`; }
@@ -1929,25 +1934,29 @@ $('tBudget').addEventListener('input',()=>VIS.length&&drawBudget(K()));
 $('tBudgetCsv').onclick=()=>{ const k=K(); csvDownload('agency-budget-plan',['Rank','ID','Name','Island','Days late','Principal + interest balance','Expected via agency (after fee)','Expected internal','Gain','Agency score'],
  budgetPlan(k).sel.map((u,i)=>[i+1,u.id,u.name,u.cty,u.dpd,u.tb.toFixed(2),u.evA.toFixed(0),u.evI.toFixed(0),u.adv.toFixed(0),u.score])); };
 // 3b. Reality check: what our own deurwaarder cases really brought in, next to the % the page assumes. It informs; it changes no decision.
+// Share of the balance our own deurwaarder cases brought in, per island, after the waiting time in Settings.
+function ownRates(k){ const f=cw=>{ const P=DW&&DW.length?dwCurveF(DW.filter(x=>x.at>='2024-01-01'&&(x.cty==='CW')===cw)):[], last=P[P.length-1], p=P.find(x=>x.m===Math.round(k.wait))||(last&&last.m<k.wait&&last.m>=6?last:null); return p?{p,late:last.m>p.m?last:null}:null; }; return {a:f(false),c:f(true)}; }
+// One warning line when a percentage in Settings is more than 5 points above our own results.
+function rateWarn(k){ const o=ownRates(k), B=[['Aruba',k.aw,o.a],['Curaçao',k.awc,o.c]].filter(([,s,x])=>x&&s>x.p.v+5); return B.length?'Check the agency percentage first: '+B.map(([l,s,x])=>`${l} is set to ${s}%, but our own cases brought in ${x.p.v.toFixed(0)}% after ${x.p.m} months`).join('; ')+'. Do not send cases until this is corrected.':''; }
 function drawReality(k){
  const B=document.querySelectorAll('[data-reality]'); if(!B.length) return;
- const P=DW&&DW.length?dwCurveF(DW.filter(x=>x.at>='2024-01-01')):[], at=m=>P.find(p=>p.m===m), last=P[P.length-1], p=at(Math.round(k.wait))||(last&&last.m<k.wait&&last.m>=6?last:null);
- const S=VIS.filter(u=>u.act===ACT.send); if(!p||!S.length){ B.forEach(b=>b.hidden=true); return; }
- const td=Math.pow(1+k.disc/100,k.wait/12), ev=(u,r)=>u.tb*r/100/td-k.cost, still=S.filter(u=>ev(u,p.v)>u.evI), sum=f=>S.reduce((s,u)=>s+f(u),0), low=p.v<k.aw*.8, late=last.m>p.m?last:null, pc=v=>v.toFixed(0)+'%';
- B.forEach(b=>{ b.hidden=false; b.classList.toggle('warn',low); b.innerHTML=`<b>${low?'Check before you pay the fees':'Matches our own results'}: the page assumes ${k.aw}%, our own cases brought in ${pc(p.v)}</b>
-  <p>This list assumes the agency collects ${k.aw}% of the balance in about ${k.wait} months. Our deurwaarder cases sent since 2024 brought in <b>${pc(p.v)}</b> after ${p.m} months${late?` and ${pc(late.v)} after ${late.m} months`:''}.${low?` At ${pc(p.v)}, <b>${still.length} of the ${S.length}</b> cases would still beat chasing them ourselves.`:''}</p>
-  <table class="mini"><tr><th>All ${S.length} cases</th><th>Expected back</th></tr><tr><td>Agency at ${k.aw}% (assumed)</td><td>${fl(sum(u=>ev(u,k.aw)))}</td></tr><tr><td>Agency at ${pc(p.v)} (our own cases)</td><td>${fl(sum(u=>ev(u,p.v)))}</td></tr><tr><td>Chasing ourselves (estimate)</td><td>${fl(sum(u=>u.evI))}</td></tr></table>
-  <p class="hint">Agency amounts are after the ${fl(k.cost)} fee per case. Payments the deurwaarder has not reported yet are not counted, so the real figure can be higher. To use another percentage, change “Agency expected to collect” under Setup &amp; logic.</p>`; });
+ const o=ownRates(k), S=VIS.filter(u=>u.act===ACT.send), own=u=>u.cty==='CW'?o.c:o.a, R=S.filter(own); if(!R.length){ B.forEach(b=>b.hidden=true); return; }
+ const td=Math.pow(1+k.disc/100,k.wait/12), ev=(u,r)=>u.tb*r/100/td-k.cost, still=R.filter(u=>ev(u,own(u).p.v)>u.evI), sum=f=>R.reduce((s,u)=>s+f(u),0), pc=v=>v.toFixed(0)+'%';
+ const I=[['Aruba',k.aw,o.a,R.some(u=>u.cty!=='CW')],['Curaçao',k.awc,o.c,R.some(u=>u.cty==='CW')]].filter(x=>x[2]&&x[3]), low=I.some(([,s,x])=>x.p.v<s*.8);
+ B.forEach(b=>{ b.hidden=false; b.classList.toggle('warn',low); b.innerHTML=`<b>${low?'Check before you pay the fees':'Matches our own results'}: ${I.map(([l,s,x])=>`${l} – the page assumes ${s}%, our own cases brought in ${pc(x.p.v)}`).join('; ')}</b>
+  <p>${I.map(([l,,x])=>`${l}: our deurwaarder cases sent since 2024 brought in <b>${pc(x.p.v)}</b> of the balance after ${x.p.m} months${x.late?` and ${pc(x.late.v)} after ${x.late.m} months`:''}.`).join(' ')}${low?` At our own results, <b>${still.length} of the ${R.length}</b> cases would still beat chasing them ourselves.`:''}</p>
+  <table class="mini"><tr><th>${n(R.length,'case')}</th><th>Expected back</th></tr><tr><td>Agency at the percentages in Settings</td><td>${fl(sum(u=>u.evA))}</td></tr><tr><td>Agency at our own results</td><td>${fl(sum(u=>ev(u,own(u).p.v)))}</td></tr><tr><td>Chasing ourselves (estimate)</td><td>${fl(sum(u=>u.evI))}</td></tr></table>
+  <p class="hint">Agency amounts are after the ${fl(k.cost)} fee per case. Payments the deurwaarder has not reported yet are not counted, so the real figure can be higher. To use other percentages, change “Agency expected to collect” under Setup &amp; logic.</p>`; });
 }
 // 4. What if the agency terms change?
 function drawWhatIf(k){
  // same rules as the Send-to-agency list, only the agency gain is recalculated for each combination
- const pop=VIS.filter(u=>u.dpd>=k.send&&!u.lately&&(u.act===ACT.send||u.act===ACT.plan)), td=Math.pow(1+k.disc/100,k.wait/12);
+ const pop=VIS.filter(u=>u.dpd>=k.send&&!u.lately&&(u.act===ACT.send||u.act===ACT.plan||u.act===ACT.final)), td=Math.pow(1+k.disc/100,k.wait/12);
  const uniq=a=>[...new Set(a)].sort((x,y)=>x-y);
- const recs=uniq([25,35,45,55,65,k.aw]), fees=uniq([150,200,250,300,350,k.cost]);
- const cell=(r,f)=>{ let c=0,g=0; pop.forEach(u=>{ const a=u.tb*r/100/td-f; if(a>u.evI){ c++; g+=a-u.evI; } }); return [c,g]; };
+ const recs=[null,...uniq([5,10,15,20,25,35,45])], fees=uniq([150,200,250,300,350,k.cost]);
+ const cell=(r,f)=>{ let c=0,g=0; pop.forEach(u=>{ const a=u.tb*(r===null?awOf(k,u):r)/100/td-f; if(a>u.evI){ c++; g+=a-u.evI; } }); return [c,g]; };
  const all=recs.flatMap(r=>fees.map(f=>cell(r,f)[1])), mx=Math.max(1,...all);
- $('tWhatIf').innerHTML=`<table class="hm"><tr><th>Agency collects ↓ · fee per case →</th>${fees.map(f=>`<th>${fl(f)}</th>`).join('')}</tr>`+recs.map(r=>`<tr><th style="text-align:left">${r}% of balance</th>${fees.map(f=>{ const [c,g]=cell(r,f), cur=r===k.aw&&f===k.cost;
+ $('tWhatIf').innerHTML=`<table class="hm"><tr><th>Agency collects ↓ · fee per case →</th>${fees.map(f=>`<th>${fl(f)}</th>`).join('')}</tr>`+recs.map(r=>`<tr><th style="text-align:left">${r===null?`Settings now: ${awTxt(k)}`:r+'% of balance'}</th>${fees.map(f=>{ const [c,g]=cell(r,f), cur=r===null&&f===k.cost;
    return `<td class="${cur?'cur':''}" style="background:rgba(0,184,148,${(.06+.34*g/mx).toFixed(2)})"><b>${n(c,'case')}</b><small>+${flk(g)} gain</small></td>`; }).join('')}</tr>`).join('')+'</table>';
  const S=VIS.filter(u=>u.act===ACT.send), tb=S.reduce((s,u)=>s+u.tb,0), need=S.reduce((s,u)=>s+u.evI+k.cost,0);
  $('tWhatIfNote').innerHTML=`${n(pop.length,'customer')} ${k.send}+ days late and not paying enough to keep internally. `+(S.length&&tb>0?`Break-even: at a fee of ${fl(k.cost)}, the agency must collect at least <b>${(need*td/tb*100).toFixed(1)}%</b> of the balance for today's Send-to-agency list (${n(S.length,'case')}) to beat handling it ourselves. `:'')+`Waiting ${k.wait} months for the money is counted at ${k.disc}% a year.`;
@@ -2000,7 +2009,7 @@ function negHtml(u,k){
  <div class="tgrid">${tStat(u.dpd+' days','late'+(toAg>0?` · agency in ${n(toAg,'day')}`:' · agency stage'))}${tStat(fl(u.pd),'past due')}${tStat(fl(u.tb),`balance (principal ${fl(u.op)} + interest ${fl(u.interest||0)})`)}${tStat(Math.round(u.cure*100)+'%','chance they pay if we keep chasing')}${tStat(u.ds===99999?'never':u.ds+' d',u.ds===99999?'paid':'since last payment')}</div>
  ${aiHtml(u)}
  <h4>Offer ladder – start at the top, never go below the walk-away</h4>
- <ol class="ladder"><li><b>Ask first:</b> the full past due ${fl(u.pd)} today – the account is up to date again.</li><li><b>Then:</b> ${P.dec==='agency'?`only if they pay today: ${esc(offerShort(P))} – otherwise the file goes to the agency`:`${esc(offerShort(P))} – ${esc(P.offer)}`}.</li><li><b>If they want to close the loan:</b> opening offer <b>${fl(open)}</b> in one payment by ${by} (instead of ${fl(u.tb)}).</li><li><b>Target:</b> ${fl(target)}.</li><li><b>Walk-away (don’t say it):</b> ${fl(floor)} – below this the agency or chasing it ourselves brings in more.</li></ol>
+ <ol class="ladder"><li><b>Ask first:</b> the full past due ${fl(u.pd)} today – the account is up to date again.</li><li><b>Then:</b> ${P.dec==='agency'?`only if they pay today: ${esc(offerShort(P))} – otherwise the file goes to the agency`:`${esc(offerShort(P))} – ${esc(P.offer)}`}.</li><li><b>If they want to close the loan:</b> opening offer <b>${fl(open)}</b> in one payment by ${by} (instead of ${fl(u.tb)}).</li><li><b>Target:</b> ${fl(target)}.</li><li><b>Walk-away (don’t say it):</b> ${fl(floor)} – the lowest amount we accept (see Settings).</li></ol>
  <h4>What they can afford – catching up the past due</h4><table class="hm" style="min-width:0"><tr><th>Plan</th><th>Per month</th><th>Affordable?</th></tr>${plans}</table>
  <p class="hint" style="margin-top:6px">Rule of thumb used by agencies: total debt payments above ~35% of take-home pay usually break. Choose the shortest plan that is still affordable.</p>
  <h4>Answers to the usual objections</h4><ul class="insight">
@@ -2095,7 +2104,7 @@ function repHtml(){
  <section><h2>Where the money is</h2>${$('tMatrix').innerHTML}</section>
  <section><h2>Agency terms – cases worth sending and gain</h2>${$('tWhatIf').innerHTML}<small>${$('tWhatIfNote').innerHTML}</small></section>
  <section><h2>Data to fix</h2>${$('tFixSum').innerHTML.replace(/class="tstat"/g,'class="k" style="display:inline-block;margin:3px;min-width:150px"')}</section>
- <section><h2>Assumptions</h2><small>Agency collects ${k.aw}% of the balance after ~${k.wait} months (${k.disc}% a year cost of waiting), fee ${fl(k.cost)} per case. Send to the agency from day ${k.send}; balances under ${fl(k.min)} are not counted. Balances from the Suave loan tape; chances and expected amounts are estimates from the Logic levers.</small></section>
+ <section><h2>Assumptions</h2><small>Agency collects ${awTxt(k)} of the balance after ~${k.wait} months (${k.disc}% a year cost of waiting), fee ${fl(k.cost)} per case. Send to the agency from day ${k.send}; balances under ${fl(k.min)} are not counted. Balances from the Suave loan tape; chances and expected amounts are estimates from the Logic levers.</small></section>
  </body></html>`;
 }
 $('tRepPrint').onclick=()=>{ if(!VIS.length) return; const w=window.open('','_blank'); if(!w){ alert('Allow pop-ups for this page to open the report.'); return; } w.document.write(repHtml()); w.document.close(); w.focus(); setTimeout(()=>w.print(),400); };
@@ -2108,7 +2117,7 @@ $('tRepXlsx').onclick=()=>{
   ['Customers past due',R.tot.n],['Principal + interest balance',r0(R.tot.tb)],['Past due',r0(R.tot.pd)],['Collected last 30 days',r0(R.tot.c30)],['Collected last 90 days',r0(R.tot.c90)],['Expected if we keep chasing',r0(R.tot.ev)],[],
   ['Group','Customers','Balance'],['Send to agency',R.G.send.n,r0(R.G.send.tb)],['Final notice',R.G.final.n,r0(R.G.final.tb)],['Keep chasing internally',R.G.internal.n,r0(R.G.internal.tb)],[],
   ['Agency now: fees',R.send.length*k.cost],['Agency now: expected after fees',r0(R.sum(R.send,u=>u.evA))],['Agency now: gain vs internal',r0(R.sum(R.send,u=>u.adv))],['Reach agency day in 30 days',R.pipe.length],[],
-  ['Assumptions'],['Agency collects %',k.aw],['Months until agency pays',k.wait],['Fee per case',k.cost],['Agency from day',k.send],['Minimum balance',k.min]]);
+  ['Assumptions'],['Agency collects % – Aruba, St. Maarten',k.aw],['Agency collects % – Curaçao',k.awc],['Months until agency pays',k.wait],['Fee per case',k.cost],['Agency from day',k.send],['Minimum balance',k.min]]);
  add('Send to agency',[['Rank','ID','Name','Island','Days late','Balance','Past due','Last payment','Via agency','Internally','Gain','Agency score']].concat(R.send.map((u,i)=>[i+1,u.id,nm(u),u.cty,u.dpd,r0(u.tb),r0(u.pd),u.lastShow,r0(u.evA),r0(u.evI),r0(u.adv),u.score])));
  add('Coming up',[['ID','Name','Island','Days late','Reaches day '+k.send,'Balance','Past due','Offer','Lowest acceptable']].concat(R.pipe.map(u=>[u.id,nm(u),u.cty,u.dpd,addDays(u.toAg).toISOString().slice(0,10),r0(u.tb),r0(u.pd),offerShort(policy(u)),settleFloor(u)])));
  add('Call list',[['Rank','ID','Name','Island','Phone','Days late','Past due','Balance','Chance %','Expected','Decision','Ask','Accept from']].concat(R.calls.map((u,i)=>[i+1,u.id,nm(u),u.cty,$('tRepAnon').checked?'':(u.phone||''),u.dpd,r0(u.pd),r0(u.tb),Math.round(u.cure*100),r0(u.evI),DEC_NAME[policy(u).dec],offerShort(policy(u)),settleFloor(u)])));
