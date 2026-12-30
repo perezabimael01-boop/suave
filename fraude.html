@@ -56,7 +56,7 @@
 <main class="page">
   <div class="page-head">
     <h1>Fraude Contacten</h1>
-    <p>Alle fraudegebruikers op één plek, met naam, e-mail, telefoon en maandbedrag. Selecteer wie een bericht moet krijgen, klik <b>Kopieer voor Intercom</b> en klik in Intercom op <b>2 · Intercom Versturen</b>. Ze krijgen de WhatsApp-template <b>collection_template</b>, én een e-mail met hun maandbedrag.</p>
+    <p>Alle fraudegebruikers op één plek, met naam, e-mail, telefoon en maandbedrag. Selecteer wie een bericht moet krijgen, klik <b>Kopieer voor Intercom</b> en klik in Intercom op <b>Suave</b>. Ze krijgen de WhatsApp-template <b>collection_template</b>, én een e-mail met hun maandbedrag.</p>
   </div>
 
   <section class="section">
@@ -275,7 +275,7 @@
     $("copyBtn").disabled = !n || publicMode; $("markBtn").disabled = !n || busy || publicMode;
     $("addBtn").disabled = !connected || busy;
     $("copyBtn").textContent = n ? `Kopieer voor Intercom (${n})` : "Kopieer voor Intercom";
-    $("barTxt").textContent = publicMode ? "Log in om contacten te selecteren en berichten te sturen." : n ? `${n} geselecteerd. Kopieer en klik in Intercom op 2 · Intercom Versturen.` : "Selecteer contacten om ze een bericht te sturen.";
+    $("barTxt").textContent = publicMode ? "Log in om contacten te selecteren en berichten te sturen." : n ? `${n} geselecteerd. Kopieer en klik in Intercom op Suave.` : "Selecteer contacten om ze een bericht te sturen.";
   }
 
   $("rows").addEventListener("change", e => {
@@ -322,7 +322,7 @@
     };
     try {
       navigator.clipboard.writeText(text).then(() => {
-        $("barTxt").textContent = `Gekopieerd: ${list.length}. Open Intercom → 2 · Intercom Versturen → Plak lijst. Klik daarna hier op Markeer als verstuurd.`;
+        $("barTxt").textContent = `Gekopieerd: ${list.length}. Open Intercom → Suave → Plak lijst. Klik daarna hier op Markeer als verstuurd.`;
       }, fallback);
     } catch(e){ fallback(); }
   });
