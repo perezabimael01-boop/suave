@@ -32,12 +32,13 @@
     <div class="row">
       <label>Search<input id="q" type="text" placeholder="Name or e-mail"></label>
       <label id="agL">Agency<select id="ag"></select></label>
+      <label>From<select id="src"><option value="">All</option><option>Suave</option><option>MC</option></select></label>
       <label>Balance<select id="bal"><option value="o">Still open</option><option value="p">Fully paid</option><option value="">All</option></select></label>
       <label>Sent from<input id="from" type="date"></label><label>Sent until<input id="to" type="date"></label>
       <label>Order<select id="ord"><option value="d">Newest first</option><option value="a">Oldest first</option></select></label>
       <button class="btn btn-secondary" id="csv" disabled>Download CSV</button>
     </div>
-    <div class="scroll"><table><thead><tr><th>Sent on</th><th>Customer</th><th>Dossier nr</th><th>Agency</th><th class="n">Balance sent</th><th class="n">Paid</th><th class="n">Balance now</th><th>Last payment</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Sent on</th><th>Customer</th><th>From</th><th>Dossier nr</th><th>Agency</th><th class="n">Balance sent</th><th class="n">Paid</th><th class="n">Balance now</th><th>Last payment</th></tr></thead><tbody id="rows"></tbody></table></div>
     <div class="row"><button class="btn btn-secondary" id="prev" disabled>Previous</button><span id="pg"></span><button class="btn btn-secondary" id="next" disabled>Next</button></div>
   </section>
   <section class="box" id="access" hidden>
@@ -58,15 +59,15 @@ async function api(p,body){
   if(!r.ok) throw new Error(ERR[j.error]||j.error||'Something went wrong. Try again.'); return j;
 }
 function list(){
-  const q=$('q').value.trim().toLowerCase(), a=$('ag').value, b=$('bal').value, f=$('from').value, t=$('to').value, s=$('ord').value==='a'?1:-1;
-  return D.rows.filter(c=>(!q||[c.name,c.email,c.dos].join(' ').toLowerCase().includes(q))&&(!a||(a==='-'?!c.deur:c.deur.toLowerCase()===a))&&(!b||(c.bal>0)===(b==='o'))&&(!f||c.at>=f)&&(!t||(c.at&&c.at<=t))).sort((x,y)=>s*x.at.localeCompare(y.at));
+  const q=$('q').value.trim().toLowerCase(), a=$('ag').value, b=$('bal').value, o=$('src').value, f=$('from').value, t=$('to').value, s=$('ord').value==='a'?1:-1;
+  return D.rows.filter(c=>(!q||[c.name,c.email,c.dos].join(' ').toLowerCase().includes(q))&&(!a||(a==='-'?!c.deur:c.deur.toLowerCase()===a))&&(!o||c.src===o)&&(!b||(c.bal>0)===(b==='o'))&&(!f||c.at>=f)&&(!t||(c.at&&c.at<=t))).sort((x,y)=>s*x.at.localeCompare(y.at));
 }
 function draw(){
   const L=list(), m=Math.max(1,Math.ceil(L.length/SIZE)); page=Math.min(page,m-1);
   $('sum').textContent=L.length+(L.length===1?' case':' cases')+' · '+fl(L.reduce((n,c)=>n+Math.max(0,c.bal),0))+' open';
   $('rows').replaceChildren(...L.slice(page*SIZE,(page+1)*SIZE).map(c=>{ const r=el('tr'), n=el('td'); n.append(el('b',c.name||c.email),el('small',[ISL[c.cty]||c.cty,c.email].filter(Boolean).join(' · ')));
-    r.append(el('td',day(c.at),'d'),n,el('td',c.dos||'none','no'),el('td',c.deur||'Not filled in'),el('td',fl(c.sent),'n'),el('td',c.paid>0?fl(c.paid):'–','n'),el('td',fl(c.bal),'n'),el('td',day(c.last),'d')); return r; }));
-  if(!L.length){ const r=el('tr'), d=el('td',D.rows.length?'No cases match these filters.':'There are no cases for you yet. Ask Suave if you expected some.'); d.colSpan=8; r.append(d); $('rows').append(r); }
+    r.append(el('td',day(c.at),'d'),n,el('td',c.src),el('td',c.dos||'none','no'),el('td',c.deur||'Not filled in'),el('td',fl(c.sent),'n'),el('td',c.paid>0?fl(c.paid):'–','n'),el('td',fl(c.bal),'n'),el('td',day(c.last),'d')); return r; }));
+  if(!L.length){ const r=el('tr'), d=el('td',D.rows.length?'No cases match these filters.':'There are no cases for you yet. Ask Suave if you expected some.'); d.colSpan=9; r.append(d); $('rows').append(r); }
   $('pg').textContent='Page '+(page+1)+' of '+m; $('prev').disabled=!page; $('next').disabled=page>=m-1; $('csv').disabled=!L.length;
 }
 function people(){
@@ -79,11 +80,11 @@ function people(){
   if(!D.people.length) $('people').append(el('p','Nobody else has this tool yet.'));
 }
 function tab(a){ $('cases').hidden=a; $('access').hidden=!a; $('tCases').setAttribute('aria-pressed',!a); $('tAccess').setAttribute('aria-pressed',a); }
-['q','ag','bal','from','to','ord'].forEach(i=>$(i).oninput=()=>{ page=0; draw(); });
+['q','ag','src','bal','from','to','ord'].forEach(i=>$(i).oninput=()=>{ page=0; draw(); });
 $('prev').onclick=()=>{ page--; draw(); }; $('next').onclick=()=>{ page++; draw(); }; $('tCases').onclick=()=>tab(false); $('tAccess').onclick=()=>tab(true);
 $('csv').onclick=()=>{
   const c=v=>{ v=String(v==null?'':v); if(/^[=+\-@\t\r]/.test(v)) v="'"+v; return '"'+v.replace(/"/g,'""')+'"'; };
-  const R=[['Sent on','Name','E-mail','Island','Dossier nr','Agency','Balance sent','Paid','Balance now','Last payment'],...list().map(x=>[x.at,x.name,x.email,ISL[x.cty]||x.cty,x.dos,x.deur,x.sent.toFixed(2),x.paid.toFixed(2),x.bal.toFixed(2),x.last])];
+  const R=[['Sent on','Name','E-mail','Island','From','Dossier nr','Agency','Balance sent','Paid','Balance now','Last payment'],...list().map(x=>[x.at,x.name,x.email,ISL[x.cty]||x.cty,x.src,x.dos,x.deur,x.sent.toFixed(2),x.paid.toFixed(2),x.bal.toFixed(2),x.last])];
   const u=URL.createObjectURL(new Blob(['\ufeff'+R.map(r=>r.map(c).join(',')).join('\r\n')],{type:'text/csv'})), a=el('a'); a.href=u; a.download='pending-cases.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(u),1000);
 };
 (async()=>{ try{
