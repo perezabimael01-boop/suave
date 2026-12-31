@@ -306,7 +306,7 @@ async function handle(req, env, ctx) {
     return json(r ? JSON.parse(r.v) : { v: null });
   }
 
-  // Pending Cases: the deurwaarder list for the collection agencies. Everyone gets only the agencies the admin ticked for them (table agencies); no row = no cases. Cases that already have a dossier number only when the admin ticked that too (withNr).
+  // Pending Cases: the deurwaarder list for the collection agencies. Everyone gets only the agencies the admin ticked for them (table agencies); no row = no cases. Cases that already have a dossier number are never sent, also not to the admin.
   if (path === "/api/pending-cases" || path === "/api/pending-cases/access") {
     const cur = await load(env, true), me = await who(req, cur), key = s => String(s || "").trim().toLowerCase();
     if (!me) return json({ error: "SITE_LOGIN" }, 401);
@@ -314,9 +314,9 @@ async function handle(req, env, ctx) {
     if (path.endsWith("/access")) {
       if (!me.admin) return json({ error: "Only the admin can do this." }, 403);
       if (req.method !== "POST" || req.headers.get("Origin") !== home) return json({ error: "Not allowed" }, 403);
-      const b = await req.json().catch(() => null), p = b && cur.people.get(key(b.email)), l = b && b.list, withNr = !!b && b.withNr === true;
+      const b = await req.json().catch(() => null), p = b && cur.people.get(key(b.email)), l = b && b.list;
       if (!p || p.admin || !Array.isArray(l) || l.length > 30 || !l.every(x => typeof x === "string" && key(x) && x.length <= 40)) return json({ error: "Choose a person and agencies from the list." }, 400);
-      await env.DB.prepare("INSERT INTO agencies (email, list) VALUES (?1, ?2) ON CONFLICT(email) DO UPDATE SET list = excluded.list").bind(p.email, JSON.stringify({ list: [...new Set(l.map(key))], withNr })).run();
+      await env.DB.prepare("INSERT INTO agencies (email, list) VALUES (?1, ?2) ON CONFLICT(email) DO UPDATE SET list = excluded.list").bind(p.email, JSON.stringify({ list: [...new Set(l.map(key))] })).run();
       return json({ ok: true });
     }
     if (req.method !== "GET") return json({ error: "Not allowed" }, 405);
@@ -324,11 +324,11 @@ async function handle(req, env, ctx) {
     const lists = new Map((await env.DB.prepare("SELECT email, list FROM agencies").all()).results.map(r => [r.email, JSON.parse(r.list)])), own = lists.get(me.email) || { list: [] }, mine = new Set(own.list), nr = x => /\d{4}/.test(x.dos.replace(/\D/g, ""));
     const r = await env.DATA.fetch("https://suave-fraude.perezabimael01.workers.dev/deur");
     if (!r.ok) return json({ error: "The customer list can't be read right now. Try again in a moment." }, 502);
-    const data = await r.json(), seen = data.rows.filter(x => me.admin || (key(x.deur) && mine.has(key(x.deur)) && (own.withNr || !nr(x)))), names = new Map(seen.filter(x => key(x.deur)).map(x => [key(x.deur), x.deur.trim()]));
+    const data = await r.json(), seen = data.rows.filter(x => !nr(x) && (me.admin || (key(x.deur) && mine.has(key(x.deur))))), names = new Map(seen.filter(x => key(x.deur)).map(x => [key(x.deur), x.deur.trim()]));
     // Only these fields leave the server. A dossier field without a number can hold an internal note: only for the admin.
-    const rows = seen.map(x => { const hasDos = nr(x), last = x.pays.length ? x.pays[x.pays.length - 1][0] : ""; return { at: x.at, name: x.name, email: x.email, cty: x.cty, dos: hasDos || me.admin ? x.dos : "", hasDos, deur: x.deur.trim(), sent: x.obal || x.bal + x.paid, paid: x.paid, bal: x.bal, last }; });
-    const people = me.admin ? [...cur.people.values()].filter(p => !p.admin && can(p, "pending-cases")).map(p => ({ email: p.email, list: [], withNr: false, ...lists.get(p.email), more: !p.tools ? "all other tools" : p.tools.size > 1 ? p.tools.size - 1 + " other tools" : "" })) : [];
-    return json({ admin: !!me.admin, withNr: !!me.admin || !!own.withNr, at: data.at, agencies: [...names.values()].sort((a, b) => a.localeCompare(b)), rows, people });
+    const rows = seen.map(x => { const last = x.pays.length ? x.pays[x.pays.length - 1][0] : ""; return { at: x.at, name: x.name, email: x.email, cty: x.cty, dos: me.admin ? x.dos : "", deur: x.deur.trim(), sent: x.obal || x.bal + x.paid, paid: x.paid, bal: x.bal, last }; });
+    const people = me.admin ? [...cur.people.values()].filter(p => !p.admin && can(p, "pending-cases")).map(p => ({ email: p.email, list: (lists.get(p.email) || {}).list || [], more: !p.tools ? "all other tools" : p.tools.size > 1 ? p.tools.size - 1 + " other tools" : "" })) : [];
+    return json({ admin: !!me.admin, at: data.at, agencies: [...names.values()].sort((a, b) => a.localeCompare(b)), rows, people });
   }
 
   // Court and Request Documents: the customer list and one customer's documents, for everyone who is approved and logged in (also when the lock is off).
