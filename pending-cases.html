@@ -25,13 +25,13 @@
   <a class="app-brand" href="index.html" aria-label="Suave – home"><img class="app-logo" src="logo-white.svg" alt="Suave" width="129" height="40"></a>
 </div></header>
 <main class="page">
-  <div class="page-head"><h1>Pending Cases</h1><p>Customers sent to the deurwaarder, by date.</p></div>
+  <div class="page-head"><h1>Pending Cases</h1><p>Customers sent to the deurwaarder that still need a dossier number.</p></div>
   <div class="tabs" id="tabs" hidden><button class="btn btn-secondary" id="tCases" aria-pressed="true">Cases</button><button class="btn btn-secondary" id="tAccess" aria-pressed="false">Who can see what</button></div>
   <section class="box" id="cases">
     <h2 id="sum" role="status">Loading…</h2><div class="soft" id="at"></div>
     <div class="row">
       <label>Search<input id="q" type="text" placeholder="Name, e-mail or dossier nr"></label>
-      <label>Dossier nr<select id="dos"><option value="">All</option><option value="y">With dossier nr</option><option value="n">Without dossier nr</option></select></label>
+      <label id="dosL">Dossier nr<select id="dos"><option value="n">Without dossier nr</option><option value="y">With dossier nr</option><option value="">All</option></select></label>
       <label id="agL">Agency<select id="ag"></select></label>
       <label>Balance<select id="bal"><option value="o">Still open</option><option value="p">Fully paid</option><option value="">All</option></select></label>
       <label>Sent from<input id="from" type="date"></label><label>Sent until<input id="to" type="date"></label>
@@ -43,7 +43,7 @@
   </section>
   <section class="box" id="access" hidden>
     <h2>Who can see what</h2>
-    <p class="soft">Tick the lists each person may see. No ticks means they see no cases. To add someone, go to <a href="/access">Who can get in</a> and give them only the tool Pending Cases.</p>
+    <p class="soft">Tick the lists each person may see. No ticks means they see no cases. They get only cases without a dossier nr, unless you tick “Also with dossier nr”. To add someone, go to <a href="/access">Who can get in</a> and give them only the tool Pending Cases.</p>
     <div id="people"></div>
   </section>
 </main>
@@ -75,8 +75,9 @@ function people(){
     const w=el('div',null,'person'), t=el('div',null,'ticks'), s=el('button','Save','btn btn-primary'), m=el('span','','soft'); m.setAttribute('role','status');
     w.append(el('b',p.email)); if(p.more) w.append(el('small','Can also open '+p.more+'. For an agency, untick those under Who can get in.','no'));
     [...new Set([...D.agencies.map(a=>a.toLowerCase()),...p.list])].forEach(k=>{ const l=el('label'), i=el('input'); i.type='checkbox'; i.value=k; i.checked=p.list.includes(k); i.onchange=()=>m.textContent='Not saved yet'; l.append(i,D.agencies.find(a=>a.toLowerCase()===k)||k); t.append(l); });
-    s.onclick=async()=>{ s.disabled=true; try{ const v=[...t.querySelectorAll('input:checked')].map(i=>i.value); await api('/access',{email:p.email,list:v}); p.list=v; m.textContent='Saved'; }catch(e){ m.textContent='Not saved: '+e.message; } s.disabled=false; };
-    t.append(s,m); w.append(t); return w; }));
+    const nl=el('label'), ni=el('input'); ni.type='checkbox'; ni.checked=p.withNr; ni.onchange=()=>m.textContent='Not saved yet'; nl.append(ni,'Also with dossier nr');
+    s.onclick=async()=>{ s.disabled=true; try{ const v=[...t.querySelectorAll('input[value]:checked')].map(i=>i.value); await api('/access',{email:p.email,list:v,withNr:ni.checked}); p.list=v; p.withNr=ni.checked; m.textContent='Saved'; }catch(e){ m.textContent='Not saved: '+e.message; } s.disabled=false; };
+    t.append(nl,s,m); w.append(t); return w; }));
   if(!D.people.length) $('people').append(el('p','Nobody else has this tool yet.'));
 }
 function tab(a){ $('cases').hidden=a; $('access').hidden=!a; $('tCases').setAttribute('aria-pressed',!a); $('tAccess').setAttribute('aria-pressed',a); }
@@ -89,7 +90,7 @@ $('csv').onclick=()=>{
 };
 (async()=>{ try{
   D=await api(''); const O=(t,v)=>new Option(t,v);
-  $('ag').replaceChildren(O('All',''),...D.agencies.map(a=>O(a,a.toLowerCase())),...(D.admin?[O('Not filled in','-')]:[])); $('agL').hidden=!D.admin&&D.agencies.length<2;
+  $('ag').replaceChildren(O('All',''),...D.agencies.map(a=>O(a,a.toLowerCase())),...(D.admin?[O('Not filled in','-')]:[])); $('agL').hidden=!D.admin&&D.agencies.length<2; $('dosL').hidden=!D.withNr;
   $('at').textContent=D.at?'List updated '+new Date(D.at).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):''; $('tabs').hidden=!D.admin; if(D.admin) people(); draw();
 }catch(e){ $('sum').textContent='Could not load the cases'; $('at').textContent=e.message; } })();
 </script>
