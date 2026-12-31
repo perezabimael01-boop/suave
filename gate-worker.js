@@ -326,7 +326,7 @@ async function handle(req, env, ctx) {
     if (!r.ok) return json({ error: "The customer list can't be read right now. Try again in a moment." }, 502);
     const data = await r.json(), seen = data.rows.filter(x => !nr(x) && (me.admin || (key(x.deur) && mine.has(key(x.deur))))), names = new Map((me.admin ? data.rows : seen).filter(x => key(x.deur)).map(x => [key(x.deur), x.deur.trim()]));
     // Only these fields leave the server. A dossier field without a number can hold an internal note: only for the admin.
-    const rows = seen.map(x => { const last = x.pays.length ? x.pays[x.pays.length - 1][0] : ""; return { at: x.at, name: x.name, email: x.email, cty: x.cty, dos: me.admin ? x.dos : "", deur: x.deur.trim(), sent: x.obal || x.bal + x.paid, paid: x.paid, bal: x.bal, last }; });
+    const rows = seen.map(x => { const last = x.pays.length ? x.pays[x.pays.length - 1][0] : ""; return { at: x.at, name: x.name, email: x.email, cty: x.cty, dos: me.admin ? x.dos : "", deur: x.deur.trim(), src: x.src === "M" ? "MC" : "Suave", sent: x.obal || x.bal + x.paid, paid: x.paid, bal: x.bal, last }; });
     const people = me.admin ? [...cur.people.values()].filter(p => !p.admin && can(p, "pending-cases")).map(p => ({ email: p.email, list: (lists.get(p.email) || {}).list || [], more: !p.tools ? "all other tools" : p.tools.size > 1 ? p.tools.size - 1 + " other tools" : "" })) : [];
     return json({ admin: !!me.admin, at: data.at, agencies: [...names.values()].sort((a, b) => a.localeCompare(b)), rows, people });
   }
