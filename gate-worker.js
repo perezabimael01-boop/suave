@@ -8,11 +8,12 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS requests (email TEXT PRIMARY KEY, asked TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS tools (email TEXT PRIMARY KEY, list TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS agencies (email TEXT PRIMARY KEY, list TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT NOT NULL, ip TEXT NOT NULL, place TEXT NOT NULL, asked TEXT NOT NULL, seen TEXT NOT NULL, ok INTEGER NOT NULL DEFAULT 0, nets TEXT NOT NULL DEFAULT '', want TEXT NOT NULL DEFAULT '')",
   "INSERT OR IGNORE INTO config (k, v) VALUES ('secret', lower(hex(randomblob(32)))), ('lock', 'off')"
 ];
 // Every tool: page name (without .html) and its name on the home page. A new tool: add it here too.
-const TOOLS = [["customer-statement", "Customer Statement"], ["lease-agreement", "Lease Contract"], ["factoring", "Factoring"], ["final-notice", "Final Notice"], ["to-whom-it-may-concern", "To Whom It May Concern"], ["no-balance-letter", "No Balance Letter"], ["bevel-tot-betaling", "Payment Order"], ["procesdossier", "Court"], ["request-documents", "Request Documents"], ["betalingen-boeken", "Book Payments"], ["herinneringen", "Reminders"], ["fraude", "Fraud Contacts"], ["care-plan", "Care Plan"], ["remaining-balance", "Remaining Balance"], ["collection-agency", "Agency Check"], ["hours", "After Hours"]];
+const TOOLS = [["customer-statement", "Customer Statement"], ["lease-agreement", "Lease Contract"], ["factoring", "Factoring"], ["final-notice", "Final Notice"], ["to-whom-it-may-concern", "To Whom It May Concern"], ["no-balance-letter", "No Balance Letter"], ["bevel-tot-betaling", "Payment Order"], ["procesdossier", "Court"], ["request-documents", "Request Documents"], ["pending-cases", "Pending Cases"], ["betalingen-boeken", "Book Payments"], ["herinneringen", "Reminders"], ["fraude", "Fraud Contacts"], ["care-plan", "Care Plan"], ["remaining-balance", "Remaining Balance"], ["collection-agency", "Agency Check"], ["hours", "After Hours"]];
 // me.tools: null = all tools (also new ones), otherwise only the ones in the set. Admins always have all.
 const can = (me, ...t) => !me.tools || t.some(x => me.tools.has(x));
 const COOKIE = "__Host-suave", DEVICE = "__Host-suave-browser", DAYS = 30, FRESH_MS = 15000;
@@ -284,7 +285,7 @@ async function handle(req, env, ctx) {
       return json({ ok: true, code: code.match(/.{5}/g).join("-") });
     }
     else if (b.action === "refuse") await env.DB.prepare("DELETE FROM requests WHERE email = ?1").bind(email).run();
-    else if (b.action === "remove") await env.DB.batch([env.DB.prepare("DELETE FROM people WHERE email = ?1 AND admin = 0").bind(email), env.DB.prepare("DELETE FROM tools WHERE email = ?1 AND email NOT IN (SELECT email FROM people)").bind(email), env.DB.prepare("DELETE FROM devices WHERE email = ?1 AND email NOT IN (SELECT email FROM people)").bind(email)]);
+    else if (b.action === "remove") await env.DB.batch([env.DB.prepare("DELETE FROM people WHERE email = ?1 AND admin = 0").bind(email), env.DB.prepare("DELETE FROM tools WHERE email = ?1 AND email NOT IN (SELECT email FROM people)").bind(email), env.DB.prepare("DELETE FROM agencies WHERE email = ?1 AND email NOT IN (SELECT email FROM people)").bind(email), env.DB.prepare("DELETE FROM devices WHERE email = ?1 AND email NOT IN (SELECT email FROM people)").bind(email)]);
     else return json({ error: "Bad request" }, 400);
     await load(env, true);
     return json({ ok: true });
@@ -303,6 +304,31 @@ async function handle(req, env, ctx) {
     } else if (req.method !== "GET") return json({ error: "Not allowed" }, 405);
     const r = await env.DB.prepare("SELECT v FROM config WHERE k = 'agency_settings'").first();
     return json(r ? JSON.parse(r.v) : { v: null });
+  }
+
+  // Pending Cases: the deurwaarder list for the collection agencies. Everyone gets only the agencies the admin ticked for them (table agencies); no row = no cases. Cases that already have a dossier number only when the admin ticked that too (withNr).
+  if (path === "/api/pending-cases" || path === "/api/pending-cases/access") {
+    const cur = await load(env, true), me = await who(req, cur), key = s => String(s || "").trim().toLowerCase();
+    if (!me) return json({ error: "SITE_LOGIN" }, 401);
+    if (!can(me, "pending-cases")) return json({ error: "NO_TOOL" }, 403);
+    if (path.endsWith("/access")) {
+      if (!me.admin) return json({ error: "Only the admin can do this." }, 403);
+      if (req.method !== "POST" || req.headers.get("Origin") !== home) return json({ error: "Not allowed" }, 403);
+      const b = await req.json().catch(() => null), p = b && cur.people.get(key(b.email)), l = b && b.list, withNr = !!b && b.withNr === true;
+      if (!p || p.admin || !Array.isArray(l) || l.length > 30 || !l.every(x => typeof x === "string" && key(x) && x.length <= 40)) return json({ error: "Choose a person and agencies from the list." }, 400);
+      await env.DB.prepare("INSERT INTO agencies (email, list) VALUES (?1, ?2) ON CONFLICT(email) DO UPDATE SET list = excluded.list").bind(p.email, JSON.stringify({ list: [...new Set(l.map(key))], withNr })).run();
+      return json({ ok: true });
+    }
+    if (req.method !== "GET") return json({ error: "Not allowed" }, 405);
+    if (!env.DATA) return json({ error: "The customer list is not connected." }, 503);
+    const lists = new Map((await env.DB.prepare("SELECT email, list FROM agencies").all()).results.map(r => [r.email, JSON.parse(r.list)])), own = lists.get(me.email) || { list: [] }, mine = new Set(own.list), nr = x => /\d{4}/.test(x.dos.replace(/\D/g, ""));
+    const r = await env.DATA.fetch("https://suave-fraude.perezabimael01.workers.dev/deur");
+    if (!r.ok) return json({ error: "The customer list can't be read right now. Try again in a moment." }, 502);
+    const data = await r.json(), seen = data.rows.filter(x => me.admin || (key(x.deur) && mine.has(key(x.deur)) && (own.withNr || !nr(x)))), names = new Map(seen.filter(x => key(x.deur)).map(x => [key(x.deur), x.deur.trim()]));
+    // Only these fields leave the server. A dossier field without a number can hold an internal note: only for the admin.
+    const rows = seen.map(x => { const hasDos = nr(x), last = x.pays.length ? x.pays[x.pays.length - 1][0] : ""; return { at: x.at, name: x.name, email: x.email, cty: x.cty, dos: hasDos || me.admin ? x.dos : "", hasDos, deur: x.deur.trim(), sent: x.obal || x.bal + x.paid, paid: x.paid, bal: x.bal, last }; });
+    const people = me.admin ? [...cur.people.values()].filter(p => !p.admin && can(p, "pending-cases")).map(p => ({ email: p.email, list: [], withNr: false, ...lists.get(p.email), more: !p.tools ? "all other tools" : p.tools.size > 1 ? p.tools.size - 1 + " other tools" : "" })) : [];
+    return json({ admin: !!me.admin, withNr: !!me.admin || !!own.withNr, at: data.at, agencies: [...names.values()].sort((a, b) => a.localeCompare(b)), rows, people });
   }
 
   // Court and Request Documents: the customer list and one customer's documents, for everyone who is approved and logged in (also when the lock is off).
